@@ -2,10 +2,10 @@
 'use client';
 
 import 'leaflet/dist/leaflet.css';
-import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
 import type { LatLng, Icon as LeafletIcon, Map as LeafletMap } from 'leaflet';
 import L from 'leaflet';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Button } from './ui/button';
 import { LocateFixed, MapPin } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -21,39 +21,6 @@ const markerIcon: LeafletIcon = L.icon({
   shadowSize: [41, 41]
 });
 
-function LocationMarker({ position, setPosition }: { position: LatLng | null; setPosition: (pos: LatLng) => void; }) {
-  const { toast } = useToast();
-  const map = useMapEvents({
-    click(e) {
-      setPosition(e.latlng);
-    },
-    locationfound(e) {
-      setPosition(e.latlng);
-      map.flyTo(e.latlng, 15);
-      toast({ title: "Location Found", description: "Your location has been set." });
-    },
-    locationerror(e) {
-      toast({
-        title: "Location Error",
-        description: e.message || "Could not get your location. Please enable location permissions.",
-        variant: "destructive"
-      });
-    }
-  });
-
-  return position === null ? null : <Marker position={position} icon={markerIcon}></Marker>;
-}
-
-function LocateControl({ map }: { map: LeafletMap | null }) {
-    const handleLocateMe = () => {
-        map?.locate();
-    };
-    return (
-        <Button onClick={handleLocateMe} variant="outline" type="button" disabled={!map}>
-            <LocateFixed className="mr-2 h-4 w-4" /> Use My Location
-        </Button>
-    )
-}
 
 interface MapPickerProps {
   onLocationSelect: (location: { lat: number; lng: number }) => void;
@@ -68,6 +35,48 @@ const MapPicker = ({ onLocationSelect }: MapPickerProps) => {
   useEffect(() => {
     setIsClient(true);
   }, []);
+  
+  // Cleanup map instance on component unmount
+  useEffect(() => {
+    return () => {
+      map?.remove();
+    };
+  }, [map]);
+
+  const LocationMarker = () => {
+    useMapEvents({
+      click(e) {
+        setPosition(e.latlng);
+        map?.flyTo(e.latlng);
+      },
+      locationfound(e) {
+        setPosition(e.latlng);
+        map?.flyTo(e.latlng, 15);
+        toast({ title: "Location Found", description: "Your location has been set." });
+      },
+      locationerror(e) {
+        toast({
+          title: "Location Error",
+          description: e.message || "Could not get your location. Please enable location permissions.",
+          variant: "destructive"
+        });
+      }
+    });
+
+    return position === null ? null : <Marker position={position} icon={markerIcon}></Marker>;
+  }
+  
+  const LocateControl = () => {
+    const map = useMap();
+    const handleLocateMe = useCallback(() => {
+        map.locate();
+    }, [map]);
+    return (
+        <Button onClick={handleLocateMe} variant="outline" type="button">
+            <LocateFixed className="mr-2 h-4 w-4" /> Use My Location
+        </Button>
+    )
+  }
 
   const handleConfirmLocation = () => {
     if (position) {
@@ -82,7 +91,7 @@ const MapPicker = ({ onLocationSelect }: MapPickerProps) => {
   };
 
   if (!isClient) {
-    return null; // Render nothing on the server
+    return <div className="h-full w-full flex items-center justify-center bg-muted rounded-md" />;
   }
 
   return (
@@ -99,10 +108,14 @@ const MapPicker = ({ onLocationSelect }: MapPickerProps) => {
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
-            <LocationMarker position={position} setPosition={setPosition} />
+            <LocationMarker />
+            <div className="leaflet-top leaflet-right">
+                <div className="leaflet-control leaflet-bar">
+                    <LocateControl />
+                </div>
+            </div>
         </MapContainer>
-        <div className="flex justify-between p-4 bg-background border-t">
-            <LocateControl map={map} />
+        <div className="flex justify-end p-4 bg-background border-t">
             <Button onClick={handleConfirmLocation} disabled={!position} type="button">
                 <MapPin className="mr-2 h-4 w-4" /> Confirm Location
             </Button>

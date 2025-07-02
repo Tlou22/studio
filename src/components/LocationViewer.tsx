@@ -3,7 +3,7 @@
 
 import 'leaflet/dist/leaflet.css';
 import { MapContainer, TileLayer, Marker } from 'react-leaflet';
-import type { LatLngExpression, Icon as LeafletIcon } from 'leaflet';
+import type { LatLngExpression, Icon as LeafletIcon, Map as LeafletMap } from 'leaflet';
 import L from 'leaflet';
 import React, { useEffect, useState } from 'react';
 
@@ -24,12 +24,20 @@ interface LocationViewerProps {
 }
 
 const LocationViewer = ({ lat, lng }: LocationViewerProps) => {
+  const [map, setMap] = useState<LeafletMap | null>(null);
   const position: LatLngExpression = [lat, lng];
   const [isClient, setIsClient] = useState(false);
 
   useEffect(() => {
     setIsClient(true);
   }, []);
+
+  // Cleanup map instance on component unmount
+  useEffect(() => {
+    return () => {
+      map?.remove();
+    };
+  }, [map]);
 
   if (!isClient) {
     return (
@@ -44,6 +52,7 @@ const LocationViewer = ({ lat, lng }: LocationViewerProps) => {
       scrollWheelZoom={false}
       style={{ height: '400px', width: '100%', zIndex: 0 }}
       className="rounded-md"
+      ref={setMap}
     >
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'

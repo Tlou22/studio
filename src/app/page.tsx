@@ -1,73 +1,66 @@
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import Header from "@/components/Header"
-import VoiceSigns from "@/components/VoiceSigns"
-import FareCalculator from "@/components/FareCalculator"
-import DisplayMessage from "@/components/DisplayMessage"
-import CommunityFares from "@/components/CommunityFares"
-import { Calculator, MessageSquare, Mic, Users } from "lucide-react"
+import Link from 'next/link';
+import Header from "@/components/Header";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Mic, Calculator, MessageSquare, Users, ArrowRight } from "lucide-react";
 
 export default function Home() {
+  const features = [
+    {
+      href: "/voice",
+      title: "Voice Signs",
+      description: "Play pre-recorded phrases or use your own custom voice recordings.",
+      icon: <Mic className="w-8 h-8 text-purple-400" />,
+    },
+    {
+      href: "/fare",
+      title: "Fare Calculator",
+      description: "Calculate total fare and the change owed to the passenger.",
+      icon: <Calculator className="w-8 h-8 text-purple-400" />,
+    },
+    {
+      href: "/message",
+      title: "Display Message",
+      description: "Show a large, high-contrast message to your passenger.",
+      icon: <MessageSquare className="w-8 h-8 text-purple-400" />,
+    },
+    {
+      href: "/community",
+      title: "Community Fares",
+      description: "Browse and submit taxi fares sourced from the community.",
+      icon: <Users className="w-8 h-8 text-purple-400" />,
+    },
+  ];
+
   return (
     <div className="min-h-screen bg-gray-900 text-white flex flex-col">
       <Header />
       <main className="flex-grow p-4 md:p-8">
-        <Tabs defaultValue="voice-signs" className="w-full max-w-5xl mx-auto">
-          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 mb-4">
-            <TabsTrigger value="voice-signs"><Mic className="w-4 h-4 mr-2" />Voice</TabsTrigger>
-            <TabsTrigger value="fare-calculator"><Calculator className="w-4 h-4 mr-2" />Fare</TabsTrigger>
-            <TabsTrigger value="display-message"><MessageSquare className="w-4 h-4 mr-2" />Message</TabsTrigger>
-            <TabsTrigger value="community-fares"><Users className="w-4 h-4 mr-2" />Community</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="voice-signs">
-            <Card className="bg-card">
-              <CardHeader>
-                <CardTitle className="text-purple-400 flex items-center"><Mic className="w-6 h-6 mr-2" />Voice Signs & Recordings</CardTitle>
-                <CardDescription>Play pre-recorded phrases or manage your own voice recordings.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <VoiceSigns />
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="fare-calculator">
-            <Card className="bg-card">
-              <CardHeader>
-                <CardTitle className="text-purple-400 flex items-center"><Calculator className="w-6 h-6 mr-2" />Fare Calculator</CardTitle>
-                <CardDescription>Calculate total fare and change owed.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <FareCalculator />
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="display-message">
-            <Card className="bg-card">
-              <CardHeader>
-                <CardTitle className="text-purple-400 flex items-center"><MessageSquare className="w-6 h-6 mr-2" />Display Message</CardTitle>
-                <CardDescription>Show a large, high-contrast message to your passenger.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <DisplayMessage />
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="community-fares">
-            <Card className="bg-card">
-              <CardHeader>
-                <CardTitle className="text-purple-400 flex items-center"><Users className="w-6 h-6 mr-2" />Community Fares</CardTitle>
-                <CardDescription>Browse and submit taxi fares sourced from the community.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <CommunityFares />
-              </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
+        <div className="max-w-5xl mx-auto">
+          <h2 className="text-3xl font-bold text-center mb-2 text-gray-100">Welcome to TaxiWav</h2>
+          <p className="text-center text-muted-foreground mb-8">Your friendly taxi communication assistant.</p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {features.map((feature) => (
+              <Link href={feature.href} key={feature.title} className="group rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
+                <Card className="bg-card h-full border-2 border-card hover:border-purple-500/80 hover:bg-gray-800/60 transition-all duration-300 transform hover:-translate-y-1">
+                  <CardHeader>
+                    <div className="flex items-start gap-4">
+                      {feature.icon}
+                      <div className="flex-1">
+                        <CardTitle className="text-purple-400">{feature.title}</CardTitle>
+                        <CardDescription className="mt-1">{feature.description}</CardDescription>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="flex justify-end text-sm font-medium text-gray-400 group-hover:text-purple-400 items-center">
+                        Go to {feature.title} <ArrowRight className="w-4 h-4 ml-2 transition-transform group-hover:translate-x-1" />
+                    </div>
+                  </CardContent>
+                </Card>
+              </Link>
+            ))}
+          </div>
+        </div>
       </main>
     </div>
   );

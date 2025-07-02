@@ -12,21 +12,39 @@ const firebaseConfig = {
 };
 
 // Initialize Firebase
-let app: FirebaseApp;
-let auth: Auth;
-let db: Firestore;
+let app: FirebaseApp | null = null;
+let auth: Auth | null = null;
+let db: Firestore | null = null;
 
-if (getApps().length === 0) {
-  app = initializeApp(firebaseConfig);
-} else {
-  app = getApps()[0];
+// Only initialize Firebase if the API key is provided and we are on the client side.
+if (firebaseConfig.apiKey && typeof window !== 'undefined') {
+  try {
+    if (getApps().length === 0) {
+      app = initializeApp(firebaseConfig);
+    } else {
+      app = getApps()[0];
+    }
+    auth = getAuth(app);
+    db = getFirestore(app);
+  } catch (error) {
+    console.error("Firebase initialization error:", error);
+    // If initialization fails, ensure services are null to prevent further errors.
+    app = null;
+    auth = null;
+    db = null;
+  }
+} else if (typeof window !== 'undefined') {
+  console.warn("Firebase configuration is missing or invalid. Features requiring Firebase will be disabled. Make sure to set NEXT_PUBLIC_FIREBASE_* environment variables in your .env.local file or Vercel project settings.");
 }
 
-auth = getAuth(app);
-db = getFirestore(app);
-
-const getAuthenticatedUser = (): Promise<User> => {
+const getAuthenticatedUser = (): Promise<User | null> => {
   return new Promise((resolve, reject) => {
+    if (!auth) {
+      // If Firebase isn't configured, we can't authenticate.
+      // Resolve with null to indicate no user.
+      return resolve(null);
+    }
+
     const unsubscribe = auth.onAuthStateChanged(user => {
       unsubscribe();
       if (user) {
@@ -34,8 +52,16 @@ const getAuthenticatedUser = (): Promise<User> => {
       } else {
         signInAnonymously(auth)
           .then((userCredential) => resolve(userCredential.user))
-          .catch(reject);
+          .catch(error => {
+            console.error("Firebase anonymous sign-in failed:", error);
+            // Don't reject, just resolve with null as we can't get a user.
+            resolve(null);
+          });
       }
+    }, error => {
+      console.error("Auth state listener error:", error);
+      // It's better to reject here as it's an unexpected error.
+      reject(error);
     });
   });
 };

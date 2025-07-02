@@ -7,7 +7,6 @@ import { z } from 'zod';
 import dynamic from 'next/dynamic';
 import { db, getAuthenticatedUser } from '@/lib/firebase';
 import { collection, addDoc, query, orderBy, onSnapshot, doc, updateDoc, increment, serverTimestamp } from "firebase/firestore";
-import type { User } from 'firebase/auth';
 import { useSettings } from '@/context/SettingsContext';
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -72,7 +71,10 @@ const CommunityFares = () => {
   });
 
   useEffect(() => {
-    if (!db) return;
+    if (!db) {
+        setIsLoading(false);
+        return;
+    };
     const q = query(collection(db, "communityFares"), orderBy("score", "desc"));
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
       const faresData: Fare[] = [];
@@ -121,7 +123,10 @@ const CommunityFares = () => {
   }, [fares, searchTerm]);
 
   const handleVote = async (id: string, type: 'up' | 'down') => {
-    if (!db) return;
+    if (!db) {
+      toast({ title: "Feature Unavailable", description: "Voting is disabled because Firebase is not configured.", variant: "destructive" });
+      return;
+    }
     try {
       const fareRef = doc(db, "communityFares", id);
       const incrementValue = type === 'up' ? 1 : -1;
@@ -137,12 +142,19 @@ const CommunityFares = () => {
   };
   
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    if (!db) return;
+    if (!db) {
+      toast({
+          title: "Feature Unavailable",
+          description: "Community features are currently disabled because Firebase is not configured.",
+          variant: "destructive",
+      });
+      return;
+    };
     setIsSubmitting(true);
     try {
-      const user = await getAuthenticatedUser() as User;
+      const user = await getAuthenticatedUser();
       if (!user) {
-        throw new Error("User not authenticated");
+        throw new Error("User not authenticated. Could not submit fare.");
       }
 
       await addDoc(collection(db, "communityFares"), {
@@ -165,7 +177,7 @@ const CommunityFares = () => {
       console.error("Error adding document: ", error);
       toast({
         title: "Submission Error",
-        description: "Could not submit your fare. Please try again.",
+        description: error instanceof Error ? error.message : "Could not submit your fare. Please try again.",
         variant: "destructive",
       });
     } finally {
@@ -229,7 +241,7 @@ const CommunityFares = () => {
                 )}
               </div>
 
-              <Button type="submit" disabled={isSubmitting} className="bg-green-600 hover:bg-green-700">
+              <Button type="submit" disabled={isSubmitting || !db} className="bg-green-600 hover:bg-green-700">
                 {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
                 Submit Fare
               </Button>
@@ -266,6 +278,12 @@ const CommunityFares = () => {
             <TableBody>
               {isLoading ? (
                 <TableRow><TableCell colSpan={6} className="text-center"><Loader2 className="mx-auto my-4 h-6 w-6 animate-spin" /></TableCell></TableRow>
+              ) : !db ? (
+                <TableRow>
+                    <TableCell colSpan={6} className="text-center text-muted-foreground h-24">
+                       Community Fares are unavailable. Please configure Firebase.
+                    </TableCell>
+                </TableRow>
               ) : filteredFares.length === 0 ? (
                  <TableRow>
                     <TableCell colSpan={6} className="text-center text-muted-foreground h-24">

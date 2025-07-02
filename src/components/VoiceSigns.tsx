@@ -65,7 +65,6 @@ const VoiceSigns = () => {
   const [hasMicPermission, setHasMicPermission] = useState<boolean | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
-  const activeAudioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
     const loadData = async () => {
@@ -89,20 +88,22 @@ const VoiceSigns = () => {
   }, [toast]);
 
   const playAudioSrc = (src: string) => {
-    if (activeAudioRef.current) {
-      activeAudioRef.current.pause();
-    }
     const audio = new Audio(src);
-    audio.play().catch(e => console.error("Error playing audio:", e));
-    activeAudioRef.current = audio;
+    audio.play().catch(e => {
+        console.error(`Error playing audio from src: ${src}`, e);
+        toast({
+            variant: 'destructive',
+            title: 'Audio Playback Error',
+            description: 'Could not play the audio file. Please ensure it exists and the path is correct.'
+        });
+    });
   };
 
   const playBlob = (blob: Blob) => {
     const url = URL.createObjectURL(blob);
-    playAudioSrc(url);
-    if (activeAudioRef.current) {
-      activeAudioRef.current.addEventListener('ended', () => URL.revokeObjectURL(url), { once: true });
-    }
+    const audio = new Audio(url);
+    audio.play().catch(e => console.error("Error playing blob:", e));
+    audio.addEventListener('ended', () => URL.revokeObjectURL(url), { once: true });
   };
 
   const playPredefinedSound = (id: string, audioSrc: string) => {
@@ -341,7 +342,7 @@ const VoiceSigns = () => {
                         <div className="flex flex-col items-center justify-center gap-2">
                             <p className="font-semibold text-purple-400">Preview Recording</p>
                             <div className="flex items-center gap-2">
-                                <Button variant="outline" size="icon" className="h-9 w-9 text-green-400 border-green-400/50 hover:bg-green-600/20" onClick={() => playAudioSrc(pendingReview!.url)}><Play className="h-5 w-5" /></Button>
+                                <Button variant="outline" size="icon" className="h-9 w-9 text-green-400 border-green-400/50 hover:bg-green-600/20" onClick={() => playBlob(pendingReview!.blob)}><Play className="h-5 w-5" /></Button>
                                 <Button variant="outline" size="icon" className="h-9 w-9 text-gray-200 border-gray-200/50 hover:bg-gray-600/20" onClick={savePredefinedRecording}><Save className="h-5 w-5" /></Button>
                                 <Button variant="outline" size="icon" className="h-9 w-9 text-red-400 border-red-400/50 hover:bg-red-700/20" onClick={discardPredefinedRecording}><X className="h-5 w-5" /></Button>
                             </div>

@@ -8,6 +8,7 @@ import dynamic from 'next/dynamic';
 import { db, getAuthenticatedUser } from '@/lib/firebase';
 import { collection, addDoc, query, orderBy, onSnapshot, doc, updateDoc, increment, serverTimestamp } from "firebase/firestore";
 import type { User } from 'firebase/auth';
+import { useSettings } from '@/context/SettingsContext';
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
@@ -58,6 +59,8 @@ const CommunityFares = () => {
   const [pinnedLocation, setPinnedLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [isMapOpen, setIsMapOpen] = useState(false);
   const { toast } = useToast();
+  const { getCurrencySymbol } = useSettings();
+  const currencySymbol = getCurrencySymbol();
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -192,7 +195,7 @@ const CommunityFares = () => {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <FormField control={form.control} name="fare" render={({ field }) => (
-                    <FormItem><FormLabel>Fare Price ($)</FormLabel><FormControl><Input type="number" step="0.01" placeholder="e.g., 52.00" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
+                    <FormItem><FormLabel>Fare Price ({currencySymbol})</FormLabel><FormControl><Input type="number" step="0.01" placeholder="e.g., 52.00" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
                   )} />
                   <FormField control={form.control} name="notes" render={({ field }) => (
                     <FormItem><FormLabel>Optional Notes (Rank Name)</FormLabel><FormControl><Input placeholder="e.g., Late night surcharge" {...field} /></FormControl><FormMessage /></FormItem>
@@ -283,7 +286,7 @@ const CommunityFares = () => {
                         </div>
                       </TableCell>
                       <TableCell className="text-muted-foreground">{fare.notes || '–'}</TableCell>
-                      <TableCell className="text-right font-mono text-green-400">${Number(fare.fare || 0).toFixed(2)}</TableCell>
+                      <TableCell className="text-right font-mono text-green-400">{currencySymbol}{Number(fare.fare || 0).toFixed(2)}</TableCell>
                        <TableCell className="text-center">
                         {fare.lat && fare.lng ? (
                           <Dialog>

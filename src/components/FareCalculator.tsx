@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from 'react';
+import { useSettings } from '@/context/SettingsContext';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -10,6 +11,9 @@ const FareCalculator = () => {
   const [farePerPerson, setFarePerPerson] = useState('');
   const [numPeople, setNumPeople] = useState('1');
   const [amountPaid, setAmountPaid] = useState('');
+
+  const { getCurrencySymbol } = useSettings();
+  const currencySymbol = getCurrencySymbol();
   
   const totalFare = useMemo(() => {
     const fare = parseFloat(farePerPerson);
@@ -32,7 +36,7 @@ const FareCalculator = () => {
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="space-y-2">
-          <label htmlFor="farePerPerson" className="text-sm font-medium">Fare per Person ($)</label>
+          <label htmlFor="farePerPerson" className="text-sm font-medium">Fare per Person ({currencySymbol})</label>
           <Input 
             id="farePerPerson" 
             type="number" 
@@ -53,7 +57,7 @@ const FareCalculator = () => {
           />
         </div>
         <div className="space-y-2">
-          <label htmlFor="amountPaid" className="text-sm font-medium">Amount Paid ($)</label>
+          <label htmlFor="amountPaid" className="text-sm font-medium">Amount Paid ({currencySymbol})</label>
           <Input 
             id="amountPaid" 
             type="number" 
@@ -76,12 +80,12 @@ const FareCalculator = () => {
               <CardContent className="p-6">
                 <div className="flex justify-between items-center text-lg">
                   <span className="font-medium text-gray-300">Total Fare:</span>
-                  <span className="font-bold text-2xl text-purple-400">${totalFare.toFixed(2)}</span>
+                  <span className="font-bold text-2xl text-purple-400">{currencySymbol}{totalFare.toFixed(2)}</span>
                 </div>
                 {change !== null && (
                   <div className="mt-4 flex justify-between items-center text-lg border-t border-gray-700 pt-4">
                     <span className="font-medium text-gray-300">Change Owed:</span>
-                    <span className="font-bold text-2xl text-green-400">${change.toFixed(2)}</span>
+                    <span className="font-bold text-2xl text-green-400">{currencySymbol}{change.toFixed(2)}</span>
                   </div>
                 )}
               </CardContent>

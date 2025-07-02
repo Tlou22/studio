@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useRef } from 'react';
@@ -74,10 +75,11 @@ const VoiceSigns = () => {
         setUserPhrases(customPhrases);
       } catch (error) {
         console.error("Error loading data:", error);
+        const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
         toast({
           variant: 'destructive',
           title: 'Error Loading Data',
-          description: 'Could not load custom data. Your device storage might be unavailable.'
+          description: `Could not load custom data. ${errorMessage}`
         });
       }
     };
@@ -192,10 +194,11 @@ const VoiceSigns = () => {
       toast({ title: 'Success', description: 'Your custom recording has been saved.' });
     } catch (error) {
       console.error("Error saving recording:", error);
+      const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
       toast({
           variant: 'destructive',
           title: 'Error Saving Recording',
-          description: 'Could not save. Storage might be full or unsupported.'
+          description: `Could not save. ${errorMessage}`
       });
     } finally {
       URL.revokeObjectURL(pendingReview.url);
@@ -218,10 +221,11 @@ const VoiceSigns = () => {
         toast({ title: 'Recording Deleted', description: 'The custom recording has been removed.' });
     } catch(error) {
         console.error("Error deleting recording:", error);
+        const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
         toast({
             variant: 'destructive',
             title: 'Error Deleting Recording',
-            description: 'Could not delete. Storage might be full or unsupported.'
+            description: `Could not delete. ${errorMessage}`
         });
     }
   };
@@ -273,10 +277,11 @@ const VoiceSigns = () => {
 
     } catch (error) {
         console.error("Error saving custom phrase:", error);
+        const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
         toast({
             variant: 'destructive',
             title: 'Error Saving Phrase',
-            description: 'Could not save. Storage might be full or unsupported.'
+            description: `Could not save. ${errorMessage}`
         });
     }
   };
@@ -288,10 +293,11 @@ const VoiceSigns = () => {
         toast({ title: 'Phrase Deleted', description: `"${text}" has been removed.` });
     } catch(error) {
         console.error("Error deleting phrase:", error);
+        const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
         toast({
             variant: 'destructive',
             title: 'Error Deleting Phrase',
-            description: 'Could not delete. Storage might be full or unsupported.'
+            description: `Could not delete. ${errorMessage}`
         });
     }
   };
@@ -305,10 +311,11 @@ const VoiceSigns = () => {
         toast({ title: 'All Data Deleted', description: 'All custom voice recordings and custom phrases have been removed.' });
     } catch(error) {
         console.error("Error deleting all data:", error);
+        const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
         toast({
             variant: 'destructive',
             title: 'Error Deleting Data',
-            description: 'Could not delete all data. Storage might be locked or unsupported.'
+            description: `Could not delete all data. ${errorMessage}`
         });
     }
   };

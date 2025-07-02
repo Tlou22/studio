@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from 'react';
@@ -43,9 +44,10 @@ const DisplayMessage = () => {
                 setSavedPhrases(phrases);
             } catch (error) {
                 console.error("Error loading phrases:", error);
+                const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
                 toast({
                     title: "Error Loading Phrases",
-                    description: "Could not load saved phrases. Your device's storage might be unavailable.",
+                    description: `Could not load saved phrases. ${errorMessage}`,
                     variant: "destructive"
                 });
             }
@@ -71,9 +73,10 @@ const DisplayMessage = () => {
             toast({ title: "Phrase Saved!", description: `"${textToSave}" has been added to your list.` });
         } catch (error) {
             console.error("Error saving phrase:", error);
+            const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
             toast({
                 title: "Error Saving Phrase",
-                description: "Could not save. Your device's storage might be full, private, or unsupported in this app.",
+                description: `Could not save. ${errorMessage}`,
                 variant: "destructive"
             });
         }
@@ -86,9 +89,10 @@ const DisplayMessage = () => {
             toast({ title: "Phrase Deleted", description: `"${text}" has been removed.` });
         } catch (error) {
             console.error("Error deleting phrase:", error);
+            const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
             toast({
                 title: "Error Deleting Phrase",
-                description: "Could not delete. Your device's storage might be full, private, or unsupported in this app.",
+                description: `Could not delete. ${errorMessage}`,
                 variant: "destructive"
             });
         }

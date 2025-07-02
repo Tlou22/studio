@@ -1,3 +1,4 @@
+
 'use client';
 
 const DB_NAME = 'TaxiWavDB';
@@ -14,20 +15,24 @@ const openDB = (): Promise<IDBDatabase> => {
       return resolve(db);
     }
 
-    // In some environments (like private browsing or restrictive WebViews), indexedDB might not be available.
     if (!('indexedDB' in window)) {
-        return reject(new Error('IndexedDB not supported.'));
+        return reject(new Error('IndexedDB not supported on this device.'));
     }
 
     const request = indexedDB.open(DB_NAME, DB_VERSION);
 
     request.onerror = () => {
       console.error('IndexedDB error:', request.error);
-      reject(new Error(`IndexedDB error: ${request.error?.message}`));
+      reject(new Error(`Database error: ${request.error?.message}`));
     };
 
     request.onsuccess = () => {
       db = request.result;
+      db.onclose = () => {
+        // Connection closed, nullify to force re-opening
+        db = null;
+        console.log("IndexedDB connection closed.");
+      };
       resolve(db);
     };
     

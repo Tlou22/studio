@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Mic, StopCircle, Play, Trash2, Save, X, AlertTriangle,
-  ArrowBigRightDash, ArrowBigLeftDash, TrafficCone, CircleDot, Landmark, OctagonAlert, ShoppingCart, Bus, Handshake, PlusCircle, Pencil
+  ChevronRightCircle, ArrowBigLeftDash, TrafficCone, CircleDot, Landmark, OctagonAlert, ShoppingCart, Bus, Handshake, PlusCircle, Pencil
 } from "lucide-react";
 import {
     AlertDialog,
@@ -35,7 +35,7 @@ import { cn } from "@/lib/utils";
 import * as idb from '@/lib/idb';
 
 const phrases = [
-  { id: "short-right", text: "Short Right", icon: ArrowBigRightDash },
+  { id: "short-right", text: "Short Right", icon: ChevronRightCircle },
   { id: "short-left", text: "Short Left", icon: ArrowBigLeftDash },
   { id: "after-robot", text: "After Robot", icon: TrafficCone },
   { id: "circle", text: "Circle", icon: CircleDot },

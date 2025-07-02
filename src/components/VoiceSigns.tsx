@@ -65,7 +65,7 @@ const VoiceSigns = () => {
   const [hasMicPermission, setHasMicPermission] = useState<boolean | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const activeAudioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
     const loadData = async () => {
@@ -88,16 +88,20 @@ const VoiceSigns = () => {
     });
   }, [toast]);
 
-  const playBlob = (blob: Blob) => {
-    if (audioRef.current && !audioRef.current.paused) {
-      audioRef.current.pause();
-      audioRef.current.currentTime = 0;
+  const playAudioSrc = (src: string) => {
+    if (activeAudioRef.current) {
+      activeAudioRef.current.pause();
     }
+    const audio = new Audio(src);
+    audio.play().catch(e => console.error("Error playing audio:", e));
+    activeAudioRef.current = audio;
+  };
+
+  const playBlob = (blob: Blob) => {
     const url = URL.createObjectURL(blob);
-    if (audioRef.current) {
-      audioRef.current.src = url;
-      audioRef.current.play().catch(e => console.error("Error playing audio:", e));
-      audioRef.current.onend = () => URL.revokeObjectURL(url);
+    playAudioSrc(url);
+    if (activeAudioRef.current) {
+      activeAudioRef.current.addEventListener('ended', () => URL.revokeObjectURL(url), { once: true });
     }
   };
 
@@ -106,14 +110,7 @@ const VoiceSigns = () => {
     if (customAudio) {
       playBlob(customAudio);
     } else {
-      if (audioRef.current) {
-        if (!audioRef.current.paused) {
-          audioRef.current.pause();
-          audioRef.current.currentTime = 0;
-        }
-        audioRef.current.src = audioSrc;
-        audioRef.current.play().catch(e => console.error("Error playing audio:", e));
-      }
+      playAudioSrc(audioSrc);
     }
   };
   
@@ -270,7 +267,6 @@ const VoiceSigns = () => {
 
   return (
     <div className="space-y-8">
-      <audio ref={audioRef} className="hidden" />
 
       {hasMicPermission === false && (
          <Alert variant="destructive">
@@ -345,7 +341,7 @@ const VoiceSigns = () => {
                         <div className="flex flex-col items-center justify-center gap-2">
                             <p className="font-semibold text-purple-400">Preview Recording</p>
                             <div className="flex items-center gap-2">
-                                <Button variant="outline" size="icon" className="h-9 w-9 text-green-400 border-green-400/50 hover:bg-green-600/20" onClick={() => audioRef.current && (audioRef.current.src = pendingReview!.url, audioRef.current.play())}><Play className="h-5 w-5" /></Button>
+                                <Button variant="outline" size="icon" className="h-9 w-9 text-green-400 border-green-400/50 hover:bg-green-600/20" onClick={() => playAudioSrc(pendingReview!.url)}><Play className="h-5 w-5" /></Button>
                                 <Button variant="outline" size="icon" className="h-9 w-9 text-gray-200 border-gray-200/50 hover:bg-gray-600/20" onClick={savePredefinedRecording}><Save className="h-5 w-5" /></Button>
                                 <Button variant="outline" size="icon" className="h-9 w-9 text-red-400 border-red-400/50 hover:bg-red-700/20" onClick={discardPredefinedRecording}><X className="h-5 w-5" /></Button>
                             </div>

@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect, useRef } from 'react';
@@ -74,7 +73,12 @@ const VoiceSigns = () => {
         const customPhrases = await idb.getAllUserPhrases();
         setUserPhrases(customPhrases);
       } catch (error) {
-        toast({ variant: 'destructive', title: 'Error', description: 'Could not load custom recordings.' });
+        console.error("Error loading data:", error);
+        toast({
+          variant: 'destructive',
+          title: 'Error Loading Data',
+          description: 'Could not load custom data. Your device storage might be unavailable.'
+        });
       }
     };
     loadData();
@@ -187,7 +191,12 @@ const VoiceSigns = () => {
       setCustomRecordings(prev => ({ ...prev, [pendingReview.id]: pendingReview.blob }));
       toast({ title: 'Success', description: 'Your custom recording has been saved.' });
     } catch (error) {
-      toast({ variant: 'destructive', title: 'Error', description: 'Could not save recording.' });
+      console.error("Error saving recording:", error);
+      toast({
+          variant: 'destructive',
+          title: 'Error Saving Recording',
+          description: 'Could not save. Storage might be full or unsupported.'
+      });
     } finally {
       URL.revokeObjectURL(pendingReview.url);
       setPendingReview(null);
@@ -208,7 +217,12 @@ const VoiceSigns = () => {
         });
         toast({ title: 'Recording Deleted', description: 'The custom recording has been removed.' });
     } catch(error) {
-        toast({ variant: 'destructive', title: 'Error', description: 'Could not delete the recording.' });
+        console.error("Error deleting recording:", error);
+        toast({
+            variant: 'destructive',
+            title: 'Error Deleting Recording',
+            description: 'Could not delete. Storage might be full or unsupported.'
+        });
     }
   };
   
@@ -258,7 +272,12 @@ const VoiceSigns = () => {
         setIsModalOpen(false);
 
     } catch (error) {
-        toast({ variant: 'destructive', title: 'Error', description: 'Could not save the custom phrase.' });
+        console.error("Error saving custom phrase:", error);
+        toast({
+            variant: 'destructive',
+            title: 'Error Saving Phrase',
+            description: 'Could not save. Storage might be full or unsupported.'
+        });
     }
   };
   
@@ -268,7 +287,12 @@ const VoiceSigns = () => {
         setUserPhrases(prev => prev.filter(p => p.id !== id));
         toast({ title: 'Phrase Deleted', description: `"${text}" has been removed.` });
     } catch(error) {
-        toast({ variant: 'destructive', title: 'Error', description: 'Could not delete the phrase.' });
+        console.error("Error deleting phrase:", error);
+        toast({
+            variant: 'destructive',
+            title: 'Error Deleting Phrase',
+            description: 'Could not delete. Storage might be full or unsupported.'
+        });
     }
   };
   
@@ -280,7 +304,12 @@ const VoiceSigns = () => {
         setUserPhrases([]);
         toast({ title: 'All Data Deleted', description: 'All custom voice recordings and custom phrases have been removed.' });
     } catch(error) {
-        toast({ variant: 'destructive', title: 'Error', description: 'Could not delete all data.' });
+        console.error("Error deleting all data:", error);
+        toast({
+            variant: 'destructive',
+            title: 'Error Deleting Data',
+            description: 'Could not delete all data. Storage might be locked or unsupported.'
+        });
     }
   };
 

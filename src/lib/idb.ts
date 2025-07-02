@@ -14,16 +14,26 @@ const openDB = (): Promise<IDBDatabase> => {
       return resolve(db);
     }
 
+    // In some environments (like private browsing or restrictive WebViews), indexedDB might not be available.
+    if (!('indexedDB' in window)) {
+        return reject(new Error('IndexedDB not supported.'));
+    }
+
     const request = indexedDB.open(DB_NAME, DB_VERSION);
 
     request.onerror = () => {
       console.error('IndexedDB error:', request.error);
-      reject('Error opening IndexedDB.');
+      reject(new Error(`IndexedDB error: ${request.error?.message}`));
     };
 
     request.onsuccess = () => {
       db = request.result;
       resolve(db);
+    };
+    
+    request.onblocked = () => {
+        console.warn('IndexedDB is blocked. Please close other tabs with this app open.');
+        reject(new Error('Database is blocked. Please close other instances of the app.'));
     };
 
     request.onupgradeneeded = (event) => {
@@ -41,88 +51,53 @@ const openDB = (): Promise<IDBDatabase> => {
   });
 };
 
-export const saveRecording = async (id: string, blob: Blob): Promise<void> => {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction([STORE_NAME], 'readwrite');
-    const store = transaction.objectStore(STORE_NAME);
-    const request = store.put({ id, blob });
+const performTransaction = <T>(storeName: string, mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> => {
+  return new Promise(async (resolve, reject) => {
+    try {
+      const db = await openDB();
+      const transaction = db.transaction([storeName], mode);
+      const store = transaction.objectStore(storeName);
+      const request = action(store);
 
-    request.onsuccess = () => resolve();
-    request.onerror = () => {
-      console.error('Save recording error:', request.error);
-      reject('Could not save recording.');
-    };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => {
+        console.error('IDBRequest error:', request.error);
+        reject(new Error(`Database action failed: ${request.error?.message}`));
+      };
+      transaction.onerror = () => {
+        console.error('IDBTransaction error:', transaction.error);
+        reject(new Error(`Database transaction failed: ${transaction.error?.message}`));
+      };
+    } catch (error) {
+        reject(error);
+    }
   });
 };
 
-export const getRecording = async (id: string): Promise<Blob | null> => {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-        const transaction = db.transaction([STORE_NAME], 'readonly');
-        const store = transaction.objectStore(STORE_NAME);
-        const request = store.get(id);
+export const saveRecording = async (id: string, blob: Blob): Promise<void> => {
+    await performTransaction(STORE_NAME, 'readwrite', store => store.put({ id, blob }));
+};
 
-        request.onsuccess = () => {
-            resolve(request.result ? request.result.blob : null);
-        };
-        request.onerror = () => {
-            console.error('Get recording error:', request.error);
-            reject('Could not retrieve recording.');
-        };
-    });
+export const getRecording = async (id: string): Promise<Blob | null> => {
+    const result = await performTransaction(STORE_NAME, 'readonly', store => store.get(id));
+    return result ? (result as any).blob : null;
 };
 
 export const getAllRecordings = async (): Promise<Record<string, Blob>> => {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-        const transaction = db.transaction([STORE_NAME], 'readonly');
-        const store = transaction.objectStore(STORE_NAME);
-        const request = store.getAll();
-
-        request.onsuccess = () => {
-            const recordings: Record<string, Blob> = {};
-            request.result.forEach(item => {
-                recordings[item.id] = item.blob;
-            });
-            resolve(recordings);
-        };
-        request.onerror = () => {
-            console.error('Get all recordings error:', request.error);
-            reject('Could not retrieve recordings.');
-        };
+    const allItems = await performTransaction(STORE_NAME, 'readonly', store => store.getAll()) as { id: string, blob: Blob }[];
+    const recordings: Record<string, Blob> = {};
+    allItems.forEach(item => {
+        recordings[item.id] = item.blob;
     });
+    return recordings;
 };
 
-
 export const deleteRecording = async (id: string): Promise<void> => {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-        const transaction = db.transaction([STORE_NAME], 'readwrite');
-        const store = transaction.objectStore(STORE_NAME);
-        const request = store.delete(id);
-
-        request.onsuccess = () => resolve();
-        request.onerror = () => {
-            console.error('Delete recording error:', request.error);
-            reject('Could not delete recording.');
-        };
-    });
+    await performTransaction(STORE_NAME, 'readwrite', store => store.delete(id));
 };
 
 export const clearAllRecordings = async (): Promise<void> => {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-        const transaction = db.transaction([STORE_NAME], 'readwrite');
-        const store = transaction.objectStore(STORE_NAME);
-        const request = store.clear();
-
-        request.onsuccess = () => resolve();
-        request.onerror = () => {
-            console.error('Clear all error:', request.error);
-            reject('Could not clear all recordings.');
-        };
-    });
+    await performTransaction(STORE_NAME, 'readwrite', store => store.clear());
 };
 
 // --- User Phrases Functions (For Voice) ---
@@ -134,65 +109,19 @@ export interface UserPhrase {
 }
 
 export const saveUserPhrase = async (phrase: UserPhrase): Promise<void> => {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction([USER_PHRASES_STORE_NAME], 'readwrite');
-    const store = transaction.objectStore(USER_PHRASES_STORE_NAME);
-    const request = store.put(phrase); 
-
-    request.onsuccess = () => resolve();
-    request.onerror = () => {
-      console.error('Save user phrase error:', request.error);
-      reject('Could not save user phrase.');
-    };
-  });
+  await performTransaction(USER_PHRASES_STORE_NAME, 'readwrite', store => store.put(phrase));
 };
 
 export const getAllUserPhrases = async (): Promise<UserPhrase[]> => {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-        const transaction = db.transaction([USER_PHRASES_STORE_NAME], 'readonly');
-        const store = transaction.objectStore(USER_PHRASES_STORE_NAME);
-        const request = store.getAll();
-
-        request.onsuccess = () => {
-            resolve(request.result);
-        };
-        request.onerror = () => {
-            console.error('Get all user phrases error:', request.error);
-            reject('Could not retrieve user phrases.');
-        };
-    });
+    return performTransaction(USER_PHRASES_STORE_NAME, 'readonly', store => store.getAll());
 };
 
 export const deleteUserPhrase = async (id: string): Promise<void> => {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-        const transaction = db.transaction([USER_PHRASES_STORE_NAME], 'readwrite');
-        const store = transaction.objectStore(USER_PHRASES_STORE_NAME);
-        const request = store.delete(id);
-
-        request.onsuccess = () => resolve();
-        request.onerror = () => {
-            console.error('Delete user phrase error:', request.error);
-            reject('Could not delete user phrase.');
-        };
-    });
+    await performTransaction(USER_PHRASES_STORE_NAME, 'readwrite', store => store.delete(id));
 };
 
 export const clearAllUserPhrases = async (): Promise<void> => {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-        const transaction = db.transaction([USER_PHRASES_STORE_NAME], 'readwrite');
-        const store = transaction.objectStore(USER_PHRASES_STORE_NAME);
-        const request = store.clear();
-
-        request.onsuccess = () => resolve();
-        request.onerror = () => {
-            console.error('Clear all user phrases error:', request.error);
-            reject('Could not clear all user phrases.');
-        };
-    });
+    await performTransaction(USER_PHRASES_STORE_NAME, 'readwrite', store => store.clear());
 }
 
 // --- Display Phrases Functions (For Text) ---
@@ -203,48 +132,14 @@ export interface DisplayPhrase {
 }
 
 export const saveDisplayPhrase = async (phrase: DisplayPhrase): Promise<void> => {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction([DISPLAY_PHRASES_STORE_NAME], 'readwrite');
-    const store = transaction.objectStore(DISPLAY_PHRASES_STORE_NAME);
-    const request = store.put(phrase);
-
-    request.onsuccess = () => resolve();
-    request.onerror = () => {
-      console.error('Save display phrase error:', request.error);
-      reject('Could not save display phrase.');
-    };
-  });
+  await performTransaction(DISPLAY_PHRASES_STORE_NAME, 'readwrite', store => store.put(phrase));
 };
 
 export const getAllDisplayPhrases = async (): Promise<DisplayPhrase[]> => {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-        const transaction = db.transaction([DISPLAY_PHRASES_STORE_NAME], 'readonly');
-        const store = transaction.objectStore(DISPLAY_PHRASES_STORE_NAME);
-        const request = store.getAll();
-
-        request.onsuccess = () => {
-            resolve(request.result.sort((a,b) => parseInt(b.id) - parseInt(a.id))); // Show newest first
-        };
-        request.onerror = () => {
-            console.error('Get all display phrases error:', request.error);
-            reject('Could not retrieve display phrases.');
-        };
-    });
+    const phrases = await performTransaction(DISPLAY_PHRASES_STORE_NAME, 'readonly', store => store.getAll()) as DisplayPhrase[];
+    return phrases.sort((a,b) => parseInt(b.id) - parseInt(a.id)); // Show newest first
 };
 
 export const deleteDisplayPhrase = async (id: string): Promise<void> => {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-        const transaction = db.transaction([DISPLAY_PHRASES_STORE_NAME], 'readwrite');
-        const store = transaction.objectStore(DISPLAY_PHRASES_STORE_NAME);
-        const request = store.delete(id);
-
-        request.onsuccess = () => resolve();
-        request.onerror = () => {
-            console.error('Delete display phrase error:', request.error);
-            reject('Could not delete display phrase.');
-        };
-    });
+    await performTransaction(DISPLAY_PHRASES_STORE_NAME, 'readwrite', store => store.delete(id));
 };

@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Save, Trash2, X, MessageCircle, ArrowLeft } from "lucide-react";
+import { Save, Trash2, X, ArrowLeft } from "lucide-react";
 import * as idb from '@/lib/idb';
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -18,7 +18,6 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { cn } from '@/lib/utils';
 
 const commonPhrases = [
     "Short Left",
@@ -43,9 +42,10 @@ const DisplayMessage = () => {
                 const phrases = await idb.getAllDisplayPhrases();
                 setSavedPhrases(phrases);
             } catch (error) {
+                console.error("Error loading phrases:", error);
                 toast({
-                    title: "Error",
-                    description: "Could not load your saved phrases.",
+                    title: "Error Loading Phrases",
+                    description: "Could not load saved phrases. Your device's storage might be unavailable.",
                     variant: "destructive"
                 });
             }
@@ -70,7 +70,12 @@ const DisplayMessage = () => {
             setSavedPhrases(prev => [newPhrase, ...prev]);
             toast({ title: "Phrase Saved!", description: `"${textToSave}" has been added to your list.` });
         } catch (error) {
-            toast({ title: "Error", description: "Could not save your phrase.", variant: "destructive" });
+            console.error("Error saving phrase:", error);
+            toast({
+                title: "Error Saving Phrase",
+                description: "Could not save. Your device's storage might be full, private, or unsupported in this app.",
+                variant: "destructive"
+            });
         }
     };
 
@@ -80,7 +85,12 @@ const DisplayMessage = () => {
             setSavedPhrases(prev => prev.filter(p => p.id !== idToDelete));
             toast({ title: "Phrase Deleted", description: `"${text}" has been removed.` });
         } catch (error) {
-            toast({ title: "Error", description: "Could not delete the phrase.", variant: "destructive" });
+            console.error("Error deleting phrase:", error);
+            toast({
+                title: "Error Deleting Phrase",
+                description: "Could not delete. Your device's storage might be full, private, or unsupported in this app.",
+                variant: "destructive"
+            });
         }
     };
 

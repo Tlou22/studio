@@ -1,10 +1,10 @@
-
 'use client';
 
 const DB_NAME = 'TaxiWavDB';
 const STORE_NAME = 'customRecordings';
 const USER_PHRASES_STORE_NAME = 'userPhrases';
-const DB_VERSION = 2;
+const DISPLAY_PHRASES_STORE_NAME = 'displayPhrases';
+const DB_VERSION = 3;
 
 let db: IDBDatabase | null = null;
 
@@ -33,6 +33,9 @@ const openDB = (): Promise<IDBDatabase> => {
       }
       if (!dbInstance.objectStoreNames.contains(USER_PHRASES_STORE_NAME)) {
         dbInstance.createObjectStore(USER_PHRASES_STORE_NAME, { keyPath: 'id' });
+      }
+       if (!dbInstance.objectStoreNames.contains(DISPLAY_PHRASES_STORE_NAME)) {
+        dbInstance.createObjectStore(DISPLAY_PHRASES_STORE_NAME, { keyPath: 'id' });
       }
     };
   });
@@ -122,7 +125,7 @@ export const clearAllRecordings = async (): Promise<void> => {
     });
 };
 
-// --- User Phrases Functions ---
+// --- User Phrases Functions (For Voice) ---
 
 export interface UserPhrase {
   id: string;
@@ -191,3 +194,57 @@ export const clearAllUserPhrases = async (): Promise<void> => {
         };
     });
 }
+
+// --- Display Phrases Functions (For Text) ---
+
+export interface DisplayPhrase {
+  id: string;
+  text: string;
+}
+
+export const saveDisplayPhrase = async (phrase: DisplayPhrase): Promise<void> => {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction([DISPLAY_PHRASES_STORE_NAME], 'readwrite');
+    const store = transaction.objectStore(DISPLAY_PHRASES_STORE_NAME);
+    const request = store.put(phrase);
+
+    request.onsuccess = () => resolve();
+    request.onerror = () => {
+      console.error('Save display phrase error:', request.error);
+      reject('Could not save display phrase.');
+    };
+  });
+};
+
+export const getAllDisplayPhrases = async (): Promise<DisplayPhrase[]> => {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+        const transaction = db.transaction([DISPLAY_PHRASES_STORE_NAME], 'readonly');
+        const store = transaction.objectStore(DISPLAY_PHRASES_STORE_NAME);
+        const request = store.getAll();
+
+        request.onsuccess = () => {
+            resolve(request.result.sort((a,b) => parseInt(b.id) - parseInt(a.id))); // Show newest first
+        };
+        request.onerror = () => {
+            console.error('Get all display phrases error:', request.error);
+            reject('Could not retrieve display phrases.');
+        };
+    });
+};
+
+export const deleteDisplayPhrase = async (id: string): Promise<void> => {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+        const transaction = db.transaction([DISPLAY_PHRASES_STORE_NAME], 'readwrite');
+        const store = transaction.objectStore(DISPLAY_PHRASES_STORE_NAME);
+        const request = store.delete(id);
+
+        request.onsuccess = () => resolve();
+        request.onerror = () => {
+            console.error('Delete display phrase error:', request.error);
+            reject('Could not delete display phrase.');
+        };
+    });
+};

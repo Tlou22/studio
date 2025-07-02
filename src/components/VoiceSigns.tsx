@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useRef } from 'react';
@@ -35,15 +36,15 @@ import { cn } from "@/lib/utils";
 import * as idb from '@/lib/idb';
 
 const phrases = [
-  { id: "short-right", text: "Short Right", iconSrc: "/assets/short-right.svg" },
-  { id: "short-left", text: "Short Left", iconSrc: "/assets/short-left.svg" },
-  { id: "after-robot", text: "After Robot", iconSrc: "/assets/after-robot.svg" },
-  { id: "circle", text: "Circle", iconSrc: "/assets/circle.svg" },
-  { id: "bridge", text: "Bridge", iconSrc: "/assets/bridge.svg" },
-  { id: "stop-sign", text: "Stop Sign", iconSrc: "/assets/stop-sign.svg" },
-  { id: "market", text: "Market", iconSrc: "/assets/market.svg" },
-  { id: "bus-stop", text: "Bus Stop", iconSrc: "/assets/bus-stop.svg" },
-  { id: "dankie-drive", text: "Dankie Drive", iconSrc: "/assets/dankie-drive.svg" },
+  { id: "short-right", text: "Short Right", iconSrc: "/assets/short-right.png" },
+  { id: "short-left", text: "Short Left", iconSrc: "/assets/short-left.png" },
+  { id: "after-robot", text: "After Robot", iconSrc: "/assets/after-robot.png" },
+  { id: "circle", text: "Circle", iconSrc: "/assets/circle.png" },
+  { id: "bridge", text: "Bridge", iconSrc: "/assets/bridge.png" },
+  { id: "stop-sign", text: "Stop Sign", iconSrc: "/assets/stop-sign.png" },
+  { id: "market", text: "Market", iconSrc: "/assets/market.png" },
+  { id: "bus-stop", text: "Bus Stop", iconSrc: "/assets/bus-stop.png" },
+  { id: "dankie-drive", text: "Dankie Drive", iconSrc: "/assets/dankie-drive.png" },
 ];
 
 const VoiceSigns = () => {

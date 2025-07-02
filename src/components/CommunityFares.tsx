@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import { ThumbsUp, ThumbsDown, ArrowRight, Loader2, Send } from "lucide-react";
+import { ThumbsUp, ThumbsDown, ArrowRight, Loader2, Send, Search } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { cn } from '@/lib/utils';
 
@@ -39,6 +39,7 @@ const formSchema = z.object({
 
 const CommunityFares = () => {
   const [fares, setFares] = useState<Fare[]>([]);
+  const [searchTerm, setSearchTerm] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
@@ -87,6 +88,18 @@ const CommunityFares = () => {
 
     return () => unsubscribe();
   }, [toast]);
+
+  const filteredFares = useMemo(() => {
+    const lowercasedTerm = searchTerm.toLowerCase();
+    if (!lowercasedTerm) {
+      return fares;
+    }
+    return fares.filter(fare =>
+      fare.from.toLowerCase().includes(lowercasedTerm) ||
+      fare.to.toLowerCase().includes(lowercasedTerm) ||
+      (fare.notes && fare.notes.toLowerCase().includes(lowercasedTerm))
+    );
+  }, [fares, searchTerm]);
 
   const handleVote = async (id: string, type: 'up' | 'down') => {
     if (!db) return;
@@ -159,7 +172,7 @@ const CommunityFares = () => {
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                  <FormField control={form.control} name="fare" render={({ field }) => (
-                  <FormItem><FormLabel>Fare Price ($)</FormLabel><FormControl><Input type="number" step="0.01" placeholder="e.g., 52.00" {...field} /></FormControl><FormMessage /></FormItem>
+                  <FormItem><FormLabel>Fare Price ($)</FormLabel><FormControl><Input type="number" step="0.01" placeholder="e.g., 52.00" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <FormField control={form.control} name="notes" render={({ field }) => (
                   <FormItem><FormLabel>Optional Notes (Rank Name)</FormLabel><FormControl><Input placeholder="e.g., Late night surcharge" {...field} /></FormControl><FormMessage /></FormItem>
@@ -175,7 +188,18 @@ const CommunityFares = () => {
       </Card>
       
       <div className="space-y-4">
-         <h3 className="text-xl font-semibold text-purple-400">Community Fare List</h3>
+        <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
+            <h3 className="text-xl font-semibold text-purple-400">Community Fare List</h3>
+            <div className="relative w-full sm:max-w-xs">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search fares..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10"
+              />
+            </div>
+        </div>
         <div className="rounded-lg border">
           <Table>
             <TableHeader>
@@ -190,10 +214,14 @@ const CommunityFares = () => {
             <TableBody>
               {isLoading ? (
                 <TableRow><TableCell colSpan={5} className="text-center"><Loader2 className="mx-auto my-4 h-6 w-6 animate-spin" /></TableCell></TableRow>
-              ) : fares.length === 0 ? (
-                 <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground">No community fares submitted yet. Be the first!</TableCell></TableRow>
+              ) : filteredFares.length === 0 ? (
+                 <TableRow>
+                    <TableCell colSpan={5} className="text-center text-muted-foreground h-24">
+                      {searchTerm ? "No fares match your search." : "No community fares submitted yet. Be the first!"}
+                    </TableCell>
+                  </TableRow>
               ) : (
-                fares.map((fare) => {
+                filteredFares.map((fare) => {
                   const score = fare.score || 0;
                   return (
                     <TableRow key={fare.id}>

@@ -98,6 +98,11 @@ const VoiceSigns = () => {
           description: 'Could not play the audio file. Please ensure it exists and the path is correct.'
         });
       });
+      audio.onended = () => {
+        if (navigator.vibrate) {
+            navigator.vibrate(150);
+        }
+      };
     } catch (error) {
         console.error("Error creating audio object:", error);
     }
@@ -109,6 +114,9 @@ const VoiceSigns = () => {
       const audio = new Audio(url);
       audio.play().catch(e => console.error("Error playing blob:", e));
       audio.onended = () => {
+          if (navigator.vibrate) {
+            navigator.vibrate(150);
+          }
           URL.revokeObjectURL(url);
       };
     } catch (error) {

@@ -54,6 +54,9 @@ const FareCalculator = () => {
     setTotalFare(calculatedTotal);
     setChange(calculatedChange);
     setIsCalculated(true);
+    if (navigator.vibrate) {
+      navigator.vibrate(200);
+    }
   };
 
   const handleNextCalculation = () => {

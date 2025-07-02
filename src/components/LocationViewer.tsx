@@ -2,8 +2,9 @@
 
 import 'leaflet/dist/leaflet.css';
 import { MapContainer, TileLayer, Marker } from 'react-leaflet';
-import type { LatLngExpression, Icon } from 'leaflet';
+import type { LatLngExpression, Icon, Map as LeafletMap } from 'leaflet';
 import L from 'leaflet';
+import React from 'react';
 
 // Fix for default marker icon by pointing to a CDN
 const markerIcon: Icon = L.icon({
@@ -24,6 +25,13 @@ interface LocationViewerProps {
 
 const LocationViewer = ({ lat, lng }: LocationViewerProps) => {
   const position: LatLngExpression = [lat, lng];
+  const [map, setMap] = React.useState<LeafletMap | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      map?.remove();
+    };
+  }, [map]);
 
   return (
     <MapContainer
@@ -32,6 +40,7 @@ const LocationViewer = ({ lat, lng }: LocationViewerProps) => {
       scrollWheelZoom={false}
       style={{ height: '400px', width: '100%', zIndex: 0 }}
       className="rounded-md"
+      ref={setMap}
     >
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'

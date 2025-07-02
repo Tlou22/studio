@@ -4,7 +4,7 @@ import 'leaflet/dist/leaflet.css';
 import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
 import type { LatLng, Icon, Map as LeafletMap } from 'leaflet';
 import L from 'leaflet';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from './ui/button';
 import { LocateFixed, MapPin } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -24,15 +24,15 @@ interface MapPickerProps {
   onLocationSelect: (location: { lat: number; lng: number }) => void;
 }
 
-const MapEvents = ({ setPosition }: { setPosition: (pos: LatLng) => void }) => {
+const MapEvents = ({ setPosition, map }: { setPosition: (pos: LatLng) => void; map: LeafletMap | null }) => {
   const { toast } = useToast();
-  const map = useMapEvents({
+  useMapEvents({
     click(e) {
       setPosition(e.latlng);
     },
     locationfound(e) {
       setPosition(e.latlng);
-      map.flyTo(e.latlng, 15);
+      map?.flyTo(e.latlng, 15);
     },
     locationerror(e) {
       toast({
@@ -49,6 +49,14 @@ const MapPicker = ({ onLocationSelect }: MapPickerProps) => {
   const [map, setMap] = useState<LeafletMap | null>(null);
   const [position, setPosition] = useState<LatLng | null>(null);
   const { toast } = useToast();
+
+  useEffect(() => {
+    // When the component unmounts, clean up the map instance
+    return () => {
+      map?.remove();
+    };
+  }, [map]);
+
 
   const handleLocateMe = () => {
     map?.locate();
@@ -80,7 +88,7 @@ const MapPicker = ({ onLocationSelect }: MapPickerProps) => {
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
-            <MapEvents setPosition={setPosition} />
+            <MapEvents setPosition={setPosition} map={map} />
             {position && <Marker position={position} icon={markerIcon}></Marker>}
         </MapContainer>
         <div className="flex justify-between p-4 bg-background border-t">

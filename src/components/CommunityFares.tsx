@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import dynamic from 'next/dynamic';
 import { db, getAuthenticatedUser } from '@/lib/firebase';
 import { collection, addDoc, query, orderBy, onSnapshot, doc, updateDoc, increment, serverTimestamp } from "firebase/firestore";
 import type { User } from 'firebase/auth';
@@ -12,10 +13,20 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from '@/hooks/use-toast';
-import { ThumbsUp, ThumbsDown, ArrowRight, Loader2, Send, Search } from "lucide-react";
+import { ThumbsUp, ThumbsDown, ArrowRight, Loader2, Send, Search, MapPin } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { cn } from '@/lib/utils';
+
+const MapPicker = dynamic(() => import('@/components/MapPicker'), {
+  ssr: false,
+  loading: () => <div className="h-full w-full flex items-center justify-center bg-muted rounded-md"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /> <p className="ml-2">Loading Map...</p></div>
+});
+const LocationViewer = dynamic(() => import('@/components/LocationViewer'), {
+    ssr: false,
+    loading: () => <div className="h-[400px] w-full flex items-center justify-center bg-muted rounded-md"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>
+});
 
 interface Fare {
   id: string;
@@ -28,6 +39,8 @@ interface Fare {
   score: number;
   ownerId: string;
   createdAt: any;
+  lat?: number;
+  lng?: number;
 }
 
 const formSchema = z.object({
@@ -42,6 +55,8 @@ const CommunityFares = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pinnedLocation, setPinnedLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [isMapOpen, setIsMapOpen] = useState(false);
   const { toast } = useToast();
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -72,6 +87,8 @@ const CommunityFares = () => {
           score: data.score || 0,
           ownerId: data.ownerId || '',
           createdAt: data.createdAt,
+          lat: data.lat,
+          lng: data.lng,
         } as Fare);
       });
       setFares(faresData);
@@ -128,6 +145,7 @@ const CommunityFares = () => {
 
       await addDoc(collection(db, "communityFares"), {
         ...values,
+        ...(pinnedLocation && { lat: pinnedLocation.lat, lng: pinnedLocation.lng }),
         ownerId: user.uid,
         createdAt: serverTimestamp(),
         upvotes: 0,
@@ -140,6 +158,7 @@ const CommunityFares = () => {
         description: "Your fare has been submitted to the community.",
       });
       form.reset();
+      setPinnedLocation(null);
     } catch (error) {
       console.error("Error adding document: ", error);
       toast({
@@ -157,27 +176,53 @@ const CommunityFares = () => {
       <Card className="bg-gray-800 border-purple-500/30">
         <CardHeader>
           <CardTitle className='text-xl'>Submit a New Fare</CardTitle>
-          <CardDescription>Help the community by adding a fare you've paid.</CardDescription>
+          <CardDescription>Help the community by adding a fare you've paid. You can optionally pin the location on a map.</CardDescription>
         </CardHeader>
         <CardContent>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <FormField control={form.control} name="from" render={({ field }) => (
-                  <FormItem><FormLabel>Origin</FormLabel><FormControl><Input placeholder="e.g., Downtown" {...field} /></FormControl><FormMessage /></FormItem>
-                )} />
-                <FormField control={form.control} name="to" render={({ field }) => (
-                  <FormItem><FormLabel>Destination</FormLabel><FormControl><Input placeholder="e.g., Airport (JFK)" {...field} /></FormControl><FormMessage /></FormItem>
-                )} />
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <FormField control={form.control} name="from" render={({ field }) => (
+                    <FormItem><FormLabel>Origin</FormLabel><FormControl><Input placeholder="e.g., Downtown" {...field} /></FormControl><FormMessage /></FormItem>
+                  )} />
+                  <FormField control={form.control} name="to" render={({ field }) => (
+                    <FormItem><FormLabel>Destination</FormLabel><FormControl><Input placeholder="e.g., Airport (JFK)" {...field} /></FormControl><FormMessage /></FormItem>
+                  )} />
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <FormField control={form.control} name="fare" render={({ field }) => (
+                    <FormItem><FormLabel>Fare Price ($)</FormLabel><FormControl><Input type="number" step="0.01" placeholder="e.g., 52.00" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
+                  )} />
+                  <FormField control={form.control} name="notes" render={({ field }) => (
+                    <FormItem><FormLabel>Optional Notes (Rank Name)</FormLabel><FormControl><Input placeholder="e.g., Late night surcharge" {...field} /></FormControl><FormMessage /></FormItem>
+                  )} />
+                </div>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                 <FormField control={form.control} name="fare" render={({ field }) => (
-                  <FormItem><FormLabel>Fare Price ($)</FormLabel><FormControl><Input type="number" step="0.01" placeholder="e.g., 52.00" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
-                )} />
-                <FormField control={form.control} name="notes" render={({ field }) => (
-                  <FormItem><FormLabel>Optional Notes (Rank Name)</FormLabel><FormControl><Input placeholder="e.g., Late night surcharge" {...field} /></FormControl><FormMessage /></FormItem>
-                )} />
+
+              <div className="flex items-center space-x-4">
+                <Dialog open={isMapOpen} onOpenChange={setIsMapOpen}>
+                  <DialogTrigger asChild>
+                    <Button type="button" variant="outline">
+                      <MapPin className="mr-2 h-4 w-4" />
+                      {pinnedLocation ? "Location Pinned!" : "Pin Location on Map"}
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="max-w-4xl h-[80vh] p-0">
+                    <MapPicker onLocationSelect={(loc) => {
+                      setPinnedLocation(loc);
+                      setIsMapOpen(false);
+                      toast({ title: "Location Pinned!", description: `Lat: ${loc.lat.toFixed(4)}, Lng: ${loc.lng.toFixed(4)}` });
+                    }} />
+                  </DialogContent>
+                </Dialog>
+                {pinnedLocation && (
+                  <p className="text-sm text-muted-foreground">
+                    Pinned at: {pinnedLocation.lat.toFixed(4)}, {pinnedLocation.lng.toFixed(4)}
+                  </p>
+                )}
               </div>
+
               <Button type="submit" disabled={isSubmitting} className="bg-green-600 hover:bg-green-700">
                 {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
                 Submit Fare
@@ -204,19 +249,20 @@ const CommunityFares = () => {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-[40%]">Route</TableHead>
+                <TableHead className="w-[35%]">Route</TableHead>
                 <TableHead>Notes</TableHead>
                 <TableHead className="text-right">Est. Fare</TableHead>
+                <TableHead className="text-center">Location</TableHead>
                 <TableHead className="text-center">Votes</TableHead>
                 <TableHead></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
-                <TableRow><TableCell colSpan={5} className="text-center"><Loader2 className="mx-auto my-4 h-6 w-6 animate-spin" /></TableCell></TableRow>
+                <TableRow><TableCell colSpan={6} className="text-center"><Loader2 className="mx-auto my-4 h-6 w-6 animate-spin" /></TableCell></TableRow>
               ) : filteredFares.length === 0 ? (
                  <TableRow>
-                    <TableCell colSpan={5} className="text-center text-muted-foreground h-24">
+                    <TableCell colSpan={6} className="text-center text-muted-foreground h-24">
                       {searchTerm ? "No fares match your search." : "No community fares submitted yet. Be the first!"}
                     </TableCell>
                   </TableRow>
@@ -234,6 +280,28 @@ const CommunityFares = () => {
                       </TableCell>
                       <TableCell className="text-muted-foreground">{fare.notes || '–'}</TableCell>
                       <TableCell className="text-right font-mono text-green-400">${Number(fare.fare || 0).toFixed(2)}</TableCell>
+                       <TableCell className="text-center">
+                        {fare.lat && fare.lng ? (
+                          <Dialog>
+                            <DialogTrigger asChild>
+                              <Button variant="ghost" size="icon" className="text-purple-400 hover:text-purple-300">
+                                <MapPin className="h-5 w-5" />
+                              </Button>
+                            </DialogTrigger>
+                            <DialogContent>
+                              <DialogHeader>
+                                <DialogTitle>Fare Location</DialogTitle>
+                                <DialogDescription>
+                                  {fare.from} to {fare.to}
+                                </DialogDescription>
+                              </DialogHeader>
+                              <LocationViewer lat={fare.lat} lng={fare.lng} />
+                            </DialogContent>
+                          </Dialog>
+                        ) : (
+                          <span className="text-muted-foreground"> – </span>
+                        )}
+                      </TableCell>
                       <TableCell className={cn("text-center font-bold", score > 0 && "text-green-400", score < 0 && "text-red-400")}>
                         {score}
                       </TableCell>

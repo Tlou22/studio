@@ -65,7 +65,7 @@ const MapPicker = ({ onLocationSelect }: MapPickerProps) => {
             zoom={11}
             scrollWheelZoom={true}
             style={{ height: '100%', width: '100%', zIndex: 0 }}
-            ref={setMap}
+            whenCreated={setMap}
             className="flex-grow"
         >
             <TileLayer

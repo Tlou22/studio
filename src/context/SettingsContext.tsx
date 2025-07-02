@@ -2,7 +2,14 @@
 
 import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback, useMemo } from 'react';
 
-type Currency = 'ZAR' | 'USD' | 'EUR' | 'GBP';
+export type Currency = 
+  | 'ZAR' | 'USD' | 'EUR' | 'GBP' // International
+  | 'DZD' | 'AOA' | 'XOF' | 'BWP' | 'BIF' | 'CVE' | 'XAF' | 'KMF' | 'CDF' 
+  | 'DJF' | 'EGP' | 'ERN' | 'SZL' | 'ETB' | 'GMD' | 'GHS' | 'GNF' | 'KES' 
+  | 'LSL' | 'LRD' | 'LYD' | 'MGA' | 'MWK' | 'MRU' | 'MUR' | 'MAD' | 'MZN' 
+  | 'NAD' | 'NGN' | 'RWF' | 'STN' | 'SCR' | 'SLL' | 'SOS' | 'SSP' | 'SDG' 
+  | 'TZS' | 'TND' | 'UGX' | 'ZMW' | 'ZWL';
+
 
 interface SettingsContextType {
   currency: Currency;
@@ -12,10 +19,53 @@ interface SettingsContextType {
 }
 
 const currencySymbols: { [key in Currency]: string } = {
-  ZAR: 'R',
+  // International
   USD: '$',
   EUR: '€',
   GBP: '£',
+  // African
+  ZAR: 'R',
+  DZD: 'د.ج',
+  AOA: 'Kz',
+  BWP: 'P',
+  BIF: 'FBu',
+  CVE: 'Esc',
+  KMF: 'CF',
+  CDF: 'FC',
+  DJF: 'Fdj',
+  EGP: 'E£',
+  ERN: 'Nfk',
+  SZL: 'E',
+  ETB: 'Br',
+  GMD: 'D',
+  GHS: '₵',
+  GNF: 'FG',
+  KES: 'KSh',
+  LSL: 'L',
+  LRD: '$',
+  LYD: 'ل.د',
+  MGA: 'Ar',
+  MWK: 'MK',
+  MRU: 'UM',
+  MUR: '₨',
+  MAD: 'د.م.',
+  MZN: 'MT',
+  NAD: '$',
+  NGN: '₦',
+  RWF: 'R₣',
+  STN: 'Db',
+  SCR: '₨',
+  SLL: 'Le',
+  SOS: 'S',
+  SSP: '£',
+  SDG: 'ج.س.',
+  TZS: 'TSh',
+  TND: 'د.ت',
+  UGX: 'USh',
+  ZMW: 'ZK',
+  ZWL: '$',
+  XAF: 'FCFA',
+  XOF: 'CFA',
 };
 
 const SettingsContext = createContext<SettingsContextType | undefined>(undefined);

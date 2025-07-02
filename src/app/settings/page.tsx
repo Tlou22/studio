@@ -1,15 +1,13 @@
 "use client";
 
 import Link from 'next/link';
-import { useSettings } from '@/context/SettingsContext';
+import { useSettings, type Currency } from '@/context/SettingsContext';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import Header from "@/components/Header";
 import { ArrowLeft, Settings as SettingsIcon } from "lucide-react";
-
-type Currency = 'ZAR' | 'USD' | 'EUR' | 'GBP';
 
 export default function SettingsPage() {
   const { currency, setCurrency, currencySymbol } = useSettings();
@@ -39,14 +37,61 @@ export default function SettingsPage() {
                 <div className="flex items-center justify-between">
                   <Label htmlFor="currency-select" className="text-lg">Currency</Label>
                   <Select value={currency} onValueChange={handleCurrencyChange}>
-                    <SelectTrigger id="currency-select" className="w-[200px]">
+                    <SelectTrigger id="currency-select" className="w-[280px]">
                       <SelectValue placeholder="Select a currency" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="ZAR">ZAR (R)</SelectItem>
-                      <SelectItem value="USD">USD ($)</SelectItem>
-                      <SelectItem value="EUR">EUR (€)</SelectItem>
-                      <SelectItem value="GBP">GBP (£)</SelectItem>
+                      <SelectGroup>
+                        <SelectLabel>African Currencies</SelectLabel>
+                        <SelectItem value="DZD">Algerian Dinar (د.ج)</SelectItem>
+                        <SelectItem value="AOA">Angolan Kwanza (Kz)</SelectItem>
+                        <SelectItem value="BWP">Botswana Pula (P)</SelectItem>
+                        <SelectItem value="BIF">Burundian Franc (FBu)</SelectItem>
+                        <SelectItem value="CVE">Cape Verdean Escudo (Esc)</SelectItem>
+                        <SelectItem value="KMF">Comorian Franc (CF)</SelectItem>
+                        <SelectItem value="CDF">Congolese Franc (FC)</SelectItem>
+                        <SelectItem value="DJF">Djiboutian Franc (Fdj)</SelectItem>
+                        <SelectItem value="EGP">Egyptian Pound (E£)</SelectItem>
+                        <SelectItem value="ERN">Eritrean Nakfa (Nfk)</SelectItem>
+                        <SelectItem value="SZL">Eswatini Lilangeni (E)</SelectItem>
+                        <SelectItem value="ETB">Ethiopian Birr (Br)</SelectItem>
+                        <SelectItem value="GMD">Gambian Dalasi (D)</SelectItem>
+                        <SelectItem value="GHS">Ghanaian Cedi (₵)</SelectItem>
+                        <SelectItem value="GNF">Guinean Franc (FG)</SelectItem>
+                        <SelectItem value="KES">Kenyan Shilling (KSh)</SelectItem>
+                        <SelectItem value="LSL">Lesotho Loti (L)</SelectItem>
+                        <SelectItem value="LRD">Liberian Dollar ($)</SelectItem>
+                        <SelectItem value="LYD">Libyan Dinar (ل.د)</SelectItem>
+                        <SelectItem value="MGA">Malagasy Ariary (Ar)</SelectItem>
+                        <SelectItem value="MWK">Malawian Kwacha (MK)</SelectItem>
+                        <SelectItem value="MRU">Mauritanian Ouguiya (UM)</SelectItem>
+                        <SelectItem value="MUR">Mauritian Rupee (₨)</SelectItem>
+                        <SelectItem value="MAD">Moroccan Dirham (د.م.)</SelectItem>
+                        <SelectItem value="MZN">Mozambican Metical (MT)</SelectItem>
+                        <SelectItem value="NAD">Namibian Dollar ($)</SelectItem>
+                        <SelectItem value="NGN">Nigerian Naira (₦)</SelectItem>
+                        <SelectItem value="RWF">Rwandan Franc (R₣)</SelectItem>
+                        <SelectItem value="STN">São Tomé & Príncipe Dobra (Db)</SelectItem>
+                        <SelectItem value="SCR">Seychellois Rupee (₨)</SelectItem>
+                        <SelectItem value="SLL">Sierra Leonean Leone (Le)</SelectItem>
+                        <SelectItem value="SOS">Somali Shilling (S)</SelectItem>
+                        <SelectItem value="ZAR">South African Rand (R)</SelectItem>
+                        <SelectItem value="SSP">South Sudanese Pound (£)</SelectItem>
+                        <SelectItem value="SDG">Sudanese Pound (ج.س.)</SelectItem>
+                        <SelectItem value="TZS">Tanzanian Shilling (TSh)</SelectItem>
+                        <SelectItem value="TND">Tunisian Dinar (د.ت)</SelectItem>
+                        <SelectItem value="UGX">Ugandan Shilling (USh)</SelectItem>
+                        <SelectItem value="ZMW">Zambian Kwacha (ZK)</SelectItem>
+                        <SelectItem value="ZWL">Zimbabwean Dollar ($)</SelectItem>
+                        <SelectItem value="XAF">Central African CFA franc (FCFA)</SelectItem>
+                        <SelectItem value="XOF">West African CFA franc (CFA)</SelectItem>
+                      </SelectGroup>
+                      <SelectGroup>
+                        <SelectLabel>International Currencies</SelectLabel>
+                        <SelectItem value="USD">USD ($)</SelectItem>
+                        <SelectItem value="EUR">EUR (€)</SelectItem>
+                        <SelectItem value="GBP">GBP (£)</SelectItem>
+                      </SelectGroup>
                     </SelectContent>
                   </Select>
                 </div>

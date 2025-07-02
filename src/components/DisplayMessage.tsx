@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Save, Trash2, X, MessageCircle, Edit } from "lucide-react";
+import { Save, Trash2, X, MessageCircle, ArrowLeft } from "lucide-react";
 import * as idb from '@/lib/idb';
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -95,7 +95,7 @@ const DisplayMessage = () => {
                     variant="outline"
                     className="absolute bottom-8 bg-gray-800/50 text-white border-white/50 hover:bg-white hover:text-black mt-8"
                 >
-                    <Edit className="mr-2 h-4 w-4" /> Edit Message
+                    <ArrowLeft className="mr-2 h-4 w-4" /> Back
                 </Button>
             </div>
         );

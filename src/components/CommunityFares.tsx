@@ -54,11 +54,24 @@ const CommunityFares = () => {
   });
 
   useEffect(() => {
+    if (!db) return;
     const q = query(collection(db, "communityFares"), orderBy("score", "desc"));
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
       const faresData: Fare[] = [];
       querySnapshot.forEach((doc) => {
-        faresData.push({ id: doc.id, ...doc.data() } as Fare);
+        const data = doc.data();
+        faresData.push({ 
+          id: doc.id,
+          from: data.from || '',
+          to: data.to || '',
+          fare: Number(data.fare) || 0,
+          notes: data.notes || '',
+          upvotes: data.upvotes || 0,
+          downvotes: data.downvotes || 0,
+          score: data.score || 0,
+          ownerId: data.ownerId || '',
+          createdAt: data.createdAt,
+        } as Fare);
       });
       setFares(faresData);
       setIsLoading(false);
@@ -76,6 +89,7 @@ const CommunityFares = () => {
   }, [toast]);
 
   const handleVote = async (id: string, type: 'up' | 'down') => {
+    if (!db) return;
     try {
       const fareRef = doc(db, "communityFares", id);
       const incrementValue = type === 'up' ? 1 : -1;
@@ -91,6 +105,7 @@ const CommunityFares = () => {
   };
   
   async function onSubmit(values: z.infer<typeof formSchema>) {
+    if (!db) return;
     setIsSubmitting(true);
     try {
       const user = await getAuthenticatedUser() as User;
@@ -178,32 +193,35 @@ const CommunityFares = () => {
               ) : fares.length === 0 ? (
                  <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground">No community fares submitted yet. Be the first!</TableCell></TableRow>
               ) : (
-                fares.map((fare) => (
-                  <TableRow key={fare.id}>
-                    <TableCell className="font-medium">
-                      <div className="flex items-center gap-2">
-                        <span>{fare.from}</span>
-                        <ArrowRight className="h-4 w-4 text-purple-400" />
-                        <span>{fare.to}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{fare.notes || '–'}</TableCell>
-                    <TableCell className="text-right font-mono text-green-400">${fare.fare.toFixed(2)}</TableCell>
-                    <TableCell className={cn("text-center font-bold", fare.score > 0 && "text-green-400", fare.score < 0 && "text-red-400")}>
-                      {fare.score}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className='flex gap-1 justify-end'>
-                        <Button variant="ghost" size="icon" className='w-8 h-8' onClick={() => handleVote(fare.id, 'up')}>
-                          <ThumbsUp className="h-4 w-4 text-green-400" />
-                        </Button>
-                        <Button variant="ghost" size="icon" className='w-8 h-8' onClick={() => handleVote(fare.id, 'down')}>
-                          <ThumbsDown className="h-4 w-4 text-red-400" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))
+                fares.map((fare) => {
+                  const score = fare.score || 0;
+                  return (
+                    <TableRow key={fare.id}>
+                      <TableCell className="font-medium">
+                        <div className="flex items-center gap-2">
+                          <span>{fare.from}</span>
+                          <ArrowRight className="h-4 w-4 text-purple-400" />
+                          <span>{fare.to}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{fare.notes || '–'}</TableCell>
+                      <TableCell className="text-right font-mono text-green-400">${Number(fare.fare || 0).toFixed(2)}</TableCell>
+                      <TableCell className={cn("text-center font-bold", score > 0 && "text-green-400", score < 0 && "text-red-400")}>
+                        {score}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className='flex gap-1 justify-end'>
+                          <Button variant="ghost" size="icon" className='w-8 h-8' onClick={() => handleVote(fare.id, 'up')}>
+                            <ThumbsUp className="h-4 w-4 text-green-400" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className='w-8 h-8' onClick={() => handleVote(fare.id, 'down')}>
+                            <ThumbsDown className="h-4 w-4 text-red-400" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })
               )}
             </TableBody>
           </Table>

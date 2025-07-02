@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useRef } from 'react';
@@ -5,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Mic, StopCircle, Play, Trash2, Save, X, AlertTriangle,
-  ArrowBigRightDash, ArrowBigLeftDash, TrafficCone, CircleDot, Landmark, OctagonAlert, ShoppingCart, Bus, Handshake
+  ArrowBigRightDash, ArrowBigLeftDash, TrafficCone, CircleDot, Landmark, OctagonAlert, ShoppingCart, Bus, Handshake, PlusCircle, Pencil
 } from "lucide-react";
 import {
     AlertDialog,
@@ -18,7 +19,17 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import * as idb from '@/lib/idb';
@@ -37,25 +48,36 @@ const phrases = [
 
 const VoiceSigns = () => {
   const { toast } = useToast();
+  // State for predefined phrases
   const [customRecordings, setCustomRecordings] = useState<Record<string, Blob>>({});
   const [isRecordingId, setIsRecordingId] = useState<string | null>(null);
   const [pendingReview, setPendingReview] = useState<{ id: string; url: string; blob: Blob } | null>(null);
+  
+  // State for custom user phrases
+  const [userPhrases, setUserPhrases] = useState<idb.UserPhrase[]>([]);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingPhrase, setEditingPhrase] = useState<idb.UserPhrase | null>(null);
+  const [phraseName, setPhraseName] = useState("");
+  const [modalRecordingState, setModalRecordingState] = useState<'idle' | 'recording' | 'recorded'>('idle');
+  const [modalAudio, setModalAudio] = useState<{ url: string; blob: Blob } | null>(null);
+  
   const [hasMicPermission, setHasMicPermission] = useState<boolean | null>(null);
-
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
-    const loadRecordings = async () => {
+    const loadData = async () => {
       try {
         const recordings = await idb.getAllRecordings();
         setCustomRecordings(recordings);
+        const customPhrases = await idb.getAllUserPhrases();
+        setUserPhrases(customPhrases);
       } catch (error) {
         toast({ variant: 'destructive', title: 'Error', description: 'Could not load custom recordings.' });
       }
     };
-    loadRecordings();
+    loadData();
 
     navigator.permissions.query({ name: 'microphone' as PermissionName }).then((permissionStatus) => {
         setHasMicPermission(permissionStatus.state === 'granted');
@@ -72,32 +94,35 @@ const VoiceSigns = () => {
       window.speechSynthesis.speak(utterance);
     }
   };
-
-  const playSound = (id: string, text: string) => {
+  
+  const playBlob = (blob: Blob) => {
     if (window.speechSynthesis.speaking) {
-        window.speechSynthesis.cancel();
+      window.speechSynthesis.cancel();
     }
     if (audioRef.current && !audioRef.current.paused) {
-        audioRef.current.pause();
-        audioRef.current.currentTime = 0;
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
     }
+    const url = URL.createObjectURL(blob);
+    if (audioRef.current) {
+      audioRef.current.src = url;
+      audioRef.current.play().catch(e => console.error("Error playing audio:", e));
+      audioRef.current.onend = () => URL.revokeObjectURL(url);
+    }
+  };
 
+  const playPredefinedSound = (id: string, text: string) => {
     const customAudio = customRecordings[id];
     if (customAudio) {
-      const url = URL.createObjectURL(customAudio);
-      if (audioRef.current) {
-        audioRef.current.src = url;
-        audioRef.current.play().catch(e => console.error("Error playing audio:", e));
-        audioRef.current.onend = () => URL.revokeObjectURL(url);
-      }
+      playBlob(customAudio);
     } else {
       speak(text);
     }
   };
   
-  const startRecording = async (id: string) => {
+  const startRecording = async (id: string, onStopCallback: (blob: Blob, url: string) => void) => {
     setPendingReview(null);
-    if (isRecordingId) return;
+    if (isRecordingId || modalRecordingState === 'recording') return;
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -106,20 +131,16 @@ const VoiceSigns = () => {
       mediaRecorderRef.current = new MediaRecorder(stream);
       audioChunksRef.current = [];
 
-      mediaRecorderRef.current.ondataavailable = (event) => {
-        audioChunksRef.current.push(event.data);
-      };
-
+      mediaRecorderRef.current.ondataavailable = (event) => audioChunksRef.current.push(event.data);
       mediaRecorderRef.current.onstop = () => {
         const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
         const audioUrl = URL.createObjectURL(audioBlob);
-        setPendingReview({ id, url: audioUrl, blob: audioBlob });
-        setIsRecordingId(null);
+        onStopCallback(audioBlob, audioUrl);
         stream.getTracks().forEach(track => track.stop());
       };
 
       mediaRecorderRef.current.start();
-      setIsRecordingId(id);
+      return true;
     } catch (error) {
       console.error("Mic permission error:", error);
       setHasMicPermission(false);
@@ -128,16 +149,25 @@ const VoiceSigns = () => {
         title: "Microphone Access Denied",
         description: "Please enable microphone permissions in your browser settings.",
       });
+      return false;
     }
   };
-
+  
   const stopRecording = () => {
-    if (mediaRecorderRef.current && isRecordingId) {
+    if (mediaRecorderRef.current && (isRecordingId || modalRecordingState === 'recording')) {
       mediaRecorderRef.current.stop();
     }
   };
 
-  const saveRecording = async () => {
+  // --- Predefined Phrases Logic ---
+  const startPredefinedRecording = async (id: string) => {
+    const success = await startRecording(id, (blob, url) => {
+        setPendingReview({ id, url, blob });
+        setIsRecordingId(null);
+    });
+    if (success) setIsRecordingId(id);
+  };
+  const savePredefinedRecording = async () => {
     if (!pendingReview) return;
     try {
       await idb.saveRecording(pendingReview.id, pendingReview.blob);
@@ -150,14 +180,12 @@ const VoiceSigns = () => {
       setPendingReview(null);
     }
   };
-
-  const discardRecording = () => {
+  const discardPredefinedRecording = () => {
     if (!pendingReview) return;
     URL.revokeObjectURL(pendingReview.url);
     setPendingReview(null);
   };
-
-  const deleteRecording = async (id: string) => {
+  const deletePredefinedRecording = async (id: string) => {
     try {
         await idb.deleteRecording(id);
         setCustomRecordings(prev => {
@@ -170,16 +198,78 @@ const VoiceSigns = () => {
         toast({ variant: 'destructive', title: 'Error', description: 'Could not delete the recording.' });
     }
   };
+  
+  // --- Custom User Phrases Logic ---
+  const handleOpenModal = (phrase: idb.UserPhrase | null) => {
+    setEditingPhrase(phrase);
+    setPhraseName(phrase ? phrase.text : "");
+    if (phrase && phrase.blob) {
+        setModalAudio({ url: URL.createObjectURL(phrase.blob), blob: phrase.blob });
+        setModalRecordingState('recorded');
+    } else {
+        setModalAudio(null);
+        setModalRecordingState('idle');
+    }
+    setIsModalOpen(true);
+  };
+  
+  const startModalRecording = async () => {
+    const success = await startRecording('modal', (blob, url) => {
+        setModalAudio({ url, blob });
+        setModalRecordingState('recorded');
+    });
+    if (success) setModalRecordingState('recording');
+  };
+  
+  const handleSaveCustomPhrase = async () => {
+    if (!phraseName.trim()) {
+        toast({ variant: "destructive", title: "Validation Error", description: "Phrase name cannot be empty."});
+        return;
+    }
+    if (!modalAudio) {
+        toast({ variant: "destructive", title: "Validation Error", description: "Please record audio for the phrase."});
+        return;
+    }
+    
+    try {
+        const phraseToSave: idb.UserPhrase = {
+            id: editingPhrase ? editingPhrase.id : Date.now().toString(),
+            text: phraseName,
+            blob: modalAudio.blob
+        };
 
-  const deleteAllRecordings = async () => {
+        await idb.saveUserPhrase(phraseToSave);
+        setUserPhrases(await idb.getAllUserPhrases());
+        
+        toast({ title: 'Success', description: `Phrase "${phraseName}" has been saved.` });
+        setIsModalOpen(false);
+
+    } catch (error) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Could not save the custom phrase.' });
+    }
+  };
+  
+  const handleDeleteUserPhrase = async (id: string, text: string) => {
+    try {
+        await idb.deleteUserPhrase(id);
+        setUserPhrases(prev => prev.filter(p => p.id !== id));
+        toast({ title: 'Phrase Deleted', description: `"${text}" has been removed.` });
+    } catch(error) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Could not delete the phrase.' });
+    }
+  };
+  
+  const deleteAllData = async () => {
     try {
         await idb.clearAllRecordings();
+        await idb.clearAllUserPhrases();
         setCustomRecordings({});
-        toast({ title: 'All Recordings Deleted', description: 'All custom voice recordings have been removed.' });
+        setUserPhrases([]);
+        toast({ title: 'All Data Deleted', description: 'All custom voice recordings and phrases have been removed.' });
     } catch(error) {
-        toast({ variant: 'destructive', title: 'Error', description: 'Could not delete all recordings.' });
+        toast({ variant: 'destructive', title: 'Error', description: 'Could not delete all data.' });
     }
-  }
+  };
 
   return (
     <div className="space-y-8">
@@ -195,108 +285,149 @@ const VoiceSigns = () => {
         </Alert>
       )}
 
-      <div className="flex justify-between items-center">
-        <h3 className="text-xl font-semibold text-purple-400">Voice Signs</h3>
-        <AlertDialog>
-            <AlertDialogTrigger asChild>
-                <Button variant="destructive" className="bg-red-700 hover:bg-red-800" disabled={Object.keys(customRecordings).length === 0}>
-                    <Trash2 className="mr-2 h-4 w-4"/> Delete All
-                </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        This action cannot be undone. This will permanently delete all your custom voice recordings.
-                    </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction className="bg-red-700 hover:bg-red-800" onClick={deleteAllRecordings}>Continue</AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
-      </div>
-      
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-        {phrases.map((phrase) => {
-          const isCurrentlyRecording = isRecordingId === phrase.id;
-          const isPending = pendingReview?.id === phrase.id;
-          const hasCustom = !!customRecordings[phrase.id];
-          const Icon = phrase.icon;
+      {/* --- Predefined Phrases --- */}
+      <div className="space-y-4">
+        <div className="flex justify-between items-center">
+            <h3 className="text-xl font-semibold text-purple-400">Voice Signs</h3>
+            <AlertDialog>
+                <AlertDialogTrigger asChild>
+                    <Button variant="destructive" className="bg-red-700 hover:bg-red-800" disabled={Object.keys(customRecordings).length === 0 && userPhrases.length === 0}>
+                        <Trash2 className="mr-2 h-4 w-4"/> Delete All
+                    </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This action cannot be undone. This will permanently delete ALL your custom voice recordings and custom phrases.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction className="bg-red-700 hover:bg-red-800" onClick={deleteAllData}>Continue</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            {phrases.map((phrase) => {
+            const isCurrentlyRecording = isRecordingId === phrase.id;
+            const isPending = pendingReview?.id === phrase.id;
+            const hasCustom = !!customRecordings[phrase.id];
+            const Icon = phrase.icon;
 
-          return (
-            <Card
-              key={phrase.id}
-              className={cn(
-                "relative transition-all duration-300 group",
-                hasCustom && !isPending && "bg-teal-700/30 border-teal-500/50",
-                isCurrentlyRecording && "animate-pulse border-red-500 ring-2 ring-red-500 ring-offset-2 ring-offset-background",
-                isPending && "border-purple-500"
-              )}
-            >
-              <CardContent className="p-4 flex flex-col items-center justify-center h-32 gap-3 text-center">
-                 {!isPending ? (
-                    <>
-                        <div className="flex-grow flex flex-col items-center justify-center gap-2 cursor-pointer w-full" onClick={() => playSound(phrase.id, phrase.text)}>
-                            <Icon className="h-8 w-8 text-purple-400" />
-                            <p className="font-semibold text-gray-200">{phrase.text}</p>
+            return (
+                <Card
+                key={phrase.id}
+                className={cn("relative transition-all duration-300 group", hasCustom && !isPending && "bg-teal-700/30 border-teal-500/50", isCurrentlyRecording && "animate-pulse border-red-500 ring-2 ring-red-500 ring-offset-2 ring-offset-background", isPending && "border-purple-500")}
+                >
+                <CardContent className="p-4 flex flex-col items-center justify-center h-32 gap-3 text-center">
+                    {!isPending ? (
+                        <>
+                            <div className="flex-grow flex flex-col items-center justify-center gap-2 cursor-pointer w-full" onClick={() => playPredefinedSound(phrase.id, phrase.text)}>
+                                <Icon className="h-8 w-8 text-purple-400" />
+                                <p className="font-semibold text-gray-200">{phrase.text}</p>
+                            </div>
+                            <div className="absolute bottom-2 right-2 flex items-center gap-1">
+                                {isCurrentlyRecording ? (
+                                    <Button variant="destructive" size="icon" className="h-8 w-8 bg-red-700 hover:bg-red-800" onClick={stopRecording}> <StopCircle className="h-5 w-5" /> </Button>
+                                ) : (
+                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-purple-400 hover:bg-purple-600/20" onClick={() => startPredefinedRecording(phrase.id)}> <Mic className="h-5 w-5" /> </Button>
+                                )}
+                                {hasCustom && (
+                                    <AlertDialog>
+                                        <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-red-400 hover:bg-red-700/20"><Trash2 className="h-5 w-5" /></Button></AlertDialogTrigger>
+                                        <AlertDialogContent>
+                                            <AlertDialogHeader><AlertDialogTitle>Delete this recording?</AlertDialogTitle><AlertDialogDescription>This will permanently delete your custom recording for "{phrase.text}". The default voice will be used instead.</AlertDialogDescription></AlertDialogHeader>
+                                            <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction className="bg-red-700 hover:bg-red-800" onClick={() => deletePredefinedRecording(phrase.id)}>Delete</AlertDialogAction></AlertDialogFooter>
+                                        </AlertDialogContent>
+                                    </AlertDialog>
+                                )}
+                            </div>
+                        </>
+                    ) : (
+                        <div className="flex flex-col items-center justify-center gap-2">
+                            <p className="font-semibold text-purple-400">Preview Recording</p>
+                            <div className="flex items-center gap-2">
+                                <Button variant="outline" size="icon" className="h-9 w-9 text-green-400 border-green-400/50 hover:bg-green-600/20" onClick={() => audioRef.current && (audioRef.current.src = pendingReview!.url, audioRef.current.play())}><Play className="h-5 w-5" /></Button>
+                                <Button variant="outline" size="icon" className="h-9 w-9 text-gray-200 border-gray-200/50 hover:bg-gray-600/20" onClick={savePredefinedRecording}><Save className="h-5 w-5" /></Button>
+                                <Button variant="outline" size="icon" className="h-9 w-9 text-red-400 border-red-400/50 hover:bg-red-700/20" onClick={discardPredefinedRecording}><X className="h-5 w-5" /></Button>
+                            </div>
                         </div>
-                        <div className="absolute bottom-2 right-2 flex items-center gap-1">
-                            {isCurrentlyRecording ? (
-                                <Button variant="destructive" size="icon" className="h-8 w-8 bg-red-700 hover:bg-red-800" onClick={stopRecording}>
-                                    <StopCircle className="h-5 w-5" />
-                                </Button>
-                            ) : (
-                                <Button variant="ghost" size="icon" className="h-8 w-8 text-purple-400 hover:bg-purple-600/20" onClick={() => startRecording(phrase.id)}>
-                                    <Mic className="h-5 w-5" />
-                                </Button>
-                            )}
-                            {hasCustom && (
-                                <AlertDialog>
-                                    <AlertDialogTrigger asChild>
-                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-red-400 hover:bg-red-700/20">
-                                            <Trash2 className="h-5 w-5" />
-                                        </Button>
-                                    </AlertDialogTrigger>
-                                    <AlertDialogContent>
-                                        <AlertDialogHeader>
-                                            <AlertDialogTitle>Delete this recording?</AlertDialogTitle>
-                                            <AlertDialogDescription>
-                                                This will permanently delete your custom recording for "{phrase.text}". The default voice will be used instead.
-                                            </AlertDialogDescription>
-                                        </AlertDialogHeader>
-                                        <AlertDialogFooter>
-                                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                            <AlertDialogAction className="bg-red-700 hover:bg-red-800" onClick={() => deleteRecording(phrase.id)}>Delete</AlertDialogAction>
-                                        </AlertDialogFooter>
-                                    </AlertDialogContent>
-                                </AlertDialog>
-                            )}
-                        </div>
-                    </>
-                 ) : (
-                    <div className="flex flex-col items-center justify-center gap-2">
-                         <p className="font-semibold text-purple-400">Preview Recording</p>
-                         <div className="flex items-center gap-2">
-                             <Button variant="outline" size="icon" className="h-9 w-9 text-green-400 border-green-400/50 hover:bg-green-600/20" onClick={() => audioRef.current && (audioRef.current.src = pendingReview!.url, audioRef.current.play())}>
-                                 <Play className="h-5 w-5" />
-                             </Button>
-                             <Button variant="outline" size="icon" className="h-9 w-9 text-gray-200 border-gray-200/50 hover:bg-gray-600/20" onClick={saveRecording}>
-                                 <Save className="h-5 w-5" />
-                             </Button>
-                             <Button variant="outline" size="icon" className="h-9 w-9 text-red-400 border-red-400/50 hover:bg-red-700/20" onClick={discardRecording}>
-                                 <X className="h-5 w-5" />
-                             </Button>
-                         </div>
-                    </div>
-                 )}
-              </CardContent>
-            </Card>
-          );
-        })}
+                    )}
+                </CardContent>
+                </Card>
+            );
+            })}
+        </div>
       </div>
       <p className="text-center text-sm text-muted-foreground">Tap a sign to play it. Use the 🎤 icon to record your own voice for a sign.</p>
+
+      {/* --- Custom Phrases --- */}
+      <div className="space-y-4">
+        <div className="flex justify-between items-center">
+            <h3 className="text-xl font-semibold text-purple-400">Custom Phrases</h3>
+            <Button onClick={() => handleOpenModal(null)}><PlusCircle className="mr-2 h-4 w-4"/> Add Phrase</Button>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {userPhrases.map((phrase) => (
+                <Card key={phrase.id} className="bg-gray-800/80 border-purple-500/40">
+                    <CardContent className="p-4 flex flex-col items-center justify-center h-32 gap-3 text-center">
+                        <div className="flex-grow flex flex-col items-center justify-center gap-2 cursor-pointer w-full" onClick={() => playBlob(phrase.blob)}>
+                            <p className="font-semibold text-lg text-gray-200">{phrase.text}</p>
+                        </div>
+                        <div className="absolute bottom-2 right-2 flex items-center gap-1">
+                           <Button variant="ghost" size="icon" className="h-8 w-8 text-purple-400 hover:bg-purple-600/20" onClick={() => handleOpenModal(phrase)}><Pencil className="h-4 w-4" /></Button>
+                            <AlertDialog>
+                                <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-red-400 hover:bg-red-700/20"><Trash2 className="h-5 w-5" /></Button></AlertDialogTrigger>
+                                <AlertDialogContent>
+                                    <AlertDialogHeader><AlertDialogTitle>Delete this phrase?</AlertDialogTitle><AlertDialogDescription>This will permanently delete your custom phrase "{phrase.text}".</AlertDialogDescription></AlertDialogHeader>
+                                    <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction className="bg-red-700 hover:bg-red-800" onClick={() => handleDeleteUserPhrase(phrase.id, phrase.text)}>Delete</AlertDialogAction></AlertDialogFooter>
+                                </AlertDialogContent>
+                            </AlertDialog>
+                        </div>
+                    </CardContent>
+                </Card>
+            ))}
+        </div>
+        {userPhrases.length === 0 && <p className="text-center text-muted-foreground">You haven't added any custom phrases yet.</p>}
+      </div>
+
+      {/* --- Add/Edit Modal --- */}
+      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>{editingPhrase ? 'Edit' : 'Add'} Custom Phrase</DialogTitle>
+            <DialogDescription>
+              {editingPhrase ? 'Rename your phrase or re-record the audio.' : 'Give your new phrase a name and record the audio.'}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="name" className="text-right">Name</Label>
+              <Input id="name" value={phraseName} onChange={(e) => setPhraseName(e.target.value)} className="col-span-3" placeholder="e.g., Drop me here" />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label className="text-right">Audio</Label>
+              <div className="col-span-3 flex items-center gap-2">
+                 {modalRecordingState === 'idle' && <Button onClick={startModalRecording} variant="outline"><Mic className="mr-2 h-4 w-4"/>Record</Button>}
+                 {modalRecordingState === 'recording' && <Button onClick={stopRecording} variant="destructive"><StopCircle className="mr-2 h-4 w-4"/>Stop</Button>}
+                 {modalRecordingState === 'recorded' && modalAudio && (
+                    <>
+                      <Button onClick={() => playBlob(modalAudio.blob)} variant="outline" size="icon"><Play className="h-4 w-4"/></Button>
+                      <Button onClick={startModalRecording} variant="outline" size="icon"><Mic className="h-4 w-4"/></Button>
+                    </>
+                 )}
+              </div>
+            </div>
+            {modalRecordingState === 'recording' && <p className="text-center col-span-4 text-red-400 animate-pulse">Recording...</p>}
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setIsModalOpen(false)}>Cancel</Button>
+            <Button onClick={handleSaveCustomPhrase}>Save changes</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

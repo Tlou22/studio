@@ -1,8 +1,10 @@
+
 'use client';
 
 const DB_NAME = 'TaxiWavDB';
 const STORE_NAME = 'customRecordings';
-const DB_VERSION = 1;
+const USER_PHRASES_STORE_NAME = 'userPhrases';
+const DB_VERSION = 2;
 
 let db: IDBDatabase | null = null;
 
@@ -28,6 +30,9 @@ const openDB = (): Promise<IDBDatabase> => {
       const dbInstance = (event.target as IDBOpenDBRequest).result;
       if (!dbInstance.objectStoreNames.contains(STORE_NAME)) {
         dbInstance.createObjectStore(STORE_NAME, { keyPath: 'id' });
+      }
+      if (!dbInstance.objectStoreNames.contains(USER_PHRASES_STORE_NAME)) {
+        dbInstance.createObjectStore(USER_PHRASES_STORE_NAME, { keyPath: 'id' });
       }
     };
   });
@@ -116,3 +121,73 @@ export const clearAllRecordings = async (): Promise<void> => {
         };
     });
 };
+
+// --- User Phrases Functions ---
+
+export interface UserPhrase {
+  id: string;
+  text: string;
+  blob: Blob;
+}
+
+export const saveUserPhrase = async (phrase: UserPhrase): Promise<void> => {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction([USER_PHRASES_STORE_NAME], 'readwrite');
+    const store = transaction.objectStore(USER_PHRASES_STORE_NAME);
+    const request = store.put(phrase); 
+
+    request.onsuccess = () => resolve();
+    request.onerror = () => {
+      console.error('Save user phrase error:', request.error);
+      reject('Could not save user phrase.');
+    };
+  });
+};
+
+export const getAllUserPhrases = async (): Promise<UserPhrase[]> => {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+        const transaction = db.transaction([USER_PHRASES_STORE_NAME], 'readonly');
+        const store = transaction.objectStore(USER_PHRASES_STORE_NAME);
+        const request = store.getAll();
+
+        request.onsuccess = () => {
+            resolve(request.result);
+        };
+        request.onerror = () => {
+            console.error('Get all user phrases error:', request.error);
+            reject('Could not retrieve user phrases.');
+        };
+    });
+};
+
+export const deleteUserPhrase = async (id: string): Promise<void> => {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+        const transaction = db.transaction([USER_PHRASES_STORE_NAME], 'readwrite');
+        const store = transaction.objectStore(USER_PHRASES_STORE_NAME);
+        const request = store.delete(id);
+
+        request.onsuccess = () => resolve();
+        request.onerror = () => {
+            console.error('Delete user phrase error:', request.error);
+            reject('Could not delete user phrase.');
+        };
+    });
+};
+
+export const clearAllUserPhrases = async (): Promise<void> => {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+        const transaction = db.transaction([USER_PHRASES_STORE_NAME], 'readwrite');
+        const store = transaction.objectStore(USER_PHRASES_STORE_NAME);
+        const request = store.clear();
+
+        request.onsuccess = () => resolve();
+        request.onerror = () => {
+            console.error('Clear all user phrases error:', request.error);
+            reject('Could not clear all user phrases.');
+        };
+    });
+}

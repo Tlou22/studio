@@ -20,7 +20,7 @@ export default function MessagePage() {
           <Card className="bg-card">
             <CardHeader>
               <CardTitle className="text-purple-400 flex items-center"><MessageSquare className="w-6 h-6 mr-2" />Display Message</CardTitle>
-              <CardDescription>Show a large, high-contrast message to your passenger.</CardDescription>
+              <CardDescription>Show a large, high-contrast message.</CardDescription>
             </CardHeader>
             <CardContent>
               <DisplayMessage />

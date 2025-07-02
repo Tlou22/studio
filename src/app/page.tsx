@@ -20,7 +20,7 @@ export default function Home() {
     {
       href: "/message",
       title: "Display Message",
-      description: "Show a large, high-contrast message to your passenger.",
+      description: "Show a large, high-contrast message.",
       icon: <MessageSquare className="w-8 h-8 text-purple-400" />,
     },
     {

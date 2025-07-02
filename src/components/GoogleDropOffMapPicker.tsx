@@ -57,7 +57,9 @@ const GoogleDropOffMapPicker = ({ onLocationSelect }: GoogleDropOffMapPickerProp
           lng: place.geometry.location.lng(),
         };
         setMarker(location);
-        setMarkerName(place.name || `Location at ${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`);
+        const name = place.name || `Location at ${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`;
+        setMarkerName(name);
+        toast({ title: "Location Pinned!", description: name });
         map?.panTo(location);
         map?.setZoom(15);
       }
@@ -65,15 +67,30 @@ const GoogleDropOffMapPicker = ({ onLocationSelect }: GoogleDropOffMapPickerProp
   };
 
   const onMapClick = useCallback((e: google.maps.MapMouseEvent) => {
-    if (e.latLng) {
+    if (e.latLng && window.google) {
       const location = {
         lat: e.latLng.lat(),
         lng: e.latLng.lng(),
       };
       setMarker(location);
-      setMarkerName(`Location at ${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`);
+
+      const geocoder = new window.google.maps.Geocoder();
+      geocoder.geocode({ location }, (results, status) => {
+        if (status === 'OK') {
+          if (results && results[0]) {
+            setMarkerName(results[0].formatted_address);
+            toast({ title: "Location Pinned!", description: results[0].formatted_address });
+          } else {
+            setMarkerName(`Location at ${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`);
+          }
+        } else {
+          console.error('Geocoder failed due to: ' + status);
+          toast({ title: "Address not found", description: "Could not find an address for the selected location.", variant: "destructive"});
+          setMarkerName(`Location at ${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`);
+        }
+      });
     }
-  }, []);
+  }, [toast]);
 
   const handleConfirmLocation = () => {
     if (marker) {

@@ -25,6 +25,7 @@ interface MapPickerProps {
 }
 
 const MapEvents = ({ setPosition }: { setPosition: (pos: LatLng) => void }) => {
+  const { toast } = useToast();
   const map = useMapEvents({
     click(e) {
       setPosition(e.latlng);
@@ -33,6 +34,13 @@ const MapEvents = ({ setPosition }: { setPosition: (pos: LatLng) => void }) => {
       setPosition(e.latlng);
       map.flyTo(e.latlng, 15);
     },
+    locationerror(e) {
+      toast({
+        title: "Location Error",
+        description: e.message || "Could not get your location. Please enable location permissions in your browser.",
+        variant: "destructive"
+      });
+    }
   });
   return null;
 }
@@ -76,7 +84,7 @@ const MapPicker = ({ onLocationSelect }: MapPickerProps) => {
             {position && <Marker position={position} icon={markerIcon}></Marker>}
         </MapContainer>
         <div className="flex justify-between p-4 bg-background border-t">
-            <Button onClick={handleLocateMe} variant="outline" type="button">
+            <Button onClick={handleLocateMe} variant="outline" type="button" disabled={!map}>
                 <LocateFixed className="mr-2 h-4 w-4" /> Use My Location
             </Button>
             <Button onClick={handleConfirmLocation} disabled={!position} type="button">

@@ -65,6 +65,7 @@ const VoiceSigns = () => {
   const [hasMicPermission, setHasMicPermission] = useState<boolean | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
+  const audioRef = useRef<HTMLAudioElement>(null);
 
   useEffect(() => {
     const loadData = async () => {
@@ -86,24 +87,36 @@ const VoiceSigns = () => {
         };
     });
   }, [toast]);
-
+  
   const playAudioSrc = (src: string) => {
-    const audio = new Audio(src);
-    audio.play().catch(e => {
-        console.error(`Error playing audio from src: ${src}`, e);
+    if (!audioRef.current) return;
+    audioRef.current.src = src;
+    audioRef.current.load();
+    const playPromise = audioRef.current.play();
+    if (playPromise !== undefined) {
+      playPromise.catch(error => {
+        console.error(`Error playing audio from src: ${src}`, error);
         toast({
-            variant: 'destructive',
-            title: 'Audio Playback Error',
-            description: 'Could not play the audio file. Please ensure it exists and the path is correct.'
+          variant: 'destructive',
+          title: 'Audio Playback Error',
+          description: 'Could not play the audio file. Please ensure it exists and the path is correct.'
         });
-    });
+      });
+    }
   };
 
   const playBlob = (blob: Blob) => {
+    if (!audioRef.current) return;
     const url = URL.createObjectURL(blob);
-    const audio = new Audio(url);
-    audio.play().catch(e => console.error("Error playing blob:", e));
-    audio.addEventListener('ended', () => URL.revokeObjectURL(url), { once: true });
+    audioRef.current.src = url;
+    audioRef.current.load();
+    const playPromise = audioRef.current.play();
+    if (playPromise !== undefined) {
+      playPromise.catch(e => console.error("Error playing blob:", e));
+    }
+    audioRef.current.onended = () => {
+        URL.revokeObjectURL(url);
+    };
   };
 
   const playPredefinedSound = (id: string, audioSrc: string) => {
@@ -268,7 +281,7 @@ const VoiceSigns = () => {
 
   return (
     <div className="space-y-8">
-
+      <audio ref={audioRef} className="hidden" />
       {hasMicPermission === false && (
          <Alert variant="destructive">
             <AlertTriangle className="h-4 w-4" />

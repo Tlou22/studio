@@ -7,14 +7,15 @@ import { Separator } from "./ui/separator";
 
 const VoiceSigns = () => {
   const phrases = [
-    "Hello",
-    "Where are you heading?",
-    "Please fasten your seatbelt",
-    "Thank you",
-    "Have a nice day!",
-    "The fare is...",
-    "Cash only, please",
-    "I'm on my way",
+    "Short Right",
+    "Short Left",
+    "After Robot",
+    "Circle",
+    "Bridge",
+    "Stop Sign",
+    "Market",
+    "Bus Stop",
+    "Dankie Drive",
   ];
 
   const speak = (text: string) => {

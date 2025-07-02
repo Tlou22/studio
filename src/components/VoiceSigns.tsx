@@ -1,12 +1,12 @@
-
 "use client";
 
 import { useState, useEffect, useRef } from 'react';
+import Image from 'next/image';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Mic, StopCircle, Play, Trash2, Save, X, AlertTriangle,
-  ChevronRightCircle, ArrowBigLeftDash, TrafficCone, CircleDot, Landmark, OctagonAlert, ShoppingCart, Bus, Handshake, PlusCircle, Pencil
+  PlusCircle, Pencil
 } from "lucide-react";
 import {
     AlertDialog,
@@ -35,15 +35,15 @@ import { cn } from "@/lib/utils";
 import * as idb from '@/lib/idb';
 
 const phrases = [
-  { id: "short-right", text: "Short Right", icon: ChevronRightCircle },
-  { id: "short-left", text: "Short Left", icon: ArrowBigLeftDash },
-  { id: "after-robot", text: "After Robot", icon: TrafficCone },
-  { id: "circle", text: "Circle", icon: CircleDot },
-  { id: "bridge", text: "Bridge", icon: Landmark },
-  { id: "stop-sign", text: "Stop Sign", icon: OctagonAlert },
-  { id: "market", text: "Market", icon: ShoppingCart },
-  { id: "bus-stop", text: "Bus Stop", icon: Bus },
-  { id: "dankie-drive", text: "Dankie Drive", icon: Handshake },
+  { id: "short-right", text: "Short Right", iconSrc: "/assets/short-right.svg" },
+  { id: "short-left", text: "Short Left", iconSrc: "/assets/short-left.svg" },
+  { id: "after-robot", text: "After Robot", iconSrc: "/assets/after-robot.svg" },
+  { id: "circle", text: "Circle", iconSrc: "/assets/circle.svg" },
+  { id: "bridge", text: "Bridge", iconSrc: "/assets/bridge.svg" },
+  { id: "stop-sign", text: "Stop Sign", iconSrc: "/assets/stop-sign.svg" },
+  { id: "market", text: "Market", iconSrc: "/assets/market.svg" },
+  { id: "bus-stop", text: "Bus Stop", iconSrc: "/assets/bus-stop.svg" },
+  { id: "dankie-drive", text: "Dankie Drive", iconSrc: "/assets/dankie-drive.svg" },
 ];
 
 const VoiceSigns = () => {
@@ -265,7 +265,7 @@ const VoiceSigns = () => {
         await idb.clearAllUserPhrases();
         setCustomRecordings({});
         setUserPhrases([]);
-        toast({ title: 'All Data Deleted', description: 'All custom voice recordings and phrases have been removed.' });
+        toast({ title: 'All Data Deleted', description: 'All custom voice recordings and custom phrases have been removed.' });
     } catch(error) {
         toast({ variant: 'destructive', title: 'Error', description: 'Could not delete all data.' });
     }
@@ -314,7 +314,6 @@ const VoiceSigns = () => {
             const isCurrentlyRecording = isRecordingId === phrase.id;
             const isPending = pendingReview?.id === phrase.id;
             const hasCustom = !!customRecordings[phrase.id];
-            const Icon = phrase.icon;
 
             return (
                 <Card
@@ -325,7 +324,7 @@ const VoiceSigns = () => {
                     {!isPending ? (
                         <>
                             <div className="flex-grow flex flex-col items-center justify-center gap-2 cursor-pointer w-full" onClick={() => playPredefinedSound(phrase.id, phrase.text)}>
-                                <Icon className="h-8 w-8 text-purple-400" />
+                                <Image src={phrase.iconSrc} alt={phrase.text} width={32} height={32} className="h-8 w-8" />
                                 <p className="font-semibold text-gray-200">{phrase.text}</p>
                             </div>
                             <div className="absolute bottom-2 right-2 flex items-center gap-1">

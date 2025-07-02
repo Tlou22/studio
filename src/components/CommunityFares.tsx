@@ -59,8 +59,7 @@ const CommunityFares = () => {
   const [pinnedLocation, setPinnedLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [isMapOpen, setIsMapOpen] = useState(false);
   const { toast } = useToast();
-  const { getCurrencySymbol } = useSettings();
-  const currencySymbol = getCurrencySymbol();
+  const { currencySymbol } = useSettings();
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),

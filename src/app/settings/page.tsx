@@ -12,7 +12,7 @@ import { ArrowLeft, Settings as SettingsIcon } from "lucide-react";
 type Currency = 'ZAR' | 'USD' | 'EUR' | 'GBP';
 
 export default function SettingsPage() {
-  const { currency, setCurrency, getCurrencySymbol } = useSettings();
+  const { currency, setCurrency, currencySymbol } = useSettings();
 
   const handleCurrencyChange = (value: string) => {
     setCurrency(value as Currency);
@@ -51,7 +51,7 @@ export default function SettingsPage() {
                   </Select>
                 </div>
                 <p className="text-sm text-muted-foreground">
-                    Current symbol: <span className="font-bold">{getCurrencySymbol()}</span>. This will be used in the Fare Calculator and Community Fares.
+                    Current symbol: <span className="font-bold">{currencySymbol}</span>. This will be used in the Fare Calculator and Community Fares.
                 </p>
               </div>
             </CardContent>

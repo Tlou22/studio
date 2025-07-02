@@ -1,11 +1,12 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback, useMemo } from 'react';
 
 type Currency = 'ZAR' | 'USD' | 'EUR' | 'GBP';
 
 interface SettingsContextType {
   currency: Currency;
+  currencySymbol: string;
   setCurrency: (currency: Currency) => void;
   getCurrencySymbol: (currencyCode?: Currency) => string;
 }
@@ -34,8 +35,10 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
     }
     setIsInitialized(true);
   }, []);
+  
+  const currencySymbol = useMemo(() => currencySymbols[currency] || 'R', [currency]);
 
-  const setCurrency = (newCurrency: Currency) => {
+  const setCurrency = useCallback((newCurrency: Currency) => {
     try {
       if (Object.keys(currencySymbols).includes(newCurrency)) {
         setCurrencyState(newCurrency);
@@ -44,13 +47,14 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
     } catch (error) {
        console.warn("Could not save currency to localStorage", error);
     }
-  };
+  }, []);
 
-  const getCurrencySymbol = (currencyCode: Currency = currency): string => {
-    return currencySymbols[currencyCode] || 'R';
-  };
-
-  const value = { currency, setCurrency, getCurrencySymbol };
+  const getCurrencySymbol = useCallback((currencyCodeToGet?: Currency): string => {
+      const code = currencyCodeToGet || currency;
+      return currencySymbols[code] || 'R';
+  }, [currency]);
+  
+  const value = useMemo(() => ({ currency, currencySymbol, setCurrency, getCurrencySymbol }), [currency, currencySymbol, setCurrency, getCurrencySymbol]);
 
   return (
     <SettingsContext.Provider value={value}>

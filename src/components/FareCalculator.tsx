@@ -20,8 +20,7 @@ const FareCalculator = () => {
 
   const [isCalculated, setIsCalculated] = useState(false);
 
-  const { getCurrencySymbol } = useSettings();
-  const currencySymbol = getCurrencySymbol();
+  const { currencySymbol } = useSettings();
   const { toast } = useToast();
 
   const handleCalculate = () => {

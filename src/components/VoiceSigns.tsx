@@ -37,7 +37,7 @@ import * as idb from '@/lib/idb';
 
 const phrases = [
   { id: "short-right", text: "Short Right", iconSrc: "/assets/short_right.png" },
-  { id: "short-left", text: "Short Left", iconSrc: "/assets/short-left.png" },
+  { id: "short-left", text: "Short Left", iconSrc: "/assets/short_left.png" },
   { id: "after-robot", text: "After Robot", iconSrc: "/assets/after_robot.png" },
   { id: "circle", text: "Circle", iconSrc: "/assets/circle.png" },
   { id: "bridge", text: "Bridge", iconSrc: "/assets/bridge.png" },

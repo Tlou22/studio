@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import Header from "@/components/Header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Mic, Calculator, MessageSquare, Users, ArrowRight } from "lucide-react";
+import { Mic, Calculator, MessageSquare, Users, ArrowRight, MapPin } from "lucide-react";
 
 export default function Home() {
   const features = [
@@ -28,6 +28,12 @@ export default function Home() {
       title: "Community Fares",
       description: "Browse and submit taxi fares sourced from the community.",
       icon: <Users className="w-8 h-8 text-purple-400" />,
+    },
+     {
+      href: "/reminder",
+      title: "Drop-Off Reminder",
+      description: "Get an alert just before you reach your destination.",
+      icon: <MapPin className="w-8 h-8 text-purple-400" />,
     },
   ];
 

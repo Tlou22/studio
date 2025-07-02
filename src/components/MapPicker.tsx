@@ -2,7 +2,7 @@
 'use client';
 
 import 'leaflet/dist/leaflet.css';
-import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from 'react-leaflet';
 import type { LatLng, Icon as LeafletIcon, Map as LeafletMap } from 'leaflet';
 import L from 'leaflet';
 import { useState, useEffect } from 'react';
@@ -21,11 +21,8 @@ const markerIcon: LeafletIcon = L.icon({
   shadowSize: [41, 41]
 });
 
-// This inner component now handles both map events and rendering the marker,
-// as per the recommended pattern.
-function LocationMarker({ position, setPosition, setMapInstance }: { position: LatLng | null; setPosition: (pos: LatLng) => void; setMapInstance: (map: LeafletMap) => void; }) {
+function LocationMarker({ position, setPosition }: { position: LatLng | null; setPosition: (pos: LatLng) => void; }) {
   const { toast } = useToast();
-  
   const map = useMapEvents({
     click(e) {
       setPosition(e.latlng);
@@ -44,13 +41,19 @@ function LocationMarker({ position, setPosition, setMapInstance }: { position: L
     }
   });
 
-  useEffect(() => {
-    setMapInstance(map);
-  }, [map, setMapInstance]);
-
   return position === null ? null : <Marker position={position} icon={markerIcon}></Marker>;
 }
 
+function LocateControl({ map }: { map: LeafletMap | null }) {
+    const handleLocateMe = () => {
+        map?.locate();
+    };
+    return (
+        <Button onClick={handleLocateMe} variant="outline" type="button" disabled={!map}>
+            <LocateFixed className="mr-2 h-4 w-4" /> Use My Location
+        </Button>
+    )
+}
 
 interface MapPickerProps {
   onLocationSelect: (location: { lat: number; lng: number }) => void;
@@ -65,10 +68,6 @@ const MapPicker = ({ onLocationSelect }: MapPickerProps) => {
   useEffect(() => {
     setIsClient(true);
   }, []);
-
-  const handleLocateMe = () => {
-    map?.locate();
-  };
 
   const handleConfirmLocation = () => {
     if (position) {
@@ -94,17 +93,16 @@ const MapPicker = ({ onLocationSelect }: MapPickerProps) => {
             scrollWheelZoom={true}
             style={{ height: '100%', width: '100%', zIndex: 0 }}
             className="flex-grow"
+            whenCreated={setMap}
         >
             <TileLayer
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
-            <LocationMarker position={position} setPosition={setPosition} setMapInstance={setMap} />
+            <LocationMarker position={position} setPosition={setPosition} />
         </MapContainer>
         <div className="flex justify-between p-4 bg-background border-t">
-            <Button onClick={handleLocateMe} variant="outline" type="button" disabled={!map}>
-                <LocateFixed className="mr-2 h-4 w-4" /> Use My Location
-            </Button>
+            <LocateControl map={map} />
             <Button onClick={handleConfirmLocation} disabled={!position} type="button">
                 <MapPin className="mr-2 h-4 w-4" /> Confirm Location
             </Button>

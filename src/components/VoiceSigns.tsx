@@ -36,15 +36,15 @@ import { cn } from "@/lib/utils";
 import * as idb from '@/lib/idb';
 
 const phrases = [
-  { id: "short-right", text: "Short Right", iconSrc: "/assets/short_right.png" },
-  { id: "short-left", text: "Short Left", iconSrc: "/assets/short_left.png" },
-  { id: "after-robot", text: "After Robot", iconSrc: "/assets/after_robot.png" },
-  { id: "circle", text: "Circle", iconSrc: "/assets/circle.png" },
-  { id: "bridge", text: "Bridge", iconSrc: "/assets/bridge.png" },
-  { id: "stop-sign", text: "Stop Sign", iconSrc: "/assets/stop_sign.png" },
-  { id: "market", text: "Market", iconSrc: "/assets/market.png" },
-  { id: "bus-stop", text: "Bus Stop", iconSrc: "/assets/bus_stop.png" },
-  { id: "dankie-drive", text: "Dankie Drive", iconSrc: "/assets/Dankie_driver.png" },
+  { id: "short-right", text: "Short Right", iconSrc: "/assets/short_right.png", audioSrc: "/assets/audio/short_right.mp3" },
+  { id: "short-left", text: "Short Left", iconSrc: "/assets/short_left.png", audioSrc: "/assets/audio/short_left.mp3" },
+  { id: "after-robot", text: "After Robot", iconSrc: "/assets/after_robot.png", audioSrc: "/assets/audio/after_robot.mp3" },
+  { id: "circle", text: "Circle", iconSrc: "/assets/circle.png", audioSrc: "/assets/audio/circle.mp3" },
+  { id: "bridge", text: "Bridge", iconSrc: "/assets/bridge.png", audioSrc: "/assets/audio/bridge.mp3" },
+  { id: "stop-sign", text: "Stop Sign", iconSrc: "/assets/stop_sign.png", audioSrc: "/assets/audio/stop_sign.mp3" },
+  { id: "market", text: "Market", iconSrc: "/assets/market.png", audioSrc: "/assets/audio/market.mp3" },
+  { id: "bus-stop", text: "Bus Stop", iconSrc: "/assets/bus_stop.png", audioSrc: "/assets/audio/bus_stop.mp3" },
+  { id: "dankie-drive", text: "Dankie Drive", iconSrc: "/assets/Dankie_driver.png", audioSrc: "/assets/audio/dankie_driver.mp3" },
 ];
 
 const VoiceSigns = () => {
@@ -88,18 +88,7 @@ const VoiceSigns = () => {
     });
   }, [toast]);
 
-  const speak = (text: string) => {
-    if (typeof window !== "undefined" && window.speechSynthesis) {
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = "en-ZA"; // South African English
-      window.speechSynthesis.speak(utterance);
-    }
-  };
-  
   const playBlob = (blob: Blob) => {
-    if (window.speechSynthesis.speaking) {
-      window.speechSynthesis.cancel();
-    }
     if (audioRef.current && !audioRef.current.paused) {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
@@ -112,12 +101,19 @@ const VoiceSigns = () => {
     }
   };
 
-  const playPredefinedSound = (id: string, text: string) => {
+  const playPredefinedSound = (id: string, audioSrc: string) => {
     const customAudio = customRecordings[id];
     if (customAudio) {
       playBlob(customAudio);
     } else {
-      speak(text);
+      if (audioRef.current) {
+        if (!audioRef.current.paused) {
+          audioRef.current.pause();
+          audioRef.current.currentTime = 0;
+        }
+        audioRef.current.src = audioSrc;
+        audioRef.current.play().catch(e => console.error("Error playing audio:", e));
+      }
     }
   };
   
@@ -324,7 +320,7 @@ const VoiceSigns = () => {
                 <CardContent className="p-4 flex flex-col items-center justify-center h-32 gap-3 text-center">
                     {!isPending ? (
                         <>
-                            <div className="flex-grow flex flex-col items-center justify-center gap-2 cursor-pointer w-full" onClick={() => playPredefinedSound(phrase.id, phrase.text)}>
+                            <div className="flex-grow flex flex-col items-center justify-center gap-2 cursor-pointer w-full" onClick={() => playPredefinedSound(phrase.id, phrase.audioSrc)}>
                                 <Image src={phrase.iconSrc} alt={phrase.text} width={32} height={32} className="h-8 w-8" />
                                 <p className="font-semibold text-gray-200">{phrase.text}</p>
                             </div>

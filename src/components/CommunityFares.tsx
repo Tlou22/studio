@@ -209,6 +209,10 @@ const CommunityFares = () => {
                     </Button>
                   </DialogTrigger>
                   <DialogContent className="max-w-4xl h-[80vh] p-0">
+                    <DialogHeader className="sr-only">
+                      <DialogTitle>Pin Fare Location</DialogTitle>
+                      <DialogDescription>Use the map to select a precise location for your fare submission.</DialogDescription>
+                    </DialogHeader>
                     <MapPicker onLocationSelect={(loc) => {
                       setPinnedLocation(loc);
                       setIsMapOpen(false);

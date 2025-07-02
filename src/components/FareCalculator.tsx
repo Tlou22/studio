@@ -1,98 +1,172 @@
+
 "use client";
 
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { useSettings } from '@/context/SettingsContext';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { motion, AnimatePresence } from "framer-motion";
+import { useToast } from "@/hooks/use-toast";
+import { Minus, Plus, RefreshCcw } from "lucide-react";
 
 const FareCalculator = () => {
   const [farePerPerson, setFarePerPerson] = useState('');
-  const [numPeople, setNumPeople] = useState('1');
+  const [numPeople, setNumPeople] = useState(1);
   const [amountPaid, setAmountPaid] = useState('');
+  
+  const [totalFare, setTotalFare] = useState<number | null>(null);
+  const [change, setChange] = useState<number | null>(null);
+
+  const [isCalculated, setIsCalculated] = useState(false);
 
   const { getCurrencySymbol } = useSettings();
   const currencySymbol = getCurrencySymbol();
-  
-  const totalFare = useMemo(() => {
+  const { toast } = useToast();
+
+  const handleCalculate = () => {
     const fare = parseFloat(farePerPerson);
-    const people = parseInt(numPeople, 10);
-    if (!isNaN(fare) && !isNaN(people) && people > 0) {
-      return fare * people;
-    }
-    return 0;
-  }, [farePerPerson, numPeople]);
-  
-  const change = useMemo(() => {
     const paid = parseFloat(amountPaid);
-    if (!isNaN(paid) && totalFare > 0 && paid >= totalFare) {
-      return paid - totalFare;
+
+    if (isNaN(fare) || fare <= 0) {
+      toast({ title: "Invalid Fare", description: "Please enter a positive fare per person.", variant: "destructive" });
+      return;
     }
-    return null;
-  }, [amountPaid, totalFare]);
+    if (isNaN(paid) || paid <= 0) {
+      toast({ title: "Invalid Amount", description: "Please enter a positive amount paid.", variant: "destructive" });
+      return;
+    }
+
+    const calculatedTotal = fare * numPeople;
+    
+    if (paid < calculatedTotal) {
+      toast({
+        title: "Insufficient Amount",
+        description: `The amount paid (${currencySymbol}${paid.toFixed(2)}) is less than the total fare (${currencySymbol}${calculatedTotal.toFixed(2)}).`,
+        variant: "destructive"
+      });
+      setTotalFare(calculatedTotal);
+      setChange(null);
+      setIsCalculated(false);
+      return;
+    }
+
+    const calculatedChange = paid - calculatedTotal;
+    setTotalFare(calculatedTotal);
+    setChange(calculatedChange);
+    setIsCalculated(true);
+  };
+
+  const handleNextCalculation = () => {
+    setIsCalculated(false);
+    setAmountPaid('');
+    setNumPeople(1);
+    setTotalFare(null);
+    setChange(null);
+  };
+  
+  const handlePeopleChange = (amount: number) => {
+    setNumPeople(prev => Math.max(1, prev + amount));
+  };
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="space-y-2">
-          <label htmlFor="farePerPerson" className="text-sm font-medium">Fare per Person ({currencySymbol})</label>
-          <Input 
-            id="farePerPerson" 
-            type="number" 
-            placeholder="e.g., 15.50"
-            value={farePerPerson}
-            onChange={(e) => setFarePerPerson(e.target.value)}
-          />
-        </div>
-        <div className="space-y-2">
-          <label htmlFor="numPeople" className="text-sm font-medium">Number of People</label>
-          <Input 
-            id="numPeople" 
-            type="number"
-            min="1"
-            placeholder="e.g., 1"
-            value={numPeople}
-            onChange={(e) => setNumPeople(e.target.value)}
-          />
-        </div>
-        <div className="space-y-2">
-          <label htmlFor="amountPaid" className="text-sm font-medium">Amount Paid ({currencySymbol})</label>
-          <Input 
-            id="amountPaid" 
-            type="number" 
-            placeholder="e.g., 40.00"
-            value={amountPaid}
-            onChange={(e) => setAmountPaid(e.target.value)}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Left Column: Inputs */}
+        <div className="space-y-4">
+          <div>
+            <label htmlFor="farePerPerson" className="text-sm font-medium">Fare per Person ({currencySymbol})</label>
+            <Input 
+              id="farePerPerson" 
+              type="number" 
+              placeholder="e.g., 15.50"
+              value={farePerPerson}
+              onChange={(e) => setFarePerPerson(e.target.value)}
+              disabled={isCalculated}
+              className="mt-1"
             />
+          </div>
+
+          <div>
+            <label htmlFor="amountPaid" className="text-sm font-medium">Money You're Giving ({currencySymbol})</label>
+            <Input 
+              id="amountPaid" 
+              type="number" 
+              placeholder="e.g., 50.00"
+              value={amountPaid}
+              onChange={(e) => setAmountPaid(e.target.value)}
+              disabled={isCalculated}
+              className="mt-1"
+            />
+          </div>
+
+           <div>
+              <label className="text-sm font-medium">Number of People</label>
+              <div className="flex items-center gap-4 mt-1">
+                <Button 
+                  variant="outline" 
+                  size="icon" 
+                  onClick={() => handlePeopleChange(-1)}
+                  disabled={isCalculated || numPeople <= 1}
+                >
+                  <Minus className="h-4 w-4" />
+                </Button>
+                <span className="text-2xl font-bold w-12 text-center">{numPeople}</span>
+                <Button 
+                  variant="outline" 
+                  size="icon" 
+                  onClick={() => handlePeopleChange(1)}
+                  disabled={isCalculated}
+                >
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </div>
+          </div>
         </div>
+
+        {/* Right Column: Actions & Results */}
+        <div className="flex flex-col space-y-4">
+            {!isCalculated ? (
+                <Button onClick={handleCalculate} size="lg" className="w-full bg-green-600 hover:bg-green-700">
+                    Calculate
+                </Button>
+            ) : (
+                <Button onClick={handleNextCalculation} size="lg" className="w-full bg-purple-600 hover:bg-purple-700">
+                    <RefreshCcw className="mr-2 h-4 w-4" />
+                    Next Calculation
+                </Button>
+            )}
+
+            <AnimatePresence>
+              {(isCalculated || (totalFare !== null && change === null)) && (
+                <motion.div
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 10 }}
+                  transition={{ duration: 0.3 }}
+                  className="flex-grow"
+                >
+                  <Card className="bg-gray-800 border-purple-500/50 h-full">
+                    <CardContent className="p-4 space-y-3">
+                      <div className="flex justify-between items-center text-lg">
+                        <span className="font-medium text-gray-300">Total Fare:</span>
+                        <span className="font-bold text-xl text-purple-400">{currencySymbol}{totalFare?.toFixed(2) ?? '0.00'}</span>
+                      </div>
+                      
+                      {change !== null && (
+                        <div className="flex justify-between items-center text-lg border-t border-gray-700 pt-3">
+                          <span className="font-medium text-gray-300">Change Owed:</span>
+                          <span className="font-bold text-xl text-green-400">{currencySymbol}{change.toFixed(2)}</span>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                </motion.div>
+              )}
+            </AnimatePresence>
+        </div>
+
       </div>
-      
-      <AnimatePresence>
-        {totalFare > 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 20 }}
-            transition={{ duration: 0.3 }}
-          >
-            <Card className="bg-gray-800 border-purple-500/50">
-              <CardContent className="p-6">
-                <div className="flex justify-between items-center text-lg">
-                  <span className="font-medium text-gray-300">Total Fare:</span>
-                  <span className="font-bold text-2xl text-purple-400">{currencySymbol}{totalFare.toFixed(2)}</span>
-                </div>
-                {change !== null && (
-                  <div className="mt-4 flex justify-between items-center text-lg border-t border-gray-700 pt-4">
-                    <span className="font-medium text-gray-300">Change Owed:</span>
-                    <span className="font-bold text-2xl text-green-400">{currencySymbol}{change.toFixed(2)}</span>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 };

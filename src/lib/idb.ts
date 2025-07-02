@@ -5,7 +5,7 @@ const DB_NAME = 'TaxiWavDB';
 const STORE_NAME = 'customRecordings';
 const USER_PHRASES_STORE_NAME = 'userPhrases';
 const DISPLAY_PHRASES_STORE_NAME = 'displayPhrases';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
 let db: IDBDatabase | null = null;
 

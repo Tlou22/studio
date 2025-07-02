@@ -36,15 +36,15 @@ import { cn } from "@/lib/utils";
 import * as idb from '@/lib/idb';
 
 const phrases = [
-  { id: "short-right", text: "Short Right", iconSrc: "/assets/short-right.png" },
+  { id: "short-right", text: "Short Right", iconSrc: "/assets/short_right.png" },
   { id: "short-left", text: "Short Left", iconSrc: "/assets/short-left.png" },
-  { id: "after-robot", text: "After Robot", iconSrc: "/assets/after-robot.png" },
+  { id: "after-robot", text: "After Robot", iconSrc: "/assets/after_robot.png" },
   { id: "circle", text: "Circle", iconSrc: "/assets/circle.png" },
   { id: "bridge", text: "Bridge", iconSrc: "/assets/bridge.png" },
-  { id: "stop-sign", text: "Stop Sign", iconSrc: "/assets/stop-sign.png" },
+  { id: "stop-sign", text: "Stop Sign", iconSrc: "/assets/stop_sign.png" },
   { id: "market", text: "Market", iconSrc: "/assets/market.png" },
-  { id: "bus-stop", text: "Bus Stop", iconSrc: "/assets/bus-stop.png" },
-  { id: "dankie-drive", text: "Dankie Drive", iconSrc: "/assets/dankie-drive.png" },
+  { id: "bus-stop", text: "Bus Stop", iconSrc: "/assets/bus_stop.png" },
+  { id: "dankie-drive", text: "Dankie Drive", iconSrc: "/assets/Dankie_driver.png" },
 ];
 
 const VoiceSigns = () => {

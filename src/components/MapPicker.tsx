@@ -1,15 +1,16 @@
+
 'use client';
 
 import 'leaflet/dist/leaflet.css';
 import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
-import type { LatLng, Icon, Map as LeafletMap } from 'leaflet';
+import type { LatLng, Icon as LeafletIcon, Map as LeafletMap } from 'leaflet';
 import L from 'leaflet';
 import { useState, useEffect } from 'react';
 import { Button } from './ui/button';
 import { LocateFixed, MapPin } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
-const markerIcon: Icon = L.icon({
+const markerIcon: LeafletIcon = L.icon({
   iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
   iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
   shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
@@ -20,39 +21,49 @@ const markerIcon: Icon = L.icon({
   shadowSize: [41, 41]
 });
 
-interface MapPickerProps {
-  onLocationSelect: (location: { lat: number; lng: number }) => void;
-}
-
-const MapEvents = ({ setPosition, map }: { setPosition: (pos: LatLng) => void; map: LeafletMap | null }) => {
+// This inner component now handles both map events and rendering the marker,
+// as per the recommended pattern.
+function LocationMarker({ position, setPosition, setMapInstance }: { position: LatLng | null; setPosition: (pos: LatLng) => void; setMapInstance: (map: LeafletMap) => void; }) {
   const { toast } = useToast();
-  useMapEvents({
+  
+  const map = useMapEvents({
     click(e) {
       setPosition(e.latlng);
     },
     locationfound(e) {
       setPosition(e.latlng);
-      map?.flyTo(e.latlng, 15);
+      map.flyTo(e.latlng, 15);
+      toast({ title: "Location Found", description: "Your location has been set." });
     },
     locationerror(e) {
       toast({
         title: "Location Error",
-        description: e.message || "Could not get your location. Please enable location permissions in your browser.",
+        description: e.message || "Could not get your location. Please enable location permissions.",
         variant: "destructive"
       });
     }
   });
-  return null;
+
+  useEffect(() => {
+    setMapInstance(map);
+  }, [map, setMapInstance]);
+
+  return position === null ? null : <Marker position={position} icon={markerIcon}></Marker>;
+}
+
+
+interface MapPickerProps {
+  onLocationSelect: (location: { lat: number; lng: number }) => void;
 }
 
 const MapPicker = ({ onLocationSelect }: MapPickerProps) => {
   const [map, setMap] = useState<LeafletMap | null>(null);
   const [position, setPosition] = useState<LatLng | null>(null);
-  const [mounted, setMounted] = useState(false);
+  const [isClient, setIsClient] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
-    setMounted(true);
+    setIsClient(true);
   }, []);
 
   const handleLocateMe = () => {
@@ -71,8 +82,8 @@ const MapPicker = ({ onLocationSelect }: MapPickerProps) => {
     }
   };
 
-  if (!mounted) {
-    return null;
+  if (!isClient) {
+    return null; // Render nothing on the server
   }
 
   return (
@@ -82,15 +93,13 @@ const MapPicker = ({ onLocationSelect }: MapPickerProps) => {
             zoom={11}
             scrollWheelZoom={true}
             style={{ height: '100%', width: '100%', zIndex: 0 }}
-            ref={setMap}
             className="flex-grow"
         >
             <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
-            <MapEvents setPosition={setPosition} map={map} />
-            {position && <Marker position={position} icon={markerIcon}></Marker>}
+            <LocationMarker position={position} setPosition={setPosition} setMapInstance={setMap} />
         </MapContainer>
         <div className="flex justify-between p-4 bg-background border-t">
             <Button onClick={handleLocateMe} variant="outline" type="button" disabled={!map}>

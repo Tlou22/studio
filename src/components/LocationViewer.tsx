@@ -1,12 +1,13 @@
+
 'use client';
 
 import 'leaflet/dist/leaflet.css';
 import { MapContainer, TileLayer, Marker } from 'react-leaflet';
-import type { LatLngExpression, Icon } from 'leaflet';
+import type { LatLngExpression, Icon as LeafletIcon } from 'leaflet';
 import L from 'leaflet';
 import React, { useEffect, useState } from 'react';
 
-const markerIcon: Icon = L.icon({
+const markerIcon: LeafletIcon = L.icon({
   iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
   iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
   shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
@@ -24,13 +25,13 @@ interface LocationViewerProps {
 
 const LocationViewer = ({ lat, lng }: LocationViewerProps) => {
   const position: LatLngExpression = [lat, lng];
-  const [mounted, setMounted] = useState(false);
+  const [isClient, setIsClient] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
+    setIsClient(true);
   }, []);
 
-  if (!mounted) {
+  if (!isClient) {
     return (
       <div style={{ height: '400px', width: '100%' }} className="flex items-center justify-center bg-muted rounded-md" />
     );

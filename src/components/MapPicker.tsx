@@ -48,15 +48,12 @@ const MapEvents = ({ setPosition, map }: { setPosition: (pos: LatLng) => void; m
 const MapPicker = ({ onLocationSelect }: MapPickerProps) => {
   const [map, setMap] = useState<LeafletMap | null>(null);
   const [position, setPosition] = useState<LatLng | null>(null);
+  const [mounted, setMounted] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
-    // When the component unmounts, clean up the map instance
-    return () => {
-      map?.remove();
-    };
-  }, [map]);
-
+    setMounted(true);
+  }, []);
 
   const handleLocateMe = () => {
     map?.locate();
@@ -73,6 +70,10 @@ const MapPicker = ({ onLocationSelect }: MapPickerProps) => {
         })
     }
   };
+
+  if (!mounted) {
+    return null;
+  }
 
   return (
     <div className="flex flex-col h-full">

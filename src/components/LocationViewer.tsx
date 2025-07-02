@@ -2,11 +2,10 @@
 
 import 'leaflet/dist/leaflet.css';
 import { MapContainer, TileLayer, Marker } from 'react-leaflet';
-import type { LatLngExpression, Icon, Map as LeafletMap } from 'leaflet';
+import type { LatLngExpression, Icon } from 'leaflet';
 import L from 'leaflet';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 
-// Fix for default marker icon by pointing to a CDN
 const markerIcon: Icon = L.icon({
   iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
   iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
@@ -25,13 +24,17 @@ interface LocationViewerProps {
 
 const LocationViewer = ({ lat, lng }: LocationViewerProps) => {
   const position: LatLngExpression = [lat, lng];
-  const [map, setMap] = React.useState<LeafletMap | null>(null);
+  const [mounted, setMounted] = useState(false);
 
-  React.useEffect(() => {
-    return () => {
-      map?.remove();
-    };
-  }, [map]);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted) {
+    return (
+      <div style={{ height: '400px', width: '100%' }} className="flex items-center justify-center bg-muted rounded-md" />
+    );
+  }
 
   return (
     <MapContainer
@@ -40,7 +43,6 @@ const LocationViewer = ({ lat, lng }: LocationViewerProps) => {
       scrollWheelZoom={false}
       style={{ height: '400px', width: '100%', zIndex: 0 }}
       className="rounded-md"
-      ref={setMap}
     >
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'

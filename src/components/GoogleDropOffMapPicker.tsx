@@ -1,0 +1,130 @@
+'use client';
+
+import { GoogleMap, useJsApiLoader, Marker, Autocomplete } from '@react-google-maps/api';
+import { useState, useCallback, useRef } from 'react';
+import { Button } from './ui/button';
+import { MapPin, Loader2 } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { Input } from './ui/input';
+
+const containerStyle = {
+  width: '100%',
+  height: '100%',
+};
+
+const defaultCenter = {
+  lat: -25.747868,
+  lng: 28.229271,
+};
+
+const libraries: "places"[] = ["places"];
+
+interface GoogleDropOffMapPickerProps {
+  onLocationSelect: (location: { lat: number; lng: number, name: string }) => void;
+}
+
+const GoogleDropOffMapPicker = ({ onLocationSelect }: GoogleDropOffMapPickerProps) => {
+  const { isLoaded, loadError } = useJsApiLoader({
+    id: 'google-map-script-dropoff',
+    googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "",
+    libraries,
+  });
+  const { toast } = useToast();
+
+  const [map, setMap] = useState<google.maps.Map | null>(null);
+  const [marker, setMarker] = useState<google.maps.LatLngLiteral | null>(null);
+  const [markerName, setMarkerName] = useState('Selected Location');
+  const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(null);
+
+  const onLoad = useCallback((mapInstance: google.maps.Map) => {
+    setMap(mapInstance);
+  }, []);
+
+  const onUnmount = useCallback(() => {
+    setMap(null);
+  }, []);
+  
+  const onAutocompleteLoad = (autocompleteInstance: google.maps.places.Autocomplete) => {
+    autocompleteRef.current = autocompleteInstance;
+  };
+
+  const onPlaceChanged = () => {
+    if (autocompleteRef.current) {
+      const place = autocompleteRef.current.getPlace();
+      if (place.geometry?.location) {
+        const location = {
+          lat: place.geometry.location.lat(),
+          lng: place.geometry.location.lng(),
+        };
+        setMarker(location);
+        setMarkerName(place.name || `Location at ${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`);
+        map?.panTo(location);
+        map?.setZoom(15);
+      }
+    }
+  };
+
+  const onMapClick = useCallback((e: google.maps.MapMouseEvent) => {
+    if (e.latLng) {
+      const location = {
+        lat: e.latLng.lat(),
+        lng: e.latLng.lng(),
+      };
+      setMarker(location);
+      setMarkerName(`Location at ${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`);
+    }
+  }, []);
+
+  const handleConfirmLocation = () => {
+    if (marker) {
+      onLocationSelect({ ...marker, name: markerName });
+    } else {
+        toast({
+            title: "No Location Selected",
+            description: "Please search for or click on the map to select a location first.",
+            variant: "destructive"
+        })
+    }
+  };
+
+  if (loadError) return <div>Error loading maps. Please check your API key and internet connection.</div>;
+  if (!isLoaded) return <div className="h-full w-full flex items-center justify-center bg-muted rounded-md"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>;
+  if (!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY) return <div className="h-full w-full flex items-center justify-center bg-muted rounded-md text-destructive-foreground p-4 text-center">Google Maps API Key is missing. Please add it to your environment variables to use this feature.</div>
+
+  return (
+    <div className="flex flex-col h-full relative">
+      <div className="absolute top-3 left-1/2 -translate-x-1/2 w-full max-w-sm z-10 px-4">
+        <Autocomplete
+            onLoad={onAutocompleteLoad}
+            onPlaceChanged={onPlaceChanged}
+        >
+            <Input type="text" placeholder="Search for an address..." className="w-full shadow-md"/>
+        </Autocomplete>
+      </div>
+      <GoogleMap
+        mapContainerStyle={containerStyle}
+        center={defaultCenter}
+        zoom={8}
+        onClick={onMapClick}
+        onLoad={onLoad}
+        onUnmount={onUnmount}
+        options={{
+            streetViewControl: false,
+            mapTypeControl: false,
+        }}
+      >
+        {marker && <Marker position={marker} />}
+      </GoogleMap>
+      <div className="flex justify-between items-center p-4 bg-background border-t">
+        <p className="text-sm text-muted-foreground truncate flex-1 pr-4">
+            {marker ? `Pinned: ${markerName}` : 'Search for a destination or tap the map.'}
+        </p>
+        <Button onClick={handleConfirmLocation} disabled={!marker} type="button" className="bg-green-600 hover:bg-green-700">
+            <MapPin className="mr-2 h-4 w-4" /> Confirm Location
+        </Button>
+      </div>
+    </div>
+  );
+};
+
+export default GoogleDropOffMapPicker;

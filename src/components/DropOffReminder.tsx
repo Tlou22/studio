@@ -10,7 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { getDistance } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 
-const MapPicker = dynamic(() => import('@/components/DropOffMapPicker'), {
+const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffMapPicker'), {
     ssr: false,
     loading: () => <div className="h-[80vh] w-full flex items-center justify-center bg-muted rounded-md"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /> <p className="ml-2">Loading Map...</p></div>
 });
@@ -107,7 +107,7 @@ const DropOffReminder = () => {
                     </div>
                 );
             case 'setting':
-                return <div className="h-[80vh]"><MapPicker onLocationSelect={handleSetDestination} /></div>;
+                return <div className="h-[80vh]"><GoogleDropOffMapPicker onLocationSelect={handleSetDestination} /></div>;
             case 'tracking':
                 return (
                     <div className="text-center space-y-6 py-8">

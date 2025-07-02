@@ -19,11 +19,11 @@ import { ThumbsUp, ThumbsDown, ArrowRight, Loader2, Send, Search, MapPin } from 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
-const MapPicker = dynamic(() => import('@/components/MapPicker'), {
+const GoogleMapPicker = dynamic(() => import('@/components/GoogleMapPicker'), {
   ssr: false,
   loading: () => <div className="h-full w-full flex items-center justify-center bg-muted rounded-md"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /> <p className="ml-2">Loading Map...</p></div>
 });
-const LocationViewer = dynamic(() => import('@/components/LocationViewer'), {
+const GoogleLocationViewer = dynamic(() => import('@/components/GoogleLocationViewer'), {
     ssr: false,
     loading: () => <div className="h-[400px] w-full flex items-center justify-center bg-muted rounded-md"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>
 });
@@ -227,7 +227,7 @@ const CommunityFares = () => {
                       <DialogTitle>Pin Fare Location</DialogTitle>
                       <DialogDescription>Use the map to select a precise location for your fare submission.</DialogDescription>
                     </DialogHeader>
-                    <MapPicker onLocationSelect={(loc) => {
+                    <GoogleMapPicker onLocationSelect={(loc) => {
                       setPinnedLocation(loc);
                       setIsMapOpen(false);
                       toast({ title: "Location Pinned!", description: `Lat: ${loc.lat.toFixed(4)}, Lng: ${loc.lng.toFixed(4)}` });
@@ -319,7 +319,7 @@ const CommunityFares = () => {
                                   {fare.from} to {fare.to}
                                 </DialogDescription>
                               </DialogHeader>
-                              <LocationViewer lat={fare.lat} lng={fare.lng} />
+                              <GoogleLocationViewer lat={fare.lat} lng={fare.lng} />
                             </DialogContent>
                           </Dialog>
                         ) : (

@@ -13,7 +13,7 @@ import { useSettings } from '@/context/SettingsContext';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/ui/form';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from '@/hooks/use-toast';
 import { ThumbsUp, ThumbsDown, ArrowRight, Loader2, Send, Search, MapPin, AlertTriangle } from "lucide-react";
@@ -73,6 +73,14 @@ const CommunityFares = () => {
       notes: '',
     },
   });
+
+  useEffect(() => {
+    // This log will run once when the component mounts to help debug the environment variable.
+    console.log(
+      '[CommunityFares DEBUG] NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:',
+      `'${process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}'`
+    );
+  }, []);
 
   useEffect(() => {
     if (!db) {

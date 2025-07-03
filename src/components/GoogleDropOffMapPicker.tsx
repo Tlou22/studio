@@ -48,12 +48,19 @@ const GoogleDropOffMapPicker = ({ onLocationSelect }: GoogleDropOffMapPickerProp
             lng: position.coords.longitude,
           };
           setCenter(userLocation);
+          setMarker(userLocation);
+          setMarkerName("Your Current Location");
           mapInstance.panTo(userLocation);
-          mapInstance.setZoom(12);
+          mapInstance.setZoom(15);
+          toast({
+              title: "Location Found",
+              description: "Map centered on your current location."
+          })
         },
         () => {
-          toast({ title: "Could not get current location.", description: "Defaulting to map center." });
-        }
+          toast({ title: "Could not get current location.", description: "Please enable location services or use the search bar.", variant: "destructive" });
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
       );
     }
   }, [toast]);
@@ -162,3 +169,5 @@ const GoogleDropOffMapPicker = ({ onLocationSelect }: GoogleDropOffMapPickerProp
 };
 
 export default GoogleDropOffMapPicker;
+
+    

@@ -238,16 +238,18 @@ const CommunityFares = () => {
                       {pinnedLocation ? "Location Pinned!" : "Pin Location on Map"}
                     </Button>
                   </DialogTrigger>
-                  <DialogContent className="max-w-4xl h-[80vh] p-0">
-                    <DialogHeader className="p-4">
+                  <DialogContent className="max-w-4xl h-[80vh] p-0 flex flex-col">
+                    <DialogHeader className="p-4 border-b">
                       <DialogTitle>Pin Fare Location</DialogTitle>
                       <DialogDescription>Search for an address or use the map to select a precise location for your fare submission.</DialogDescription>
                     </DialogHeader>
-                    <GoogleDropOffMapPicker onLocationSelect={(loc) => {
-                      setPinnedLocation({ lat: loc.lat, lng: loc.lng });
-                      setIsMapOpen(false);
-                      toast({ title: "Location Pinned!", description: loc.name });
-                    }} />
+                    <div className="flex-grow min-h-0">
+                      <GoogleDropOffMapPicker onLocationSelect={(loc) => {
+                        setPinnedLocation({ lat: loc.lat, lng: loc.lng });
+                        setIsMapOpen(false);
+                        toast({ title: "Location Pinned!", description: loc.name });
+                      }} />
+                    </div>
                   </DialogContent>
                 </Dialog>
                 {pinnedLocation && (
@@ -368,3 +370,5 @@ const CommunityFares = () => {
 };
 
 export default CommunityFares;
+
+    

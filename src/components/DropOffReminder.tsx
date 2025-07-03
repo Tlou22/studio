@@ -5,7 +5,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { MapPin, Target, X, Bell, Loader2 } from 'lucide-react';
+import { MapPin, Target, X, Bell, Loader2, AlertTriangle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { getDistance } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -16,6 +16,8 @@ const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffM
 });
 
 const ALERT_DISTANCE_METERS = 400;
+
+const isMapsEnabled = !!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
 
 const DropOffReminder = () => {
     const [status, setStatus] = useState<'idle' | 'setting' | 'tracking' | 'alerting'>('idle');
@@ -86,6 +88,20 @@ const DropOffReminder = () => {
     };
 
     const renderContent = () => {
+        if (!isMapsEnabled) {
+            return (
+                <div className="text-center space-y-4 py-8">
+                     <Alert variant="destructive">
+                        <AlertTriangle className="h-4 w-4" />
+                        <AlertTitle>Map Feature Disabled</AlertTitle>
+                        <AlertDescription>
+                            This feature is unavailable because the Google Maps API key has not been configured.
+                        </AlertDescription>
+                    </Alert>
+                </div>
+            );
+        }
+
         switch (status) {
             case 'idle':
                 return (

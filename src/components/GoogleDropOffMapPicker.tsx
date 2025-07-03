@@ -106,8 +106,7 @@ const GoogleDropOffMapPicker = ({ onLocationSelect }: GoogleDropOffMapPickerProp
 
   if (loadError) return <div>Error loading maps. Please check your API key and internet connection.</div>;
   if (!isLoaded) return <div className="h-full w-full flex items-center justify-center bg-muted rounded-md"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>;
-  if (!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY) return <div className="h-full w-full flex items-center justify-center bg-muted rounded-md text-destructive-foreground p-4 text-center">Google Maps API Key is missing. Please add it to your environment variables to use this feature.</div>
-
+  
   return (
     <div className="flex flex-col h-full relative">
       <div className="absolute top-3 left-1/2 -translate-x-1/2 w-full max-w-sm z-10 px-4">

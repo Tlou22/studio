@@ -23,8 +23,7 @@ const GoogleLocationViewer = ({ lat, lng }: GoogleLocationViewerProps) => {
 
   if (loadError) return <div>Error loading maps.</div>;
   if (!isLoaded) return <div className="h-[400px] w-full flex items-center justify-center bg-muted rounded-md"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>;
-  if (!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY) return <div className="h-[400px] w-full flex items-center justify-center bg-muted rounded-md text-destructive-foreground p-4 text-center">Google Maps API Key is missing. Please add it to your environment variables.</div>
-
+  
   return (
     <GoogleMap
       mapContainerStyle={containerStyle}

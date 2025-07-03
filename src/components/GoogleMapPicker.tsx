@@ -52,7 +52,6 @@ const GoogleMapPicker = ({ onLocationSelect }: GoogleMapPickerProps) => {
 
   if (loadError) return <div>Error loading maps.</div>;
   if (!isLoaded) return <div className="h-full w-full flex items-center justify-center bg-muted rounded-md"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>;
-  if (!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY) return <div className="h-full w-full flex items-center justify-center bg-muted rounded-md text-destructive-foreground p-4 text-center">Google Maps API Key is missing. Please add it to your environment variables to use this feature.</div>
 
   return (
     <div className="flex flex-col h-full">

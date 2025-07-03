@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useMemo } from 'react';
@@ -15,8 +16,9 @@ import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from '@/hooks/use-toast';
-import { ThumbsUp, ThumbsDown, ArrowRight, Loader2, Send, Search, MapPin } from "lucide-react";
+import { ThumbsUp, ThumbsDown, ArrowRight, Loader2, Send, Search, MapPin, AlertTriangle } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { cn } from '@/lib/utils';
 
 const GoogleMapPicker = dynamic(() => import('@/components/GoogleMapPicker'), {
@@ -49,6 +51,8 @@ const formSchema = z.object({
   fare: z.coerce.number().positive('Fare must be a positive number.'),
   notes: z.string().optional(),
 });
+
+const isMapsEnabled = !!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
 
 const CommunityFares = () => {
   const [fares, setFares] = useState<Fare[]>([]);
@@ -193,6 +197,15 @@ const CommunityFares = () => {
           <CardDescription>Help the community by adding a fare you've paid. You can optionally pin the location on a map.</CardDescription>
         </CardHeader>
         <CardContent>
+           {!isMapsEnabled && (
+            <Alert variant="destructive" className="mb-4">
+              <AlertTriangle className="h-4 w-4" />
+              <AlertTitle>Map Features Disabled</AlertTitle>
+              <AlertDescription>
+                Location pinning is unavailable. Please configure the Google Maps API key in your environment variables.
+              </AlertDescription>
+            </Alert>
+          )}
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
               <div className="space-y-4">
@@ -217,7 +230,7 @@ const CommunityFares = () => {
               <div className="flex items-center space-x-4">
                 <Dialog open={isMapOpen} onOpenChange={setIsMapOpen}>
                   <DialogTrigger asChild>
-                    <Button type="button" variant="outline">
+                    <Button type="button" variant="outline" disabled={!isMapsEnabled}>
                       <MapPin className="mr-2 h-4 w-4" />
                       {pinnedLocation ? "Location Pinned!" : "Pin Location on Map"}
                     </Button>
@@ -305,7 +318,7 @@ const CommunityFares = () => {
                       <TableCell className="text-muted-foreground">{fare.notes || '–'}</TableCell>
                       <TableCell className="text-right font-mono text-green-400">{currencySymbol}{Number(fare.fare || 0).toFixed(2)}</TableCell>
                        <TableCell className="text-center">
-                        {fare.lat && fare.lng ? (
+                        {isMapsEnabled && fare.lat && fare.lng ? (
                           <Dialog>
                             <DialogTrigger asChild>
                               <Button variant="ghost" size="icon" className="text-purple-400 hover:text-purple-300">

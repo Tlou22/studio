@@ -1,14 +1,80 @@
+
 "use client";
 
 import { useSettings } from "@/context/SettingsContext";
 import { motion, AnimatePresence } from "framer-motion";
 import { Bell } from "lucide-react";
 import { Button } from "./ui/button";
+import { useEffect, useRef } from "react";
 
 const GlobalReminderAlert = () => {
     const { isAlerting, setReminderDestination, reminderDestination } = useSettings();
+    const audioRef = useRef<HTMLAudioElement | null>(null);
+    const vibrationIntervalRef = useRef<NodeJS.Timeout | null>(null);
+
+    useEffect(() => {
+        // Create audio element on mount
+        if (typeof window !== "undefined") {
+            audioRef.current = new Audio('/audio/dankie_driver.mp3');
+            audioRef.current.loop = true;
+        }
+
+        // Cleanup on unmount
+        return () => {
+            if (audioRef.current) {
+                audioRef.current.pause();
+                audioRef.current = null;
+            }
+            if (vibrationIntervalRef.current) {
+                clearInterval(vibrationIntervalRef.current);
+            }
+            if (navigator.vibrate) {
+                navigator.vibrate(0); // Stop vibration
+            }
+        };
+    }, []);
+
+    useEffect(() => {
+        if (isAlerting) {
+            // Start looping sound
+            audioRef.current?.play().catch(e => console.error("Error playing alert sound:", e));
+
+            // Start looping vibration if supported
+            if (navigator.vibrate) {
+                // a simple continuous pattern: vibrate for 1s, pause for 0.5s
+                vibrationIntervalRef.current = setInterval(() => {
+                    navigator.vibrate([1000]); 
+                }, 1500);
+            }
+        }
+        
+        // This cleanup function runs when isAlerting becomes false or the component unmounts
+        return () => {
+            audioRef.current?.pause();
+            if (vibrationIntervalRef.current) {
+                clearInterval(vibrationIntervalRef.current);
+            }
+            if (navigator.vibrate) {
+                navigator.vibrate(0); // Stop vibration
+            }
+        }
+    }, [isAlerting]);
 
     const handleDismiss = () => {
+        // Stop everything explicitly
+        if (audioRef.current) {
+            audioRef.current.pause();
+            audioRef.current.currentTime = 0;
+        }
+        if (vibrationIntervalRef.current) {
+            clearInterval(vibrationIntervalRef.current);
+            vibrationIntervalRef.current = null;
+        }
+        if (navigator.vibrate) {
+            navigator.vibrate(0); // Stop any ongoing vibration immediately
+        }
+        
+        // Clear the reminder, which also sets isAlerting to false
         setReminderDestination(null);
     }
 

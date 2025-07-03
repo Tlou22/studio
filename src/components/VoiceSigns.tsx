@@ -36,15 +36,15 @@ import { cn } from "@/lib/utils";
 import * as idb from '@/lib/idb';
 
 const phrases = [
-  { id: "short-right", text: "Short Right", iconSrc: "/assets/short_right.png", audioSrc: "/assets/audio/short_right.mp3" },
-  { id: "short-left", text: "Short Left", iconSrc: "/assets/short_left.png", audioSrc: "/assets/audio/short_left.mp3" },
-  { id: "after-robot", text: "After Robot", iconSrc: "/assets/after_robot.png", audioSrc: "/assets/audio/after_robot.mp3" },
-  { id: "circle", text: "Circle", iconSrc: "/assets/circle.png", audioSrc: "/assets/audio/circle.mp3" },
-  { id: "bridge", text: "Bridge", iconSrc: "/assets/bridge.png", audioSrc: "/assets/audio/bridge.mp3" },
-  { id: "stop-sign", text: "Stop Sign", iconSrc: "/assets/stop_sign.png", audioSrc: "/assets/audio/stop_sign.mp3" },
-  { id: "market", text: "Market", iconSrc: "/assets/market.png", audioSrc: "/assets/audio/market.mp3" },
-  { id: "bus-stop", text: "Bus Stop", iconSrc: "/assets/bus_stop.png", audioSrc: "/assets/audio/bus_stop.mp3" },
-  { id: "dankie-drive", text: "Dankie Drive", iconSrc: "/assets/Dankie_driver.png", audioSrc: "/assets/audio/dankie_driver.mp3" },
+  { id: "short-right", text: "Short Right", iconSrc: "/assets/short_right.png", audioSrc: "/audio/short_right.mp3" },
+  { id: "short-left", text: "Short Left", iconSrc: "/assets/short_left.png", audioSrc: "/audio/short_left.mp3" },
+  { id: "after-robot", text: "After Robot", iconSrc: "/assets/after_robot.png", audioSrc: "/audio/after_robot.mp3" },
+  { id: "circle", text: "Circle", iconSrc: "/assets/circle.png", audioSrc: "/audio/circle.mp3" },
+  { id: "bridge", text: "Bridge", iconSrc: "/assets/bridge.png", audioSrc: "/audio/bridge.mp3" },
+  { id: "stop-sign", text: "Stop Sign", iconSrc: "/assets/stop_sign.png", audioSrc: "/audio/stop_sign.mp3" },
+  { id: "market", text: "Market", iconSrc: "/assets/market.png", audioSrc: "/audio/market.mp3" },
+  { id: "bus-stop", text: "Bus Stop", iconSrc: "/assets/bus_stop.png", audioSrc: "/audio/bus_stop.mp3" },
+  { id: "dankie-drive", text: "Dankie Drive", iconSrc: "/assets/Dankie_driver.png", audioSrc: "/audio/dankie_driver.mp3" },
 ];
 
 const VoiceSigns = () => {
@@ -101,7 +101,7 @@ const VoiceSigns = () => {
         toast({
           variant: 'destructive',
           title: 'Audio Playback Error',
-          description: `Could not play the file. Please ensure it exists in the 'public' folder at the path: ${src}`
+          description: `Could not play the audio file. Please ensure it exists and the path is correct.`
         });
       });
       audio.onended = () => {

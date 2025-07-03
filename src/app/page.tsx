@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import Header from "@/components/Header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Mic, Calculator, MessageSquare, Users, ArrowRight, MapPin } from "lucide-react";
+import { Mic, Calculator, MessageSquare, Users, ArrowRight, MapPin, Gamepad2 } from "lucide-react";
 
 export default function Home() {
   const features = [
@@ -34,6 +34,12 @@ export default function Home() {
       title: "Drop-Off Reminder",
       description: "Get an alert just before you reach your destination.",
       icon: <MapPin className="w-8 h-8 text-primary" />,
+    },
+     {
+      href: "/games",
+      title: "Games",
+      description: "Play classic games like Tic-Tac-Toe, Scrabble, and more.",
+      icon: <Gamepad2 className="w-8 h-8 text-primary" />,
     },
   ];
 

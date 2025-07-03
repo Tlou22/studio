@@ -1,8 +1,5 @@
 import type {NextConfig} from 'next';
 
-// Explicitly load env variables from .env.local
-require('dotenv').config({ path: './.env.local' });
-
 const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: true,

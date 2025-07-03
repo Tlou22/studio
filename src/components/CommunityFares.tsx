@@ -21,9 +21,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { cn } from '@/lib/utils';
 
-const GoogleMapPicker = dynamic(() => import('@/components/GoogleMapPicker'), {
-  ssr: false,
-  loading: () => <div className="h-full w-full flex items-center justify-center bg-muted rounded-md"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /> <p className="ml-2">Loading Map...</p></div>
+const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffMapPicker'), {
+    ssr: false,
+    loading: () => <div className="h-full w-full flex items-center justify-center bg-muted rounded-md"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /> <p className="ml-2">Loading Map...</p></div>
 });
 const GoogleLocationViewer = dynamic(() => import('@/components/GoogleLocationViewer'), {
     ssr: false,
@@ -239,14 +239,14 @@ const CommunityFares = () => {
                     </Button>
                   </DialogTrigger>
                   <DialogContent className="max-w-4xl h-[80vh] p-0">
-                    <DialogHeader className="sr-only">
+                    <DialogHeader className="p-4">
                       <DialogTitle>Pin Fare Location</DialogTitle>
-                      <DialogDescription>Use the map to select a precise location for your fare submission.</DialogDescription>
+                      <DialogDescription>Search for an address or use the map to select a precise location for your fare submission.</DialogDescription>
                     </DialogHeader>
-                    <GoogleMapPicker onLocationSelect={(loc) => {
-                      setPinnedLocation(loc);
+                    <GoogleDropOffMapPicker onLocationSelect={(loc) => {
+                      setPinnedLocation({ lat: loc.lat, lng: loc.lng });
                       setIsMapOpen(false);
-                      toast({ title: "Location Pinned!", description: `Lat: ${loc.lat.toFixed(4)}, Lng: ${loc.lng.toFixed(4)}` });
+                      toast({ title: "Location Pinned!", description: loc.name });
                     }} />
                   </DialogContent>
                 </Dialog>

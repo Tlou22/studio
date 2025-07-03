@@ -34,11 +34,29 @@ const GoogleDropOffMapPicker = ({ onLocationSelect }: GoogleDropOffMapPickerProp
   const [map, setMap] = useState<google.maps.Map | null>(null);
   const [marker, setMarker] = useState<google.maps.LatLngLiteral | null>(null);
   const [markerName, setMarkerName] = useState('Selected Location');
+  const [center, setCenter] = useState(defaultCenter);
   const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(null);
 
   const onLoad = useCallback((mapInstance: google.maps.Map) => {
     setMap(mapInstance);
-  }, []);
+
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const userLocation = {
+            lat: position.coords.latitude,
+            lng: position.coords.longitude,
+          };
+          setCenter(userLocation);
+          mapInstance.panTo(userLocation);
+          mapInstance.setZoom(12);
+        },
+        () => {
+          toast({ title: "Could not get current location.", description: "Defaulting to map center." });
+        }
+      );
+    }
+  }, [toast]);
 
   const onUnmount = useCallback(() => {
     setMap(null);
@@ -119,7 +137,7 @@ const GoogleDropOffMapPicker = ({ onLocationSelect }: GoogleDropOffMapPickerProp
       </div>
       <GoogleMap
         mapContainerStyle={containerStyle}
-        center={defaultCenter}
+        center={center}
         zoom={8}
         onClick={onMapClick}
         onLoad={onLoad}

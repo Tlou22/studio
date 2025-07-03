@@ -27,6 +27,10 @@ const DropOffReminder = () => {
     const positionWatcher = useRef<number | null>(null);
     const { toast } = useToast();
 
+    useEffect(() => {
+      console.log('[DropOffReminder DEBUG] NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:', process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY);
+    }, []);
+
     const stopWatching = useCallback(() => {
         if (positionWatcher.current !== null) {
             navigator.geolocation.clearWatch(positionWatcher.current);
@@ -106,7 +110,7 @@ const DropOffReminder = () => {
             case 'idle':
                 return (
                     <div className="text-center space-y-4 py-8">
-                        <Target className="mx-auto h-12 w-12 text-purple-400" />
+                        <Target className="mx-auto h-12 w-12 text-primary" />
                         <h3 className="text-2xl font-bold">Never Miss Your Stop</h3>
                         <p className="text-muted-foreground">Set a drop-off point, and we'll alert you when you're getting close.</p>
                         {hasLocationPermission === false && (
@@ -117,7 +121,7 @@ const DropOffReminder = () => {
                                 </AlertDescription>
                             </Alert>
                         )}
-                        <Button size="lg" className="bg-purple-600 hover:bg-purple-700" onClick={() => setStatus('setting')}>
+                        <Button size="lg" onClick={() => setStatus('setting')}>
                             <MapPin className="mr-2 h-5 w-5" /> Set Drop-Off Point
                         </Button>
                     </div>
@@ -129,7 +133,7 @@ const DropOffReminder = () => {
                     <div className="text-center space-y-6 py-8">
                         <div>
                             <p className="text-sm text-muted-foreground">Destination Set</p>
-                            <h4 className="text-xl font-semibold text-purple-300 break-words">{destination?.name}</h4>
+                            <h4 className="text-xl font-semibold text-primary break-words">{destination?.name}</h4>
                         </div>
                         <div className="relative">
                             <AnimatePresence>
@@ -139,14 +143,14 @@ const DropOffReminder = () => {
                                     animate={{ opacity: 1, y: 0 }}
                                     exit={{ opacity: 0, y: -10 }}
                                     transition={{ duration: 0.3 }}
-                                    className="text-6xl font-bold text-green-400"
+                                    className="text-6xl font-bold"
                                 >
                                     {distance !== null ? `${(distance / 1000).toFixed(2)} km` : <Loader2 className="h-12 w-12 mx-auto animate-spin" />}
                                 </motion.div>
                             </AnimatePresence>
                             <p className="text-muted-foreground mt-1">Remaining Distance</p>
                         </div>
-                        <Button variant="destructive" onClick={resetState} className="bg-red-700 hover:bg-red-800">
+                        <Button variant="destructive" onClick={resetState}>
                             <X className="mr-2 h-5 w-5" /> Cancel Reminder
                         </Button>
                     </div>
@@ -161,9 +165,9 @@ const DropOffReminder = () => {
                             className="space-y-6"
                         >
                             <Bell className="mx-auto h-24 w-24 text-green-400 animate-pulse" />
-                            <h2 className="text-4xl md:text-6xl font-bold text-green-400">Approaching Drop-Off!</h2>
+                            <h2 className="text-4xl md:text-6xl font-bold">Approaching Drop-Off!</h2>
                             <p className="text-xl md:text-2xl text-gray-300">You're almost at <br/> <span className="font-bold">{destination?.name}</span>.</p>
-                            <Button size="lg" onClick={resetState} variant="outline" className="bg-gray-800/50 text-white border-white/50 hover:bg-white hover:text-black mt-8">
+                            <Button size="lg" onClick={resetState} variant="outline" className="bg-transparent text-white border-white/80 hover:bg-white hover:text-black mt-8">
                                 Dismiss
                             </Button>
                         </motion.div>

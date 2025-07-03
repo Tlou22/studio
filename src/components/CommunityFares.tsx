@@ -75,6 +75,7 @@ const CommunityFares = () => {
   });
 
   useEffect(() => {
+    console.log('[CommunityFares DEBUG] NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:', process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY);
     if (!db) {
         setIsLoading(false);
         return;
@@ -191,9 +192,9 @@ const CommunityFares = () => {
 
   return (
     <div className="space-y-8">
-      <Card className="bg-gray-800 border-purple-500/30">
+      <Card>
         <CardHeader>
-          <CardTitle className='text-xl'>Submit a New Fare</CardTitle>
+          <CardTitle>Submit a New Fare</CardTitle>
           <CardDescription>Help the community by adding a fare you've paid. You can optionally pin the location on a map.</CardDescription>
         </CardHeader>
         <CardContent>
@@ -254,7 +255,7 @@ const CommunityFares = () => {
                 )}
               </div>
 
-              <Button type="submit" disabled={isSubmitting || !db} className="bg-green-600 hover:bg-green-700">
+              <Button type="submit" disabled={isSubmitting || !db}>
                 {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
                 Submit Fare
               </Button>
@@ -265,7 +266,7 @@ const CommunityFares = () => {
       
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
-            <h3 className="text-xl font-semibold text-purple-400">Community Fare List</h3>
+            <h3 className="text-xl font-semibold">Community Fare List</h3>
             <div className="relative w-full sm:max-w-xs">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
@@ -311,17 +312,17 @@ const CommunityFares = () => {
                       <TableCell className="font-medium">
                         <div className="flex items-center gap-2">
                           <span>{fare.from}</span>
-                          <ArrowRight className="h-4 w-4 text-purple-400" />
+                          <ArrowRight className="h-4 w-4 text-primary" />
                           <span>{fare.to}</span>
                         </div>
                       </TableCell>
                       <TableCell className="text-muted-foreground">{fare.notes || '–'}</TableCell>
-                      <TableCell className="text-right font-mono text-green-400">{currencySymbol}{Number(fare.fare || 0).toFixed(2)}</TableCell>
+                      <TableCell className="text-right font-mono text-foreground">{currencySymbol}{Number(fare.fare || 0).toFixed(2)}</TableCell>
                        <TableCell className="text-center">
                         {isMapsEnabled && fare.lat && fare.lng ? (
                           <Dialog>
                             <DialogTrigger asChild>
-                              <Button variant="ghost" size="icon" className="text-purple-400 hover:text-purple-300">
+                              <Button variant="ghost" size="icon" className="text-primary hover:text-primary/80">
                                 <MapPin className="h-5 w-5" />
                               </Button>
                             </DialogTrigger>
@@ -339,16 +340,16 @@ const CommunityFares = () => {
                           <span className="text-muted-foreground"> – </span>
                         )}
                       </TableCell>
-                      <TableCell className={cn("text-center font-bold", score > 0 && "text-green-400", score < 0 && "text-red-400")}>
+                      <TableCell className={cn("text-center font-bold", score > 0 && "text-green-600", score < 0 && "text-red-600")}>
                         {score}
                       </TableCell>
                       <TableCell className="text-right">
                         <div className='flex gap-1 justify-end'>
                           <Button variant="ghost" size="icon" className='w-8 h-8' onClick={() => handleVote(fare.id, 'up')}>
-                            <ThumbsUp className="h-4 w-4 text-green-400" />
+                            <ThumbsUp className="h-4 w-4 text-green-500" />
                           </Button>
                           <Button variant="ghost" size="icon" className='w-8 h-8' onClick={() => handleVote(fare.id, 'down')}>
-                            <ThumbsDown className="h-4 w-4 text-red-400" />
+                            <ThumbsDown className="h-4 w-4 text-red-500" />
                           </Button>
                         </div>
                       </TableCell>

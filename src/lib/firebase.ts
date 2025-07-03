@@ -11,11 +11,6 @@ let db: Firestore | null = null;
 function initializeFirebase() {
   if (typeof window === 'undefined') return;
 
-  if (!process.env.NEXT_PUBLIC_FIREBASE_API_KEY) {
-    console.error("❌ Firebase config missing: NEXT_PUBLIC_FIREBASE_API_KEY is undefined");
-    return;
-  }
-
   const firebaseConfig = {
     apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
     authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
@@ -24,6 +19,11 @@ function initializeFirebase() {
     messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
     appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID
   };
+
+  if (!firebaseConfig.apiKey) {
+    console.error("❌ Firebase config missing or invalid. Features requiring Firebase will be disabled. Please create a .env.local file with your Firebase credentials and restart the server.");
+    return;
+  }
 
   try {
     if (getApps().length === 0) {
@@ -39,3 +39,19 @@ function initializeFirebase() {
 }
 
 initializeFirebase();
+
+let currentUser: User | null = null;
+
+export async function getAuthenticatedUser(): Promise<User> {
+    if (!auth) {
+        throw new Error("Firebase has not been initialized. Cannot authenticate.");
+    }
+    if (currentUser) {
+        return currentUser;
+    }
+    const userCredential = await signInAnonymously(auth);
+    currentUser = userCredential.user;
+    return currentUser;
+}
+
+export { app, auth, db };

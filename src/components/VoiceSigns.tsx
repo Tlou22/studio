@@ -101,7 +101,7 @@ const VoiceSigns = () => {
         toast({
           variant: 'destructive',
           title: 'Audio Playback Error',
-          description: `Could not play the audio file. Please ensure it exists and the path is correct.`
+          description: `Could not play the audio file. Please check that it exists at ${src} inside the public folder.`
         });
       });
       audio.onended = () => {
@@ -322,16 +322,6 @@ const VoiceSigns = () => {
 
   return (
     <div className="space-y-8">
-      {hasMicPermission === false && (
-         <Alert variant="destructive">
-            <AlertTriangle className="h-4 w-4" />
-            <AlertTitle>Microphone Access Required</AlertTitle>
-            <AlertDescription>
-                This app needs microphone access to record custom voice signs. Please enable it in your browser settings.
-            </AlertDescription>
-        </Alert>
-      )}
-
       {/* --- Predefined Phrases --- */}
       <div className="space-y-4">
         <div className="flex justify-between items-center">

@@ -1,6 +1,8 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback, useMemo, useRef } from 'react';
+import { getDistance } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
 
 export type Currency = 
   | 'ZAR' | 'USD' | 'EUR' | 'GBP' // International
@@ -12,6 +14,12 @@ export type Currency =
 
 export type Theme = 'light' | 'dark';
 
+interface ReminderDestination {
+  lat: number;
+  lng: number;
+  name: string;
+}
+
 interface SettingsContextType {
   currency: Currency;
   currencySymbol: string;
@@ -19,6 +27,13 @@ interface SettingsContextType {
   getCurrencySymbol: (currencyCode?: Currency) => string;
   theme: Theme;
   toggleTheme: () => void;
+  // Reminder props
+  reminderDestination: ReminderDestination | null;
+  setReminderDestination: (destination: ReminderDestination | null) => void;
+  reminderDistance: number | null;
+  isAlerting: boolean;
+  setIsAlerting: (isAlerting: boolean) => void;
+  hasLocationPermission: boolean | null;
 }
 
 const currencySymbols: { [key in Currency]: string } = {
@@ -73,10 +88,72 @@ const currencySymbols: { [key in Currency]: string } = {
 
 const SettingsContext = createContext<SettingsContextType | undefined>(undefined);
 
+const ALERT_DISTANCE_METERS = 400;
+
 export const SettingsProvider = ({ children }: { children: ReactNode }) => {
   const [currency, setCurrencyState] = useState<Currency>('ZAR');
   const [theme, setThemeState] = useState<Theme>('dark');
   const [isInitialized, setIsInitialized] = useState(false);
+
+  // Reminder state
+  const [reminderDestination, setReminderDestinationState] = useState<ReminderDestination | null>(null);
+  const [reminderDistance, setReminderDistance] = useState<number | null>(null);
+  const [isAlerting, setIsAlerting] = useState(false);
+  const [hasLocationPermission, setHasLocationPermission] = useState<boolean | null>(null);
+  const positionWatcher = useRef<number | null>(null);
+  const { toast } = useToast();
+
+  const stopWatching = useCallback(() => {
+    if (positionWatcher.current !== null) {
+      navigator.geolocation.clearWatch(positionWatcher.current);
+      positionWatcher.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!reminderDestination) {
+      stopWatching();
+      setReminderDistance(null);
+      return;
+    }
+
+    positionWatcher.current = navigator.geolocation.watchPosition(
+      (pos) => {
+        if (hasLocationPermission !== true) setHasLocationPermission(true);
+        const newPosition = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        const dist = getDistance(newPosition.lat, newPosition.lng, reminderDestination.lat, reminderDestination.lng);
+        setReminderDistance(dist);
+        
+        if (dist <= ALERT_DISTANCE_METERS && !isAlerting) {
+            setIsAlerting(true);
+            if (navigator.vibrate) {
+                navigator.vibrate([200, 100, 200, 100, 200, 100, 200]);
+            }
+        }
+      },
+      (error) => {
+        console.error("Geolocation Error:", error);
+        if (hasLocationPermission !== false) setHasLocationPermission(false);
+        setReminderDestinationState(null); // Cancel reminder on error
+        toast({
+            variant: 'destructive',
+            title: 'Location Tracking Error',
+            description: 'Could not track your location. Reminder cancelled.'
+        });
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+
+    return () => stopWatching();
+  }, [reminderDestination, stopWatching, toast, hasLocationPermission, isAlerting]);
+
+  const setReminderDestination = (destination: ReminderDestination | null) => {
+    // When destination is cleared, also reset alerting state
+    if (destination === null) {
+      setIsAlerting(false);
+    }
+    setReminderDestinationState(destination);
+  };
 
   useEffect(() => {
     try {
@@ -88,7 +165,6 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
       if (storedTheme) {
         setThemeState(storedTheme);
       } else {
-        // Default to dark if nothing is stored but user has dark preference
         if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
             setThemeState('dark');
         } else {
@@ -136,7 +212,23 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
     setThemeState((prevTheme) => (prevTheme === 'light' ? 'dark' : 'light'));
   }, []);
   
-  const value = useMemo(() => ({ currency, currencySymbol, setCurrency, getCurrencySymbol, theme, toggleTheme }), [currency, currencySymbol, setCurrency, getCurrencySymbol, theme, toggleTheme]);
+  const value = useMemo(() => ({ 
+    currency, 
+    currencySymbol, 
+    setCurrency, 
+    getCurrencySymbol, 
+    theme, 
+    toggleTheme,
+    reminderDestination,
+    setReminderDestination,
+    reminderDistance,
+    isAlerting,
+    setIsAlerting,
+    hasLocationPermission,
+  }), [
+    currency, currencySymbol, setCurrency, getCurrencySymbol, theme, toggleTheme,
+    reminderDestination, reminderDistance, isAlerting, hasLocationPermission
+  ]);
 
   return (
     <SettingsContext.Provider value={value}>

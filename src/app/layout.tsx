@@ -2,6 +2,7 @@ import type {Metadata} from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
 import { SettingsProvider } from '@/context/SettingsContext';
+import GlobalReminderAlert from '@/components/GlobalReminderAlert';
 
 export const metadata: Metadata = {
   title: 'TaxiWav',
@@ -26,6 +27,7 @@ export default function RootLayout({
       <body className="font-body antialiased">
         <SettingsProvider>
           {children}
+          <GlobalReminderAlert />
         </SettingsProvider>
         <Toaster />
       </body>

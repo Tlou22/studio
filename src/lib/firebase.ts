@@ -20,8 +20,9 @@ function initializeFirebase() {
     appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID
   };
 
-  if (!firebaseConfig.apiKey) {
-    console.error("❌ Firebase config missing or invalid. Features requiring Firebase will be disabled. Please create a .env.local file with your Firebase credentials and restart the server.");
+  // If the config is incomplete, we can't initialize Firebase.
+  // The components that rely on Firebase will show a disabled state.
+  if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
     return;
   }
 

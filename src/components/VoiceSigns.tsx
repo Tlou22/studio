@@ -36,15 +36,15 @@ import { cn } from "@/lib/utils";
 import * as idb from '@/lib/idb';
 
 const phrases = [
-  { id: "short-right", text: "Short Right", iconSrc: "https://placehold.co/64x64.png", audioSrc: "/assets/audio/short_right.mp3", hint: "arrow right" },
-  { id: "short-left", text: "Short Left", iconSrc: "https://placehold.co/64x64.png", audioSrc: "/assets/audio/short_left.mp3", hint: "arrow left" },
-  { id: "after-robot", text: "After Robot", iconSrc: "https://placehold.co/64x64.png", audioSrc: "/assets/audio/after_robot.mp3", hint: "traffic light" },
-  { id: "circle", text: "Circle", iconSrc: "https://placehold.co/64x64.png", audioSrc: "/assets/audio/circle.mp3", hint: "roundabout" },
-  { id: "bridge", text: "Bridge", iconSrc: "https://placehold.co/64x64.png", audioSrc: "/assets/audio/bridge.mp3", hint: "bridge" },
-  { id: "stop-sign", text: "Stop Sign", iconSrc: "https://placehold.co/64x64.png", audioSrc: "/assets/audio/stop_sign.mp3", hint: "stop sign" },
-  { id: "market", text: "Market", iconSrc: "https://placehold.co/64x64.png", audioSrc: "/assets/audio/market.mp3", hint: "market fruit" },
-  { id: "bus-stop", text: "Bus Stop", iconSrc: "https://placehold.co/64x64.png", audioSrc: "/assets/audio/bus_stop.mp3", hint: "bus stop" },
-  { id: "dankie-drive", text: "Dankie Drive", iconSrc: "https://placehold.co/64x64.png", audioSrc: "/assets/audio/dankie_driver.mp3", hint: "thumbs up" },
+  { id: "short-right", text: "Short Right", iconSrc: "/assets/short_right.png", audioSrc: "/assets/audio/short_right.mp3", hint: "arrow right" },
+  { id: "short-left", text: "Short Left", iconSrc: "/assets/short_left.png", audioSrc: "/assets/audio/short_left.mp3", hint: "arrow left" },
+  { id: "after-robot", text: "After Robot", iconSrc: "/assets/after_robot.png", audioSrc: "/assets/audio/after_robot.mp3", hint: "traffic light" },
+  { id: "circle", text: "Circle", iconSrc: "/assets/circle.png", audioSrc: "/assets/audio/circle.mp3", hint: "roundabout" },
+  { id: "bridge", text: "Bridge", iconSrc: "/assets/bridge.png", audioSrc: "/assets/audio/bridge.mp3", hint: "bridge" },
+  { id: "stop-sign", text: "Stop Sign", iconSrc: "/assets/stop_sign.png", audioSrc: "/assets/audio/stop_sign.mp3", hint: "stop sign" },
+  { id: "market", text: "Market", iconSrc: "/assets/market.png", audioSrc: "/assets/audio/market.mp3", hint: "market fruit" },
+  { id: "bus-stop", text: "Bus Stop", iconSrc: "/assets/bus_stop.png", audioSrc: "/assets/audio/bus_stop.mp3", hint: "bus stop" },
+  { id: "dankie-drive", text: "Dankie Drive", iconSrc: "/assets/Dankie_driver.png", audioSrc: "/assets/audio/dankie_driver.mp3", hint: "thumbs up" },
 ];
 
 const VoiceSigns = () => {

@@ -27,14 +27,6 @@ const DropOffReminder = () => {
     const positionWatcher = useRef<number | null>(null);
     const { toast } = useToast();
 
-    useEffect(() => {
-        // This log will run once when the component mounts to help debug the environment variable.
-        console.log(
-            '[DropOffReminder DEBUG] Checking for NEXT_PUBLIC_GOOGLE_MAPS_API_KEY. Value found:',
-            process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
-        );
-    }, []);
-
     const stopWatching = useCallback(() => {
         if (positionWatcher.current !== null) {
             navigator.geolocation.clearWatch(positionWatcher.current);

@@ -13,7 +13,7 @@ import { useSettings } from '@/context/SettingsContext';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/ui/form';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from '@/hooks/use-toast';
 import { ThumbsUp, ThumbsDown, ArrowRight, Loader2, Send, Search, MapPin, AlertTriangle } from "lucide-react";
@@ -86,7 +86,7 @@ const CommunityFares = () => {
     if (!db) {
         setIsLoading(false);
         return;
-    };
+    }
     const q = query(collection(db, "communityFares"), orderBy("score", "desc"));
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
       const faresData: Fare[] = [];
@@ -161,7 +161,7 @@ const CommunityFares = () => {
           variant: "destructive",
       });
       return;
-    };
+    }
     setIsSubmitting(true);
     try {
       const user = await getAuthenticatedUser();
@@ -222,7 +222,7 @@ const CommunityFares = () => {
                     <FormItem><FormLabel>Origin</FormLabel><FormControl><Input placeholder="e.g., Downtown" {...field} /></FormControl><FormMessage /></FormItem>
                   )} />
                   <FormField control={form.control} name="to" render={({ field }) => (
-                    <FormItem><FormLabel>Destination</FormLabel><FormControl><Input placeholder="e.g., Airport (JFK)" {...field} /></FormControl><FormMessage /></FormItem>
+                    <FormItem><FormLabel>Destination</FormLabel><FormControl><Input placeholder="e.g., Airport (JFK)" {...field} /></FormControl><FormMessage /></FormMessage>
                   )} />
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

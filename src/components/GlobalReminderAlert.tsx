@@ -15,7 +15,7 @@ const GlobalReminderAlert = () => {
     useEffect(() => {
         // Create audio element on mount
         if (typeof window !== "undefined") {
-            audioRef.current = new Audio('/audio/dankie_driver.mp3');
+            audioRef.current = new Audio('/audio/bell.mp3');
             audioRef.current.loop = true;
         }
 

@@ -130,7 +130,7 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
 
             // Fire a system notification if permission has been granted
             if ('Notification' in window && Notification.permission === 'granted') {
-                const notificationSound = new Audio('/audio/dankie_driver.mp3'); // Re-use an existing audio file
+                const notificationSound = new Audio('/audio/bell.mp3'); 
                 notificationSound.play().catch(e => console.error("Error playing notification sound:", e));
 
                 new Notification("Approaching Drop-Off!", {

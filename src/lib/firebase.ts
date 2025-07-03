@@ -34,7 +34,7 @@ if (firebaseConfig.apiKey && typeof window !== 'undefined') {
     db = null;
   }
 } else if (typeof window !== 'undefined') {
-  console.warn("Firebase configuration is missing or invalid. Features requiring Firebase will be disabled. Make sure to set NEXT_PUBLIC_FIREBASE_* environment variables in your .env.local file or Vercel project settings.");
+  console.warn("Firebase configuration is missing. Create a file named .env.local in your project's root directory and add your NEXT_PUBLIC_FIREBASE_* variables there. Then, restart the development server.");
   console.log('[Firebase DEBUG] Checking for NEXT_PUBLIC_FIREBASE_API_KEY. Value found:', process.env.NEXT_PUBLIC_FIREBASE_API_KEY);
 }
 

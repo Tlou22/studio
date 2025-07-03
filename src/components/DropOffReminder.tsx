@@ -17,8 +17,6 @@ const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffM
 
 const ALERT_DISTANCE_METERS = 400;
 
-const isMapsEnabled = !!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-
 const DropOffReminder = () => {
     const [status, setStatus] = useState<'idle' | 'setting' | 'tracking' | 'alerting'>('idle');
     const [destination, setDestination] = useState<{ lat: number; lng: number; name: string } | null>(null);
@@ -26,9 +24,12 @@ const DropOffReminder = () => {
     const [hasLocationPermission, setHasLocationPermission] = useState<boolean | null>(null);
     const positionWatcher = useRef<number | null>(null);
     const { toast } = useToast();
+    const [isMapsEnabled, setIsMapsEnabled] = useState<boolean | null>(null);
 
     useEffect(() => {
-      console.log('[DropOffReminder DEBUG] NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:', process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY);
+      const mapsKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+      console.log('[DropOffReminder DEBUG] NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:', mapsKey);
+      setIsMapsEnabled(!!mapsKey);
     }, []);
 
     const stopWatching = useCallback(() => {
@@ -92,18 +93,24 @@ const DropOffReminder = () => {
     };
 
     const renderContent = () => {
-        if (!isMapsEnabled) {
+        if (isMapsEnabled === false) {
             return (
                 <div className="text-center space-y-4 py-8">
                      <Alert variant="destructive">
                         <AlertTriangle className="h-4 w-4" />
                         <AlertTitle>Map Feature Disabled</AlertTitle>
                         <AlertDescription>
-                            This feature is unavailable because the Google Maps API key has not been configured.
+                            This feature is unavailable. Create a .env.local file and add your Google Maps API key, then restart the server.
                         </AlertDescription>
                     </Alert>
                 </div>
             );
+        }
+        
+        if (isMapsEnabled === null) {
+          return (
+            <div className="h-full w-full flex items-center justify-center bg-muted rounded-md"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>
+          )
         }
 
         switch (status) {
@@ -121,7 +128,7 @@ const DropOffReminder = () => {
                                 </AlertDescription>
                             </Alert>
                         )}
-                        <Button size="lg" onClick={() => setStatus('setting')}>
+                        <Button size="lg" onClick={() => setStatus('setting')} disabled={!isMapsEnabled}>
                             <MapPin className="mr-2 h-5 w-5" /> Set Drop-Off Point
                         </Button>
                     </div>

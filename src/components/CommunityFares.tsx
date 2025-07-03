@@ -52,8 +52,6 @@ const formSchema = z.object({
   notes: z.string().optional(),
 });
 
-const isMapsEnabled = !!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-
 const CommunityFares = () => {
   const [fares, setFares] = useState<Fare[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -63,6 +61,8 @@ const CommunityFares = () => {
   const [isMapOpen, setIsMapOpen] = useState(false);
   const { toast } = useToast();
   const { currencySymbol } = useSettings();
+  const [isMapsEnabled, setIsMapsEnabled] = useState<boolean | null>(null);
+
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -75,7 +75,10 @@ const CommunityFares = () => {
   });
 
   useEffect(() => {
-    console.log('[CommunityFares DEBUG] NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:', process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY);
+    const mapsKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+    console.log('[CommunityFares DEBUG] NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:', mapsKey);
+    setIsMapsEnabled(!!mapsKey);
+
     if (!db) {
         setIsLoading(false);
         return;
@@ -198,12 +201,12 @@ const CommunityFares = () => {
           <CardDescription>Help the community by adding a fare you've paid. You can optionally pin the location on a map.</CardDescription>
         </CardHeader>
         <CardContent>
-           {!isMapsEnabled && (
+           {isMapsEnabled === false && (
             <Alert variant="destructive" className="mb-4">
               <AlertTriangle className="h-4 w-4" />
               <AlertTitle>Map Features Disabled</AlertTitle>
               <AlertDescription>
-                Location pinning is unavailable. Please configure the Google Maps API key in your environment variables.
+                Location pinning is unavailable. Create a file named .env.local and add your Google Maps API key, then restart the server.
               </AlertDescription>
             </Alert>
           )}

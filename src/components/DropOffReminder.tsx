@@ -1,11 +1,11 @@
 
 "use client";
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { MapPin, Target, X, Loader2, AlertTriangle } from 'lucide-react';
+import { MapPin, Target, X, Loader2, AlertTriangle, BellOff } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSettings } from '@/context/SettingsContext';
@@ -25,12 +25,16 @@ const DropOffReminder = () => {
 
     const [isSetting, setIsSetting] = useState(false);
     const [isMapsEnabled, setIsMapsEnabled] = useState<boolean | null>(null);
+    const [notificationPermission, setNotificationPermission] = useState<NotificationPermission | null>(null);
     const { toast } = useToast();
 
-    useState(() => {
+    useEffect(() => {
         const mapsKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
         setIsMapsEnabled(!!mapsKey);
-    });
+        if ('Notification' in window) {
+            setNotificationPermission(Notification.permission);
+        }
+    }, []);
 
     const handleSetDestination = (location: { lat: number; lng: number, name: string }) => {
         setReminderDestination(location);
@@ -42,6 +46,27 @@ const DropOffReminder = () => {
         setReminderDestination(null);
         toast({ title: "Reminder Cancelled" });
     }
+
+    const handleSetReminderClick = async () => {
+        if (!isMapsEnabled) return;
+        
+        if ('Notification' in window) {
+            if (Notification.permission === 'denied') {
+                // The user has explicitly blocked notifications. We don't ask again.
+                // We'll still let them set the reminder, they'll just get the in-app alert.
+            } else if (Notification.permission !== 'granted') {
+                const permission = await Notification.requestPermission();
+                setNotificationPermission(permission);
+                if (permission !== 'granted') {
+                    toast({
+                        title: "Notifications Disabled",
+                        description: "You won't receive a system notification, but the in-app alert will still work."
+                    });
+                }
+            }
+        }
+        setIsSetting(true);
+    };
 
     const renderContent = () => {
         if (isMapsEnabled === false) {
@@ -110,7 +135,16 @@ const DropOffReminder = () => {
                         </AlertDescription>
                     </Alert>
                 )}
-                <Button size="lg" onClick={() => setIsSetting(true)} disabled={!isMapsEnabled}>
+                 {notificationPermission === 'denied' && (
+                    <Alert variant="destructive">
+                        <BellOff className="h-4 w-4" />
+                        <AlertTitle>Notifications Blocked</AlertTitle>
+                        <AlertDescription>
+                            To receive system notifications, please enable them for this site in your browser settings. You will still receive the in-app alert.
+                        </AlertDescription>
+                    </Alert>
+                )}
+                <Button size="lg" onClick={handleSetReminderClick} disabled={!isMapsEnabled}>
                     <MapPin className="mr-2 h-5 w-5" /> Set Drop-Off Point
                 </Button>
             </div>

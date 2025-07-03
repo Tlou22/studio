@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback, useMemo, useRef } from 'react';
@@ -126,8 +127,17 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
         
         if (dist <= ALERT_DISTANCE_METERS && !isAlerting) {
             setIsAlerting(true);
-            if (navigator.vibrate) {
-                navigator.vibrate([200, 100, 200, 100, 200, 100, 200]);
+
+            // Fire a system notification if permission has been granted
+            if ('Notification' in window && Notification.permission === 'granted') {
+                const notificationSound = new Audio('/audio/dankie_driver.mp3'); // Re-use an existing audio file
+                notificationSound.play().catch(e => console.error("Error playing notification sound:", e));
+
+                new Notification("Approaching Drop-Off!", {
+                    body: `You're almost at ${reminderDestination.name}.`,
+                    icon: '/assets/logo.png', // This icon is referenced in layout.tsx
+                    vibrate: [200, 100, 200, 100, 200]
+                });
             }
         }
       },

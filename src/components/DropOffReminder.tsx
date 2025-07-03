@@ -39,7 +39,16 @@ const DropOffReminder = () => {
     const handleSetDestination = (location: { lat: number; lng: number, name: string }) => {
         setReminderDestination(location);
         setIsSetting(false);
-        toast({ title: "Reminder Set!", description: `We'll alert you when you're near ${location.name}`});
+        toast({ 
+            title: "Reminder Set!", 
+            description: (
+                <>
+                    <p>We'll alert you when you're near {location.name}.</p>
+                    <p className="font-semibold mt-2">For the reminder to work, please keep the app open.</p>
+                </>
+            ),
+            duration: 8000,
+        });
     };
 
     const handleCancel = () => {

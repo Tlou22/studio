@@ -77,8 +77,8 @@ const CommunityFares = () => {
   useEffect(() => {
     // This log will run once when the component mounts to help debug the environment variable.
     console.log(
-      '[CommunityFares DEBUG] NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:',
-      `'${process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}'`
+      '[CommunityFares DEBUG] Checking for NEXT_PUBLIC_GOOGLE_MAPS_API_KEY. Value found:',
+      process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
     );
   }, []);
 

@@ -99,7 +99,7 @@ const DropOffReminder = () => {
                         <AlertTriangle className="h-4 w-4" />
                         <AlertTitle>Map Feature Disabled</AlertTitle>
                         <AlertDescription>
-                            This feature is unavailable. Create a .env.local file and add your Google Maps API key, then restart the server.
+                           This feature is unavailable. Please configure your Google Maps API key in your environment variables.
                         </AlertDescription>
                     </Alert>
                 </div>

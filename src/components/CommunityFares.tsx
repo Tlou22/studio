@@ -205,7 +205,7 @@ const CommunityFares = () => {
               <AlertTriangle className="h-4 w-4" />
               <AlertTitle>Map Features Disabled</AlertTitle>
               <AlertDescription>
-                Location pinning is unavailable. Create a file named .env.local and add your Google Maps API key, then restart the server.
+                Location pinning is unavailable. Please configure the Google Maps API key in your environment variables.
               </AlertDescription>
             </Alert>
           )}

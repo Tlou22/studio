@@ -34,9 +34,7 @@ if (firebaseConfig.apiKey && typeof window !== 'undefined' && !firebaseConfig.ap
     db = null;
   }
 } else if (typeof window !== 'undefined') {
-  console.error("Firebase configuration is missing or invalid. Features requiring Firebase will be disabled.");
-  console.log("Debug Info: NEXT_PUBLIC_FIREBASE_API_KEY is currently:", `"${process.env.NEXT_PUBLIC_FIREBASE_API_KEY}"`);
-  console.warn("Please ensure you have a .env.local file in your project's root directory with your actual (not placeholder) NEXT_PUBLIC_FIREBASE_* variables, then restart the development server.");
+  console.error("Firebase configuration is missing or invalid. Features requiring Firebase will be disabled. Please create a .env.local file with your Firebase credentials and restart the server.");
 }
 
 const getAuthenticatedUser = (): Promise<User | null> => {

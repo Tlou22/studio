@@ -325,10 +325,10 @@ const VoiceSigns = () => {
       {/* --- Predefined Phrases --- */}
       <div className="space-y-4">
         <div className="flex justify-between items-center">
-            <h3 className="text-xl font-semibold text-purple-400">Voice Signs</h3>
+            <h3 className="text-xl font-semibold">Voice Signs</h3>
             <AlertDialog>
                 <AlertDialogTrigger asChild>
-                    <Button variant="destructive" className="bg-red-700 hover:bg-red-800" disabled={Object.keys(customRecordings).length === 0 && userPhrases.length === 0}>
+                    <Button variant="destructive" disabled={Object.keys(customRecordings).length === 0 && userPhrases.length === 0}>
                         <Trash2 className="mr-2 h-4 w-4"/> Delete All
                     </Button>
                 </AlertDialogTrigger>
@@ -341,7 +341,7 @@ const VoiceSigns = () => {
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction className="bg-red-700 hover:bg-red-800" onClick={deleteAllData}>Continue</AlertDialogAction>
+                        <AlertDialogAction className="bg-destructive" onClick={deleteAllData}>Continue</AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
@@ -355,27 +355,27 @@ const VoiceSigns = () => {
             return (
                 <Card
                 key={phrase.id}
-                className={cn("relative transition-all duration-300 group", hasCustom && !isPending && "bg-teal-700/30 border-teal-500/50", isCurrentlyRecording && "animate-pulse border-red-500 ring-2 ring-red-500 ring-offset-2 ring-offset-background", isPending && "border-purple-500")}
+                className={cn("relative transition-all duration-300 group", hasCustom && !isPending && "bg-teal-900/50 border-teal-500/50", isCurrentlyRecording && "animate-pulse border-red-500 ring-2 ring-red-500 ring-offset-2 ring-offset-background", isPending && "border-purple-500")}
                 >
                 <CardContent className="p-4 flex flex-col items-center justify-center h-32 gap-3 text-center">
                     {!isPending ? (
                         <>
                             <div className="flex-grow flex flex-col items-center justify-center gap-2 cursor-pointer w-full" onClick={() => playPredefinedSound(phrase.id, phrase.audioSrc)}>
                                 <Image src={phrase.iconSrc} alt={phrase.text} width={32} height={32} className="h-8 w-8" />
-                                <p className="font-semibold text-gray-200">{phrase.text}</p>
+                                <p className="font-semibold">{phrase.text}</p>
                             </div>
                             <div className="absolute bottom-2 right-2 flex items-center gap-1">
                                 {isCurrentlyRecording ? (
-                                    <Button variant="destructive" size="icon" className="h-8 w-8 bg-red-700 hover:bg-red-800" onClick={stopRecording}> <StopCircle className="h-5 w-5" /> </Button>
+                                    <Button variant="destructive" size="icon" className="h-8 w-8" onClick={stopRecording}> <StopCircle className="h-5 w-5" /> </Button>
                                 ) : (
-                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-purple-400 hover:bg-purple-600/20" onClick={() => startPredefinedRecording(phrase.id)}> <Mic className="h-5 w-5" /> </Button>
+                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={() => startPredefinedRecording(phrase.id)}> <Mic className="h-5 w-5" /> </Button>
                                 )}
                                 {hasCustom && (
                                     <AlertDialog>
-                                        <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-red-400 hover:bg-red-700/20"><Trash2 className="h-5 w-5" /></Button></AlertDialogTrigger>
+                                        <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"><Trash2 className="h-5 w-5" /></Button></AlertDialogTrigger>
                                         <AlertDialogContent>
                                             <AlertDialogHeader><AlertDialogTitle>Delete this recording?</AlertDialogTitle><AlertDialogDescription>This will permanently delete your custom recording for "{phrase.text}". The default voice will be used instead.</AlertDialogDescription></AlertDialogHeader>
-                                            <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction className="bg-red-700 hover:bg-red-800" onClick={() => deletePredefinedRecording(phrase.id)}>Delete</AlertDialogAction></AlertDialogFooter>
+                                            <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction className="bg-destructive" onClick={() => deletePredefinedRecording(phrase.id)}>Delete</AlertDialogAction></AlertDialogFooter>
                                         </AlertDialogContent>
                                     </AlertDialog>
                                 )}
@@ -383,11 +383,11 @@ const VoiceSigns = () => {
                         </>
                     ) : (
                         <div className="flex flex-col items-center justify-center gap-2">
-                            <p className="font-semibold text-purple-400">Preview Recording</p>
+                            <p className="font-semibold text-primary">Preview Recording</p>
                             <div className="flex items-center gap-2">
-                                <Button variant="outline" size="icon" className="h-9 w-9 text-green-400 border-green-400/50 hover:bg-green-600/20" onClick={() => playBlob(pendingReview!.blob)}><Play className="h-5 w-5" /></Button>
-                                <Button variant="outline" size="icon" className="h-9 w-9 text-gray-200 border-gray-200/50 hover:bg-gray-600/20" onClick={savePredefinedRecording}><Save className="h-5 w-5" /></Button>
-                                <Button variant="outline" size="icon" className="h-9 w-9 text-red-400 border-red-400/50 hover:bg-red-700/20" onClick={discardPredefinedRecording}><X className="h-5 w-5" /></Button>
+                                <Button variant="outline" size="icon" className="h-9 w-9 text-green-500 border-green-500/50 hover:bg-green-500/10" onClick={() => playBlob(pendingReview!.blob)}><Play className="h-5 w-5" /></Button>
+                                <Button variant="outline" size="icon" className="h-9 w-9" onClick={savePredefinedRecording}><Save className="h-5 w-5" /></Button>
+                                <Button variant="destructive" size="icon" className="h-9 w-9" onClick={discardPredefinedRecording}><X className="h-5 w-5" /></Button>
                             </div>
                         </div>
                     )}
@@ -402,23 +402,23 @@ const VoiceSigns = () => {
       {/* --- Custom Phrases --- */}
       <div className="space-y-4">
         <div className="flex justify-between items-center">
-            <h3 className="text-xl font-semibold text-purple-400">Custom Phrases</h3>
+            <h3 className="text-xl font-semibold">Custom Phrases</h3>
             <Button onClick={() => handleOpenModal(null)}><PlusCircle className="mr-2 h-4 w-4"/> Add Phrase</Button>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {userPhrases.map((phrase) => (
-                <Card key={phrase.id} className="bg-gray-800/80 border-purple-500/40">
+                <Card key={phrase.id} className="bg-card">
                     <CardContent className="p-4 flex flex-col items-center justify-center h-32 gap-3 text-center">
                         <div className="flex-grow flex flex-col items-center justify-center gap-2 cursor-pointer w-full" onClick={() => playBlob(phrase.blob)}>
-                            <p className="font-semibold text-lg text-gray-200">{phrase.text}</p>
+                            <p className="font-semibold text-lg">{phrase.text}</p>
                         </div>
                         <div className="absolute bottom-2 right-2 flex items-center gap-1">
-                           <Button variant="ghost" size="icon" className="h-8 w-8 text-purple-400 hover:bg-purple-600/20" onClick={() => handleOpenModal(phrase)}><Pencil className="h-4 w-4" /></Button>
+                           <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={() => handleOpenModal(phrase)}><Pencil className="h-4 w-4" /></Button>
                             <AlertDialog>
-                                <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-red-400 hover:bg-red-700/20"><Trash2 className="h-5 w-5" /></Button></AlertDialogTrigger>
+                                <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"><Trash2 className="h-5 w-5" /></Button></AlertDialogTrigger>
                                 <AlertDialogContent>
                                     <AlertDialogHeader><AlertDialogTitle>Delete this phrase?</AlertDialogTitle><AlertDialogDescription>This will permanently delete your custom phrase "{phrase.text}".</AlertDialogDescription></AlertDialogHeader>
-                                    <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction className="bg-red-700 hover:bg-red-800" onClick={() => handleDeleteUserPhrase(phrase.id, phrase.text)}>Delete</AlertDialogAction></AlertDialogFooter>
+                                    <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction className="bg-destructive" onClick={() => handleDeleteUserPhrase(phrase.id, phrase.text)}>Delete</AlertDialogAction></AlertDialogFooter>
                                 </AlertDialogContent>
                             </AlertDialog>
                         </div>

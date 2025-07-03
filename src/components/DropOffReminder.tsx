@@ -28,7 +28,6 @@ const DropOffReminder = () => {
 
     useEffect(() => {
       const mapsKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-      console.log('[DropOffReminder DEBUG] NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:', mapsKey);
       setIsMapsEnabled(!!mapsKey);
     }, []);
 

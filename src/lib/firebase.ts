@@ -35,7 +35,6 @@ if (firebaseConfig.apiKey && typeof window !== 'undefined') {
   }
 } else if (typeof window !== 'undefined') {
   console.warn("Firebase configuration is missing. Create a file named .env.local in your project's root directory and add your NEXT_PUBLIC_FIREBASE_* variables there. Then, restart the development server.");
-  console.log('[Firebase DEBUG] Checking for NEXT_PUBLIC_FIREBASE_API_KEY. Value found:', process.env.NEXT_PUBLIC_FIREBASE_API_KEY);
 }
 
 const getAuthenticatedUser = (): Promise<User | null> => {

@@ -17,7 +17,7 @@ let auth: Auth | null = null;
 let db: Firestore | null = null;
 
 // Only initialize Firebase if the API key is provided and we are on the client side.
-if (firebaseConfig.apiKey && typeof window !== 'undefined') {
+if (firebaseConfig.apiKey && typeof window !== 'undefined' && !firebaseConfig.apiKey.includes('your_')) {
   try {
     if (getApps().length === 0) {
       app = initializeApp(firebaseConfig);
@@ -34,7 +34,9 @@ if (firebaseConfig.apiKey && typeof window !== 'undefined') {
     db = null;
   }
 } else if (typeof window !== 'undefined') {
-  console.warn("Firebase configuration is missing. Create a file named .env.local in your project's root directory and add your NEXT_PUBLIC_FIREBASE_* variables there. Then, restart the development server.");
+  console.error("Firebase configuration is missing or invalid. Features requiring Firebase will be disabled.");
+  console.log("Debug Info: NEXT_PUBLIC_FIREBASE_API_KEY is currently:", `"${process.env.NEXT_PUBLIC_FIREBASE_API_KEY}"`);
+  console.warn("Please ensure you have a .env.local file in your project's root directory with your actual (not placeholder) NEXT_PUBLIC_FIREBASE_* variables, then restart the development server.");
 }
 
 const getAuthenticatedUser = (): Promise<User | null> => {

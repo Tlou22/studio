@@ -44,7 +44,7 @@ const phrases = [
   { id: "stop-sign", text: "Stop Sign", iconSrc: "/assets/stop_sign.png", audioSrc: "/audio/stop_sign.mp3" },
   { id: "market", text: "Market", iconSrc: "/assets/market.png", audioSrc: "/audio/market.mp3" },
   { id: "bus-stop", text: "Bus Stop", iconSrc: "/assets/bus_stop.png", audioSrc: "/audio/bus_stop.mp3" },
-  { id: "dankie-drive", text: "Dankie Drive", iconSrc: "/assets/Dankie_driver.png", audioSrc: "/audio/dankie_driver.mp3" },
+  { id: "dankie-driver", text: "Dankie Driver", iconSrc: "/assets/Dankie_driver.png", audioSrc: "/audio/dankie_driver.mp3" },
 ];
 
 const VoiceSigns = () => {
@@ -469,3 +469,4 @@ const VoiceSigns = () => {
 };
 
 export default VoiceSigns;
+    

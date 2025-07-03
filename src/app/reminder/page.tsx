@@ -7,7 +7,7 @@ import { ArrowLeft, MapPin } from "lucide-react";
 
 export default function ReminderPage() {
   return (
-    <div className="min-h-screen bg-gray-900 text-white flex flex-col">
+    <div className="min-h-screen bg-background text-foreground flex flex-col">
       <Header />
       <main className="flex-grow p-4 md:p-8">
         <div className="max-w-5xl mx-auto">
@@ -19,7 +19,7 @@ export default function ReminderPage() {
           </Button>
           <Card className="bg-card">
             <CardHeader>
-              <CardTitle className="text-purple-400 flex items-center"><MapPin className="w-6 h-6 mr-2" />Drop-Off Reminder</CardTitle>
+              <CardTitle className="text-primary flex items-center"><MapPin className="w-6 h-6 mr-2" />Drop-Off Reminder</CardTitle>
               <CardDescription>Set a destination and get an alert when you're close.</CardDescription>
             </CardHeader>
             <CardContent>

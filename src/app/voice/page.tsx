@@ -7,7 +7,7 @@ import { ArrowLeft, Mic } from "lucide-react";
 
 export default function VoicePage() {
   return (
-    <div className="min-h-screen bg-gray-900 text-white flex flex-col">
+    <div className="min-h-screen bg-background text-foreground flex flex-col">
       <Header />
       <main className="flex-grow p-4 md:p-8">
         <div className="max-w-5xl mx-auto">
@@ -19,7 +19,7 @@ export default function VoicePage() {
           </Button>
           <Card className="bg-card">
             <CardHeader>
-              <CardTitle className="text-purple-400 flex items-center"><Mic className="w-6 h-6 mr-2" />Voice Signs & Recordings</CardTitle>
+              <CardTitle className="text-primary flex items-center"><Mic className="w-6 h-6 mr-2" />Voice Signs & Recordings</CardTitle>
               <CardDescription>Play pre-recorded phrases or manage your own voice recordings.</CardDescription>
             </CardHeader>
             <CardContent>

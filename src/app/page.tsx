@@ -9,56 +9,56 @@ export default function Home() {
       href: "/voice",
       title: "Voice Signs",
       description: "Play pre-recorded phrases or use your own custom voice recordings.",
-      icon: <Mic className="w-8 h-8 text-purple-400" />,
+      icon: <Mic className="w-8 h-8 text-primary" />,
     },
     {
       href: "/fare",
       title: "Fare Calculator",
       description: "Calculate total fare and the change owed to the passenger.",
-      icon: <Calculator className="w-8 h-8 text-purple-400" />,
+      icon: <Calculator className="w-8 h-8 text-primary" />,
     },
     {
       href: "/message",
       title: "Display Message",
       description: "Show a large, high-contrast message.",
-      icon: <MessageSquare className="w-8 h-8 text-purple-400" />,
+      icon: <MessageSquare className="w-8 h-8 text-primary" />,
     },
     {
       href: "/community",
       title: "Community Fares",
       description: "Browse and submit taxi fares sourced from the community.",
-      icon: <Users className="w-8 h-8 text-purple-400" />,
+      icon: <Users className="w-8 h-8 text-primary" />,
     },
      {
       href: "/reminder",
       title: "Drop-Off Reminder",
       description: "Get an alert just before you reach your destination.",
-      icon: <MapPin className="w-8 h-8 text-purple-400" />,
+      icon: <MapPin className="w-8 h-8 text-primary" />,
     },
   ];
 
   return (
-    <div className="min-h-screen bg-gray-900 text-white flex flex-col">
+    <div className="min-h-screen bg-background text-foreground flex flex-col">
       <Header />
       <main className="flex-grow p-4 md:p-8">
         <div className="max-w-5xl mx-auto">
-          <h2 className="text-3xl font-bold text-center mb-2 text-gray-100">Welcome to TaxiWav</h2>
+          <h2 className="text-3xl font-bold text-center mb-2 text-foreground">Welcome to TaxiWav</h2>
           <p className="text-center text-muted-foreground mb-8">Your friendly taxi communication assistant.</p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {features.map((feature) => (
               <Link href={feature.href} key={feature.title} className="group rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
-                <Card className="bg-card h-full border-2 border-card hover:border-purple-500/80 hover:bg-gray-800/60 transition-all duration-300 transform hover:-translate-y-1">
+                <Card className="bg-card h-full border-2 border-transparent hover:border-primary/80 hover:bg-card/90 transition-all duration-300 transform hover:-translate-y-1">
                   <CardHeader>
                     <div className="flex items-start gap-4">
                       {feature.icon}
                       <div className="flex-1">
-                        <CardTitle className="text-purple-400">{feature.title}</CardTitle>
+                        <CardTitle className="text-primary">{feature.title}</CardTitle>
                         <CardDescription className="mt-1">{feature.description}</CardDescription>
                       </div>
                     </div>
                   </CardHeader>
                   <CardContent>
-                    <div className="flex justify-end text-sm font-medium text-gray-400 group-hover:text-purple-400 items-center">
+                    <div className="flex justify-end text-sm font-medium text-muted-foreground group-hover:text-primary items-center">
                         Go to {feature.title} <ArrowRight className="w-4 h-4 ml-2 transition-transform group-hover:translate-x-1" />
                     </div>
                   </CardContent>

@@ -10,12 +10,15 @@ export type Currency =
   | 'NAD' | 'NGN' | 'RWF' | 'STN' | 'SCR' | 'SLL' | 'SOS' | 'SSP' | 'SDG' 
   | 'TZS' | 'TND' | 'UGX' | 'ZMW' | 'ZWL';
 
+export type Theme = 'light' | 'dark';
 
 interface SettingsContextType {
   currency: Currency;
   currencySymbol: string;
   setCurrency: (currency: Currency) => void;
   getCurrencySymbol: (currencyCode?: Currency) => string;
+  theme: Theme;
+  toggleTheme: () => void;
 }
 
 const currencySymbols: { [key in Currency]: string } = {
@@ -72,6 +75,7 @@ const SettingsContext = createContext<SettingsContextType | undefined>(undefined
 
 export const SettingsProvider = ({ children }: { children: ReactNode }) => {
   const [currency, setCurrencyState] = useState<Currency>('ZAR');
+  const [theme, setThemeState] = useState<Theme>('dark');
   const [isInitialized, setIsInitialized] = useState(false);
 
   useEffect(() => {
@@ -80,11 +84,35 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
       if (storedCurrency && Object.keys(currencySymbols).includes(storedCurrency)) {
         setCurrencyState(storedCurrency);
       }
+      const storedTheme = localStorage.getItem('taxi_wav_theme') as Theme | null;
+      if (storedTheme) {
+        setThemeState(storedTheme);
+      } else {
+        // Default to dark if nothing is stored but user has dark preference
+        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            setThemeState('dark');
+        } else {
+            setThemeState('light');
+        }
+      }
     } catch (error) {
-      console.warn("Could not read currency from localStorage", error);
+      console.warn("Could not read settings from localStorage", error);
     }
     setIsInitialized(true);
   }, []);
+  
+  useEffect(() => {
+    if(isInitialized) {
+        const root = window.document.documentElement;
+        root.classList.remove('light', 'dark');
+        root.classList.add(theme);
+        try {
+            localStorage.setItem('taxi_wav_theme', theme);
+        } catch (error) {
+            console.warn("Could not save theme to localStorage", error);
+        }
+    }
+  }, [theme, isInitialized]);
   
   const currencySymbol = useMemo(() => currencySymbols[currency] || 'R', [currency]);
 
@@ -104,7 +132,11 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
       return currencySymbols[code] || 'R';
   }, [currency]);
   
-  const value = useMemo(() => ({ currency, currencySymbol, setCurrency, getCurrencySymbol }), [currency, currencySymbol, setCurrency, getCurrencySymbol]);
+  const toggleTheme = useCallback(() => {
+    setThemeState((prevTheme) => (prevTheme === 'light' ? 'dark' : 'light'));
+  }, []);
+  
+  const value = useMemo(() => ({ currency, currencySymbol, setCurrency, getCurrencySymbol, theme, toggleTheme }), [currency, currencySymbol, setCurrency, getCurrencySymbol, theme, toggleTheme]);
 
   return (
     <SettingsContext.Provider value={value}>

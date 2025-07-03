@@ -7,7 +7,7 @@ import { ArrowLeft, Users } from "lucide-react";
 
 export default function CommunityPage() {
   return (
-    <div className="min-h-screen bg-gray-900 text-white flex flex-col">
+    <div className="min-h-screen bg-background text-foreground flex flex-col">
       <Header />
       <main className="flex-grow p-4 md:p-8">
         <div className="max-w-5xl mx-auto">
@@ -19,7 +19,7 @@ export default function CommunityPage() {
           </Button>
           <Card className="bg-card">
             <CardHeader>
-              <CardTitle className="text-purple-400 flex items-center"><Users className="w-6 h-6 mr-2" />Community Fares</CardTitle>
+              <CardTitle className="text-primary flex items-center"><Users className="w-6 h-6 mr-2" />Community Fares</CardTitle>
               <CardDescription>Browse and submit taxi fares sourced from the community.</CardDescription>
             </CardHeader>
             <CardContent>

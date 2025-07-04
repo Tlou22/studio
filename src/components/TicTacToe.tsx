@@ -81,49 +81,78 @@ const TicTacToe = () => {
         }
     }, [board, winner, currentPlayer, checkWinner]);
     
-    // CPU logic
+    // CPU logic with adaptive difficulty
     useEffect(() => {
-        if (winner) return;
+        if (winner || currentPlayer === 'X') return;
 
-        if (currentPlayer === 'O') {
-            setIsCpuThinking(true);
-            const timer = setTimeout(() => {
-                const findMove = (player: Player, currentBoard: SquareValue[]): number | null => {
-                    for (const combo of winningCombos) {
-                        const [a, b, c] = combo;
-                        const line = [currentBoard[a], currentBoard[b], currentBoard[c]];
-                        if (line.filter(p => p === player).length === 2 && line.includes(null)) {
-                            return combo.find(i => currentBoard[i] === null)!;
-                        }
-                    }
-                    return null;
-                };
+        setIsCpuThinking(true);
+        const timer = setTimeout(() => {
+            // Determine difficulty based on score difference
+            const scoreDifference = scores.X - scores.O;
+            let difficulty: 'easy' | 'medium' | 'hard';
+            if (scoreDifference <= 1) {
+                difficulty = 'easy';
+            } else if (scoreDifference <= 3) {
+                difficulty = 'medium';
+            } else {
+                difficulty = 'hard';
+            }
+            
+            const availableSquares = board.map((val, idx) => val === null ? idx : null).filter(val => val !== null) as number[];
 
-                // 1. Win
-                let move = findMove('O', board);
-                if (move !== null) { handleClick(move); setIsCpuThinking(false); return; }
+            // Decide move strategy based on difficulty
+            let moveStrategy: 'smart' | 'random' = 'smart';
+            const randomChance = Math.random();
 
-                // 2. Block
-                move = findMove('X', board);
-                if (move !== null) { handleClick(move); setIsCpuThinking(false); return; }
-                
-                // 3. Heuristic: Center, Corners, Sides
-                const availableSquares = board.map((val, idx) => val === null ? idx : null).filter(val => val !== null) as number[];
-                if (availableSquares.includes(4)) { handleClick(4); setIsCpuThinking(false); return; }
-                
-                const corners = [0, 2, 6, 8].filter(i => availableSquares.includes(i));
-                if (corners.length > 0) { handleClick(corners[Math.floor(Math.random() * corners.length)]); setIsCpuThinking(false); return; }
-                
-                if (availableSquares.length > 0) {
-                  handleClick(availableSquares[Math.floor(Math.random() * availableSquares.length)]);
-                }
-                
+            if (difficulty === 'easy' && randomChance < 0.6) { // 60% chance of random move
+                moveStrategy = 'random';
+            } else if (difficulty === 'medium' && randomChance < 0.3) { // 30% chance of random move
+                moveStrategy = 'random';
+            }
+            
+            // Make a random move if strategy is random
+            if (moveStrategy === 'random' && availableSquares.length > 0) {
+                const randomMove = availableSquares[Math.floor(Math.random() * availableSquares.length)];
+                handleClick(randomMove);
                 setIsCpuThinking(false);
-            }, 700);
+                return;
+            }
 
-            return () => clearTimeout(timer);
-        }
-    }, [currentPlayer, winner, board, handleClick, winningCombos]);
+            // --- Smart move logic ---
+            const findMove = (player: Player, currentBoard: SquareValue[]): number | null => {
+                for (const combo of winningCombos) {
+                    const [a, b, c] = combo;
+                    const line = [currentBoard[a], currentBoard[b], currentBoard[c]];
+                    if (line.filter(p => p === player).length === 2 && line.includes(null)) {
+                        return combo.find(i => currentBoard[i] === null)!;
+                    }
+                }
+                return null;
+            };
+
+            // 1. Win
+            let move = findMove('O', board);
+            if (move !== null) { handleClick(move); setIsCpuThinking(false); return; }
+
+            // 2. Block
+            move = findMove('X', board);
+            if (move !== null) { handleClick(move); setIsCpuThinking(false); return; }
+            
+            // 3. Heuristic: Center, Corners, Sides
+            if (availableSquares.includes(4)) { handleClick(4); setIsCpuThinking(false); return; }
+            
+            const corners = [0, 2, 6, 8].filter(i => availableSquares.includes(i));
+            if (corners.length > 0) { handleClick(corners[Math.floor(Math.random() * corners.length)]); setIsCpuThinking(false); return; }
+            
+            if (availableSquares.length > 0) {
+              handleClick(availableSquares[Math.floor(Math.random() * availableSquares.length)]);
+            }
+            
+            setIsCpuThinking(false);
+        }, 700);
+
+        return () => clearTimeout(timer);
+    }, [currentPlayer, winner, board, handleClick, winningCombos, scores]);
 
 
     const resetGame = (fullReset = false) => {
@@ -158,20 +187,32 @@ const TicTacToe = () => {
         return "Your Turn";
     };
 
+    const getDifficulty = () => {
+        const scoreDifference = scores.X - scores.O;
+        if (scoreDifference <= 1) return { level: 'Easy', color: 'text-green-500' };
+        if (scoreDifference <= 3) return { level: 'Medium', color: 'text-yellow-500' };
+        return { level: 'Hard', color: 'text-red-500' };
+    };
+
     return (
         <div className="flex flex-col items-center gap-8 py-4">
             <Card className="w-full max-w-sm">
                 <CardHeader>
                     <CardTitle className="text-center text-primary text-2xl">Scoreboard</CardTitle>
                 </CardHeader>
-                <CardContent className="flex justify-around text-xl font-bold">
-                    <div className="text-center">
-                        <p className="flex items-center justify-center gap-2 text-blue-500"><PlayerIcon player='X' /> You</p>
-                        <p className="text-2xl">{scores.X}</p>
+                <CardContent>
+                     <div className="flex justify-around text-xl font-bold">
+                        <div className="text-center">
+                            <p className="flex items-center justify-center gap-2 text-blue-500"><PlayerIcon player='X' /> You</p>
+                            <p className="text-2xl">{scores.X}</p>
+                        </div>
+                        <div className="text-center">
+                            <p className="flex items-center justify-center gap-2 text-red-500"><PlayerIcon player='O' /> CPU</p>
+                            <p className="text-2xl">{scores.O}</p>
+                        </div>
                     </div>
-                    <div className="text-center">
-                        <p className="flex items-center justify-center gap-2 text-red-500"><PlayerIcon player='O' /> CPU</p>
-                        <p className="text-2xl">{scores.O}</p>
+                    <div className="text-center mt-4">
+                        <p className="text-sm text-muted-foreground">Difficulty: <span className={`font-bold ${getDifficulty().color}`}>{getDifficulty().level}</span></p>
                     </div>
                 </CardContent>
             </Card>

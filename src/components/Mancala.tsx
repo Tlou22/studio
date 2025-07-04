@@ -131,10 +131,33 @@ const Mancala = () => {
         return false;
     }, []);
     
-    const handleSow = useCallback(async (pitIndex: number, player: Player) => {
-        if (board[pitIndex] === 0 && player === currentPlayer) return;
+    const getCpuMove = useCallback((currentBoard: number[]) => {
+        const availableMoves = currentBoard.slice(7, 13)
+            .map((stones, index) => ({ stones, index: index + 7 }))
+            .filter(pit => pit.stones > 0);
+        
+        if (availableMoves.length === 0) return -1;
+        
+        const goAgainMove = availableMoves.find(move => (move.stones % 13) === (13 - move.index));
+        if (goAgainMove) return goAgainMove.index;
 
-        setIsAnimating(true);
+        const captureMoves = availableMoves.filter(move => {
+            const endIndex = (move.index + move.stones) % 14;
+            if (endIndex >= 7 && endIndex < 13 && currentBoard[endIndex] === 0) {
+                const oppositeIndex = 12 - endIndex;
+                return currentBoard[oppositeIndex] > 0;
+            }
+            return false;
+        });
+
+        if (captureMoves.length > 0) return captureMoves[0].index;
+
+
+        return availableMoves.reduce((prev, current) => (prev.stones > current.stones) ? prev : current).index;
+    }, []);
+    
+    const handleSow = useCallback(async (pitIndex: number, player: Player) => {
+        setMessage("Sowing...");
         let tempBoard = [...board];
         let stonesToSow = tempBoard[pitIndex];
         tempBoard[pitIndex] = 0;
@@ -175,7 +198,6 @@ const Mancala = () => {
         }
         
         if (checkAndEndGame(tempBoard)) {
-            setIsAnimating(false);
             return;
         }
 
@@ -185,63 +207,39 @@ const Mancala = () => {
         if (lastStoneInPlayerStore || lastStoneInCpuStore) {
             setMessage(player === 0 ? "You get another turn!" : "Computer gets another turn!");
             if (player === 1) {
+                await delay(1000);
                 const nextCpuMove = getCpuMove(tempBoard);
                 if (nextCpuMove !== -1) {
-                    await delay(500);
                     await handleSow(nextCpuMove, 1);
                 } else {
-                     setIsAnimating(false);
+                     checkAndEndGame(tempBoard);
                 }
-            } else {
-                setIsAnimating(false);
             }
         } else {
             const newPlayer = player === 0 ? 1 : 0;
             setCurrentPlayer(newPlayer);
             setMessage(newPlayer === 0 ? "Your Turn" : "Computer's Turn");
             if (newPlayer === 1) {
+                await delay(1000);
                 const cpuMove = getCpuMove(tempBoard);
                 if(cpuMove !== -1) {
-                    await delay(500);
                     await handleSow(cpuMove, 1);
                 } else {
                     checkAndEndGame(tempBoard);
-                    setIsAnimating(false);
                 }
-            } else {
-                setIsAnimating(false);
             }
         }
-    }, [board, checkAndEndGame]);
+    }, [board, checkAndEndGame, getCpuMove]);
 
-    const getCpuMove = (currentBoard: number[]) => {
-        const availableMoves = currentBoard.slice(7, 13)
-            .map((stones, index) => ({ stones, index: index + 7 }))
-            .filter(pit => pit.stones > 0);
-        
-        if (availableMoves.length === 0) return -1;
-        
-        const goAgainMove = availableMoves.find(move => (move.stones % 13) === (13 - move.index));
-        if (goAgainMove) return goAgainMove.index;
-
-        const captureMoves = availableMoves.filter(move => {
-            const endIndex = (move.index + move.stones) % 14;
-            if (endIndex >= 7 && endIndex < 13 && currentBoard[endIndex] === 0) {
-                const oppositeIndex = 12 - endIndex;
-                return currentBoard[oppositeIndex] > 0;
-            }
-            return false;
-        });
-
-        if (captureMoves.length > 0) return captureMoves[0].index;
-
-
-        return availableMoves.reduce((prev, current) => (prev.stones > current.stones) ? prev : current).index;
-    };
-
-    const handlePitClick = (pitIndex: number) => {
+    const handlePitClick = async (pitIndex: number) => {
         if (isAnimating || isGameOver || currentPlayer !== 0 || board[pitIndex] === 0) return;
-        handleSow(pitIndex, 0);
+        
+        setIsAnimating(true);
+        try {
+            await handleSow(pitIndex, 0);
+        } finally {
+            setIsAnimating(false);
+        }
     };
 
     const resetGame = (fullReset = false) => {

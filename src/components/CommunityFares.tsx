@@ -7,7 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import dynamic from 'next/dynamic';
 import { db, getAuthenticatedUser } from '@/lib/firebase';
-import { collection, addDoc, query, orderBy, onSnapshot, doc, updateDoc, increment, serverTimestamp, deleteDoc } from "firebase/firestore";
+import { collection, addDoc, query, orderBy, onSnapshot, doc, updateDoc, serverTimestamp, deleteDoc, runTransaction } from "firebase/firestore";
 import { useSettings } from '@/context/SettingsContext';
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -150,17 +150,54 @@ const CommunityFares = () => {
       toast({ title: "Feature Unavailable", description: "Voting is disabled because Firebase is not configured.", variant: "destructive" });
       return;
     }
+    const fareRef = doc(db, "communityFares", id);
+
     try {
-      const fareRef = doc(db, "communityFares", id);
-      const incrementValue = type === 'up' ? 1 : -1;
-      await updateDoc(fareRef, {
-        upvotes: increment(type === 'up' ? 1 : 0),
-        downvotes: increment(type === 'down' ? 1 : 0),
-        score: increment(incrementValue)
+      const result = await runTransaction(db, async (transaction) => {
+        const fareDoc = await transaction.get(fareRef);
+        if (!fareDoc.exists()) {
+          return 'not_found';
+        }
+
+        const data = fareDoc.data();
+        const currentUpvotes = data.upvotes || 0;
+        const currentDownvotes = data.downvotes || 0;
+
+        if (type === 'down') {
+          const newDownvotes = currentDownvotes + 1;
+          if (newDownvotes >= 5) {
+            transaction.delete(fareRef);
+            return 'deleted';
+          } else {
+            const newScore = currentUpvotes - newDownvotes;
+            transaction.update(fareRef, { downvotes: newDownvotes, score: newScore });
+            return 'updated';
+          }
+        } else { // type === 'up'
+          const newUpvotes = currentUpvotes + 1;
+          const newScore = newUpvotes - currentDownvotes;
+          transaction.update(fareRef, { upvotes: newUpvotes, score: newScore });
+          return 'updated';
+        }
       });
+      
+      if (result === 'deleted') {
+        toast({
+          title: "Fare Removed",
+          description: "This fare was removed due to multiple downvotes.",
+          duration: 5000,
+        });
+      } else if (result === 'not_found') {
+        toast({
+            title: "Fare Already Gone",
+            description: "Looks like this fare was deleted by someone else.",
+            variant: "destructive"
+        })
+      }
+
     } catch (error) {
-      console.error("Error voting:", error);
-      toast({ title: "Error", description: "Could not register vote.", variant: "destructive" });
+      console.error("Error voting with transaction:", error);
+      toast({ title: "Error", description: "Could not register your vote. Please try again.", variant: "destructive" });
     }
   };
   

@@ -294,7 +294,7 @@ const CommunityFares = () => {
                       <FormItem><FormLabel>Fare Price ({currencySymbol})</FormLabel><FormControl><Input type="number" step="0.01" placeholder="e.g., 52.00" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
                     )} />
                     <FormField control={form.control} name="notes" render={({ field }) => (
-                      <FormItem><FormLabel>Optional Notes (Rank Name)</FormLabel><FormControl><Input placeholder="e.g., Late night surcharge" {...field} /></FormControl><FormMessage /></FormItem>
+                      <FormItem><FormLabel>Rank Name</FormLabel><FormControl><Input placeholder="e.g., Bree St Taxi Rank" {...field} /></FormControl><FormMessage /></FormItem>
                     )} />
                   </div>
                 </div>
@@ -356,7 +356,7 @@ const CommunityFares = () => {
             <TableHeader>
               <TableRow>
                 <TableHead className="w-[35%]">Route</TableHead>
-                <TableHead>Notes</TableHead>
+                <TableHead>Rank Name</TableHead>
                 <TableHead className="text-right">Est. Fare</TableHead>
                 <TableHead className="text-center">Location</TableHead>
                 <TableHead className="text-center">Votes</TableHead>

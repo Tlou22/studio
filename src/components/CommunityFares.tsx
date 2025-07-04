@@ -149,7 +149,9 @@ const CommunityFares = () => {
   };
   
   async function onSubmit(values: z.infer<typeof formSchema>) {
+    console.log("CommunityFares: onSubmit triggered with values:", values);
     if (!db) {
+      console.error("CommunityFares: onSubmit failed - db is not configured.");
       toast({
           title: "Feature Unavailable",
           description: "Community features are currently disabled because Firebase is not configured.",
@@ -157,14 +159,20 @@ const CommunityFares = () => {
       });
       return;
     }
+    
+    console.log("CommunityFares: Setting isSubmitting to true.");
     setIsSubmitting(true);
+    
     try {
+      console.log("CommunityFares: Attempting to get authenticated user...");
       const user = await getAuthenticatedUser();
+      console.log("CommunityFares: Successfully retrieved user:", user ? user.uid : 'null');
+
       if (!user) {
         throw new Error("User not authenticated. Could not submit fare.");
       }
 
-      await addDoc(collection(db, "communityFares"), {
+      const fareData = {
         ...values,
         ...(pinnedLocation && { lat: pinnedLocation.lat, lng: pinnedLocation.lng }),
         ownerId: user.uid,
@@ -172,16 +180,21 @@ const CommunityFares = () => {
         upvotes: 0,
         downvotes: 0,
         score: 0,
-      });
+      };
+
+      console.log("CommunityFares: Attempting to add document to 'communityFares' with data:", fareData);
+      await addDoc(collection(db, "communityFares"), fareData);
+      console.log("CommunityFares: Document successfully added.");
 
       toast({
         title: "Success!",
         description: "Your fare has been submitted to the community.",
       });
+      console.log("CommunityFares: Resetting form.");
       form.reset();
       setPinnedLocation(null);
     } catch (error) {
-      console.error("Error adding document: ", error);
+      console.error("CommunityFares: Error during form submission:", error);
       const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
       toast({
         title: "Submission Error",
@@ -189,6 +202,7 @@ const CommunityFares = () => {
         variant: "destructive",
       });
     } finally {
+      console.log("CommunityFares: Setting isSubmitting to false.");
       setIsSubmitting(false);
     }
   }
@@ -371,6 +385,3 @@ const CommunityFares = () => {
 };
 
 export default CommunityFares;
-
-    
-    

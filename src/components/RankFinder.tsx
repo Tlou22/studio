@@ -13,10 +13,11 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight, Trash2, LocateFixed } from 'lucide-react';
+import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight, Trash2, LocateFixed, Eye } from 'lucide-react';
 import { getAuthenticatedUser } from '@/lib/firebase';
 import { useSettings } from '@/context/SettingsContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -199,6 +200,17 @@ const RankFinder = () => {
         return ranks.filter(rank => getDistance(userLocation.lat, userLocation.lng, rank.lat, rank.lng) <= 15000);
     }, [userLocation, ranks]);
     
+    const mySubmissions = useMemo(() => {
+        if (!currentUserId) return [];
+        return ranks
+            .map(rank => {
+                const userDoc = rank.sourceDocs.find(doc => doc.ownerId === currentUserId && doc.isRankSubmission);
+                return userDoc ? { ...rank, docIdToDelete: userDoc.docId } : null;
+            })
+            .filter((rank): rank is (Rank & { docIdToDelete: string }) => rank !== null);
+    }, [ranks, currentUserId]);
+
+
     const handleDelete = async (docIdToDelete: string) => {
         if (!db) {
             toast({ title: "Feature Unavailable", description: "Deletion is disabled.", variant: "destructive" });
@@ -207,7 +219,9 @@ const RankFinder = () => {
         try {
             await deleteDoc(doc(db, "communityFares", docIdToDelete));
             toast({ title: "Success", description: "Your rank submission has been deleted." });
-            setSelectedRank(null);
+            if (selectedRank && selectedRank.sourceDocs.some(d => d.docId === docIdToDelete)) {
+                setSelectedRank(null);
+            }
             fetchRanks();
         } catch (error) {
             console.error("Error deleting rank:", error);
@@ -266,116 +280,172 @@ const RankFinder = () => {
     const userRankSubmission = selectedRank?.sourceDocs.find(doc => doc.ownerId === currentUserId && doc.isRankSubmission);
 
     return (
-        <div className="relative h-full w-full">
-            <GoogleMap
-                mapContainerStyle={{ width: '100%', height: '100%' }}
-                center={center}
-                zoom={12}
-                onLoad={onMapLoad}
-                options={{ streetViewControl: false, mapTypeControl: false, fullscreenControl: false }}
-            >
-                {userLocation && <Marker position={userLocation} icon={{ url: '/assets/user_location_dot.svg', scaledSize: new window.google.maps.Size(30, 30) }} title="Your Location" />}
-                
-                {filteredRanks.map((rank) => (
-                    <Marker
-                        key={rank.id}
-                        position={{ lat: rank.lat, lng: rank.lng }}
-                        onClick={() => setSelectedRank(rank)}
-                        icon={{ url: '/assets/taxi_rank_pin.svg', scaledSize: new window.google.maps.Size(40, 40) }}
-                        title={rank.name}
-                    />
-                ))}
+        <div className="flex flex-col h-full w-full">
+            <div className="relative h-[65vh] w-full rounded-lg overflow-hidden border">
+                <GoogleMap
+                    mapContainerStyle={{ width: '100%', height: '100%' }}
+                    center={center}
+                    zoom={12}
+                    onLoad={onMapLoad}
+                    options={{ streetViewControl: false, mapTypeControl: false, fullscreenControl: false }}
+                >
+                    {userLocation && <Marker position={userLocation} icon={{ url: '/assets/user_location_dot.svg', scaledSize: new window.google.maps.Size(30, 30) }} title="Your Location" />}
+                    
+                    {filteredRanks.map((rank) => (
+                        <Marker
+                            key={rank.id}
+                            position={{ lat: rank.lat, lng: rank.lng }}
+                            onClick={() => setSelectedRank(rank)}
+                            icon={{ url: '/assets/taxi_rank_pin.svg', scaledSize: new window.google.maps.Size(40, 40) }}
+                            title={rank.name}
+                        />
+                    ))}
 
-                {selectedRank && (
-                    <InfoWindow position={{ lat: selectedRank.lat, lng: selectedRank.lng }} onCloseClick={() => setSelectedRank(null)}>
-                        <div className="p-2 max-w-xs space-y-2">
-                             <div className="flex justify-between items-start">
-                                <h4 className="font-bold text-md text-primary pr-2">{selectedRank.name}</h4>
-                                {userRankSubmission && (
-                                    <AlertDialog>
-                                        <AlertDialogTrigger asChild>
-                                            <Button variant="ghost" size="icon" className="w-6 h-6 shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"><Trash2 className="h-4 w-4" /></Button>
-                                        </AlertDialogTrigger>
-                                        <AlertDialogContent>
-                                            <AlertDialogHeader><AlertDialogTitle>Are you sure?</AlertDialogTitle><AlertDialogDescription>This will permanently delete your rank submission for "{selectedRank.name}".</AlertDialogDescription></AlertDialogHeader>
-                                            <AlertDialogFooter>
-                                                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                <AlertDialogAction className={cn(buttonVariants({ variant: "destructive" }))} onClick={() => handleDelete(userRankSubmission.docId)}>Delete</AlertDialogAction>
-                                            </AlertDialogFooter>
-                                        </AlertDialogContent>
-                                    </AlertDialog>
-                                )}
-                            </div>
-                            
-                            {selectedRank.routes.length > 0 ? (
-                                <div className="mt-2">
-                                    <p className="text-sm font-semibold text-muted-foreground">Known Routes:</p>
-                                    <ul className="list-disc list-inside mt-1 text-sm max-h-24 overflow-y-auto">
-                                        {selectedRank.routes.map((route, i) => <li key={i}>{route.to} ({currencySymbol}{route.fare.toFixed(2)})</li>)}
-                                    </ul>
+                    {selectedRank && (
+                        <InfoWindow position={{ lat: selectedRank.lat, lng: selectedRank.lng }} onCloseClick={() => setSelectedRank(null)}>
+                            <div className="p-2 max-w-xs space-y-2">
+                                <div className="flex justify-between items-start">
+                                    <h4 className="font-bold text-md text-primary pr-2">{selectedRank.name}</h4>
+                                    {userRankSubmission && (
+                                        <AlertDialog>
+                                            <AlertDialogTrigger asChild>
+                                                <Button variant="ghost" size="icon" className="w-6 h-6 shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                                            </AlertDialogTrigger>
+                                            <AlertDialogContent>
+                                                <AlertDialogHeader><AlertDialogTitle>Are you sure?</AlertDialogTitle><AlertDialogDescription>This will permanently delete your rank submission for "{selectedRank.name}".</AlertDialogDescription></AlertDialogHeader>
+                                                <AlertDialogFooter>
+                                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                    <AlertDialogAction className={cn(buttonVariants({ variant: "destructive" }))} onClick={() => handleDelete(userRankSubmission.docId)}>Delete</AlertDialogAction>
+                                                </AlertDialogFooter>
+                                            </AlertDialogContent>
+                                        </AlertDialog>
+                                    )}
                                 </div>
-                            ) : <p className="text-sm text-muted-foreground mt-2">No specific routes submitted from this rank yet.</p>}
-                            <Button asChild size="sm" variant="outline" className="w-full">
-                                <a href={`https://www.google.com/maps/search/?api=1&query=${selectedRank.lat},${selectedRank.lng}`} target="_blank" rel="noopener noreferrer">
-                                    <ArrowUpRight className="mr-2 h-4 w-4" /> View on Google Maps
-                                </a>
-                            </Button>
-                        </div>
-                    </InfoWindow>
-                )}
-            </GoogleMap>
-
-            {!isLoading && userLocation && filteredRanks.length === 0 && (
-                <div className="absolute top-4 left-1/2 -translate-x-1/2 z-10 bg-background/80 backdrop-blur-sm p-3 rounded-lg shadow-md text-center">
-                    <p className="text-sm font-semibold">No ranks found within 15km.</p>
-                    <p className="text-xs text-muted-foreground">Try submitting one to help the community!</p>
-                </div>
-            )}
-            
-             <Button className="absolute bottom-4 left-4 z-10 shadow-lg" size="icon" onClick={reCenterMap} disabled={!userLocation}>
-                <LocateFixed className="h-5 w-5" />
-                 <span className="sr-only">Center on my location</span>
-            </Button>
-
-
-            <Dialog open={isSubmitDialogOpen} onOpenChange={setIsSubmitDialogOpen}>
-                <DialogTrigger asChild>
-                    <Button className="absolute bottom-4 right-4 z-10 shadow-lg" size="lg" disabled={!db}>
-                        <MapPin className="mr-2 h-5 w-5" /> Submit New Rank
-                    </Button>
-                </DialogTrigger>
-                <DialogContent>
-                    <DialogHeader><DialogTitle>Submit a New Taxi Rank</DialogTitle><DialogDescription>Help others by adding a new rank. You'll need to provide a name and pin its location on the map.</DialogDescription></DialogHeader>
-                    <Form {...form}>
-                        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                            <fieldset disabled={!db || isSubmitting} className="space-y-4">
-                                 <FormField control={form.control} name="name" render={({ field }) => (
-                                    <FormItem><FormLabel>Rank Name</FormLabel><FormControl><Input placeholder="e.g., Bree Street Rank" {...field} /></FormControl><FormMessage /></FormItem>
-                                )} />
-                                <div className="flex items-center space-x-4">
-                                    <Dialog open={isSubmitMapOpen} onOpenChange={setIsSubmitMapOpen}>
-                                        <DialogTrigger asChild><Button type="button" variant="outline"><MapPin className="mr-2 h-4 w-4" />{pinnedLocation ? "Location Pinned!" : "Pin Location on Map*"}</Button></DialogTrigger>
-                                        <DialogContent className="max-w-4xl h-[80vh] p-0 flex flex-col">
-                                            <div className="flex-grow min-h-0">
-                                                <GoogleDropOffMapPicker onLocationSelect={(loc) => { setPinnedLocation({ lat: loc.lat, lng: loc.lng }); setIsSubmitMapOpen(false); toast({ variant: "success", title: "Location Pinned!", description: loc.name }); }} />
-                                            </div>
-                                        </DialogContent>
-                                    </Dialog>
-                                     {pinnedLocation && <p className="text-sm text-muted-foreground">Location set!</p>}
-                                </div>
-                            </fieldset>
-                            <DialogFooter>
-                                <Button type="submit" disabled={isSubmitting || !db}>
-                                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />} Submit Rank
+                                
+                                {selectedRank.routes.length > 0 ? (
+                                    <div className="mt-2">
+                                        <p className="text-sm font-semibold text-muted-foreground">Known Routes:</p>
+                                        <ul className="list-disc list-inside mt-1 text-sm max-h-24 overflow-y-auto">
+                                            {selectedRank.routes.map((route, i) => <li key={i}>{route.to} ({currencySymbol}{route.fare.toFixed(2)})</li>)}
+                                        </ul>
+                                    </div>
+                                ) : <p className="text-sm text-muted-foreground mt-2">No specific routes submitted from this rank yet.</p>}
+                                <Button asChild size="sm" variant="outline" className="w-full">
+                                    <a href={`https://www.google.com/maps/search/?api=1&query=${selectedRank.lat},${selectedRank.lng}`} target="_blank" rel="noopener noreferrer">
+                                        <ArrowUpRight className="mr-2 h-4 w-4" /> View on Google Maps
+                                    </a>
                                 </Button>
-                            </DialogFooter>
-                        </form>
-                    </Form>
-                </DialogContent>
-            </Dialog>
+                            </div>
+                        </InfoWindow>
+                    )}
+                </GoogleMap>
+
+                {!isLoading && userLocation && filteredRanks.length === 0 && (
+                    <div className="absolute top-4 left-1/2 -translate-x-1/2 z-10 bg-background/80 backdrop-blur-sm p-3 rounded-lg shadow-md text-center">
+                        <p className="text-sm font-semibold">No ranks found within 15km.</p>
+                        <p className="text-xs text-muted-foreground">Try submitting one to help the community!</p>
+                    </div>
+                )}
+                
+                <Button className="absolute bottom-4 left-4 z-10 shadow-lg" size="icon" onClick={reCenterMap} disabled={!userLocation}>
+                    <LocateFixed className="h-5 w-5" />
+                    <span className="sr-only">Center on my location</span>
+                </Button>
+
+                <Dialog open={isSubmitDialogOpen} onOpenChange={setIsSubmitDialogOpen}>
+                    <DialogTrigger asChild>
+                        <Button className="absolute bottom-4 right-4 z-10 shadow-lg" size="lg" disabled={!db}>
+                            <MapPin className="mr-2 h-5 w-5" /> Submit New Rank
+                        </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                        <DialogHeader><DialogTitle>Submit a New Taxi Rank</DialogTitle><DialogDescription>Help others by adding a new rank. You'll need to provide a name and pin its location on the map.</DialogDescription></DialogHeader>
+                        <Form {...form}>
+                            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                                <fieldset disabled={!db || isSubmitting} className="space-y-4">
+                                    <FormField control={form.control} name="name" render={({ field }) => (
+                                        <FormItem><FormLabel>Rank Name</FormLabel><FormControl><Input placeholder="e.g., Bree Street Rank" {...field} /></FormControl><FormMessage /></FormItem>
+                                    )} />
+                                    <div className="flex items-center space-x-4">
+                                        <Dialog open={isSubmitMapOpen} onOpenChange={setIsSubmitMapOpen}>
+                                            <DialogTrigger asChild><Button type="button" variant="outline"><MapPin className="mr-2 h-4 w-4" />{pinnedLocation ? "Location Pinned!" : "Pin Location on Map*"}</Button></DialogTrigger>
+                                            <DialogContent className="max-w-4xl h-[80vh] p-0 flex flex-col">
+                                                <div className="flex-grow min-h-0">
+                                                    <GoogleDropOffMapPicker onLocationSelect={(loc) => { setPinnedLocation({ lat: loc.lat, lng: loc.lng }); setIsSubmitMapOpen(false); toast({ variant: "success", title: "Location Pinned!", description: loc.name }); }} />
+                                                </div>
+                                            </DialogContent>
+                                        </Dialog>
+                                        {pinnedLocation && <p className="text-sm text-muted-foreground">Location set!</p>}
+                                    </div>
+                                </fieldset>
+                                <DialogFooter>
+                                    <Button type="submit" disabled={isSubmitting || !db}>
+                                        {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />} Submit Rank
+                                    </Button>
+                                </DialogFooter>
+                            </form>
+                        </Form>
+                    </DialogContent>
+                </Dialog>
+            </div>
+            <div className="mt-6 flex-shrink-0">
+                <Card>
+                    <CardHeader>
+                        <CardTitle>My Rank Submissions</CardTitle>
+                        <CardDescription>A list of the ranks you've submitted. You can manage them here.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        {mySubmissions.length > 0 ? (
+                             <div className="space-y-3 max-h-48 overflow-y-auto pr-3">
+                                {mySubmissions.map(rank => (
+                                    <div key={rank.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                                        <div>
+                                            <p className="font-semibold">{rank.name}</p>
+                                        </div>
+                                        <div className="flex gap-2">
+                                            <Button variant="outline" size="sm" onClick={() => {
+                                                if(map) {
+                                                    const newCenter = { lat: rank.lat, lng: rank.lng };
+                                                    map.panTo(newCenter);
+                                                    map.setZoom(16);
+                                                    setSelectedRank(rank);
+                                                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                                                }
+                                            }}>
+                                                <Eye className="mr-2 h-4 w-4" />
+                                                View
+                                            </Button>
+                                            <AlertDialog>
+                                                <AlertDialogTrigger asChild>
+                                                    <Button variant="destructive" size="sm">
+                                                        <Trash2 className="mr-2 h-4 w-4" /> Delete
+                                                    </Button>
+                                                </AlertDialogTrigger>
+                                                <AlertDialogContent>
+                                                    <AlertDialogHeader>
+                                                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                        <AlertDialogDescription>This will permanently delete your rank submission for "{rank.name}". This action cannot be undone.</AlertDialogDescription>
+                                                    </AlertDialogHeader>
+                                                    <AlertDialogFooter>
+                                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                        <AlertDialogAction className={buttonVariants({ variant: "destructive" })} onClick={() => handleDelete(rank.docIdToDelete)}>
+                                                            Delete
+                                                        </AlertDialogAction>
+                                                    </AlertDialogFooter>
+                                                </AlertDialogContent>
+                                            </AlertDialog>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <p className="text-muted-foreground text-center py-4">You haven't submitted any ranks yet.</p>
+                        )}
+                    </CardContent>
+                </Card>
+            </div>
         </div>
     );
 };
 
 export default RankFinder;
-    

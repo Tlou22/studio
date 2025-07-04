@@ -9,7 +9,7 @@ export default function RankFinderPage() {
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <Header />
       <main className="flex-grow p-4 md:p-8 flex flex-col">
-        <div className="max-w-7xl mx-auto w-full flex-grow">
+        <div className="max-w-7xl mx-auto w-full flex-grow flex flex-col">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 gap-4">
               <div>
                 <h2 className="text-3xl font-bold text-primary flex items-center"><Search className="w-8 h-8 mr-3" />Rank Finder</h2>
@@ -22,7 +22,7 @@ export default function RankFinderPage() {
                   </Link>
               </Button>
           </div>
-          <div className="h-[70vh] w-full rounded-lg overflow-hidden border">
+          <div className="flex-grow w-full rounded-lg">
              <RankFinder />
           </div>
         </div>

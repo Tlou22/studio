@@ -43,9 +43,8 @@ export default function GamesPage() {
         {
             href: "/games/scrabble",
             title: "Scrabble",
-            description: "A word game in which players score points by placing tiles. (Coming Soon)",
+            description: "A word game in which players score points by placing tiles.",
             icon: <Pilcrow className="w-10 h-10 text-primary" />,
-            disabled: true,
         }
     ];
 

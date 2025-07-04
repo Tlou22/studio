@@ -20,7 +20,7 @@ export default function ScrabblePage() {
           <Card className="bg-card">
             <CardHeader>
               <CardTitle className="text-primary flex items-center"><Pilcrow className="w-6 h-6 mr-2" />Scrabble</CardTitle>
-              <CardDescription>This game is currently under construction. Check back soon!</CardDescription>
+              <CardDescription>The classic word game. Place your tiles to score points!</CardDescription>
             </CardHeader>
             <CardContent>
               <Scrabble />

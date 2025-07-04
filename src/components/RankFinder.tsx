@@ -3,20 +3,32 @@
 import { useState, useEffect, useCallback } from 'react';
 import { GoogleMap, useJsApiLoader, Marker, InfoWindow } from '@react-google-maps/api';
 import { db } from '@/lib/firebase';
-import { collection, query, where, getDocs, addDoc, serverTimestamp } from "firebase/firestore";
+import { collection, query, where, getDocs, addDoc, serverTimestamp, deleteDoc, doc } from "firebase/firestore";
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useToast } from '@/hooks/use-toast';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight } from 'lucide-react';
+import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight, Trash2 } from 'lucide-react';
 import { getAuthenticatedUser } from '@/lib/firebase';
 import { useSettings } from '@/context/SettingsContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import dynamic from 'next/dynamic';
+import { cn } from '@/lib/utils';
 
 const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffMapPicker'), {
     ssr: false,
@@ -24,11 +36,13 @@ const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffM
 });
 
 interface Rank {
-  id: string;
+  id: string; // Composite key of lat,lng
   name: string;
   lat: number;
   lng: number;
   routes: { to: string; fare: number }[];
+  // We need to track the source documents to handle ownership and deletion
+  sourceDocs: { docId: string; ownerId: string; isRankSubmission: boolean; }[];
 }
 
 const formSchema = z.object({
@@ -52,6 +66,7 @@ const RankFinder = () => {
     const [pinnedLocation, setPinnedLocation] = useState<{ lat: number; lng: number } | null>(null);
     const [isSubmitMapOpen, setIsSubmitMapOpen] = useState(false);
     const [isSubmitDialogOpen, setIsSubmitDialogOpen] = useState(false);
+    const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
     const { toast } = useToast();
     const { currencySymbol } = useSettings();
@@ -62,53 +77,68 @@ const RankFinder = () => {
         defaultValues: { name: '' },
     });
 
-    useEffect(() => {
+    const fetchRanks = useCallback(async () => {
         if (!db) {
             setIsLoading(false);
             return;
         }
-        const fetchRanks = async () => {
-            try {
-                const q = query(collection(db, "communityFares"), where("lat", "!=", null), where("lng", "!=", null));
-                const querySnapshot = await getDocs(q);
+        setIsLoading(true);
+        try {
+            const q = query(collection(db, "communityFares"), where("lat", "!=", null), where("lng", "!=", null));
+            const querySnapshot = await getDocs(q);
+            
+            const faresData: any[] = [];
+            querySnapshot.forEach((doc) => faresData.push({ id: doc.id, ...doc.data() }));
+
+            const rankMap = new Map<string, Rank>();
+
+            for (const fare of faresData) {
+                if (!fare.lat || !fare.lng || !fare.notes || !fare.ownerId) continue;
+                const rankIdentifier = `${fare.lat.toFixed(4)},${fare.lng.toFixed(4)}`;
                 
-                const faresData: any[] = [];
-                querySnapshot.forEach((doc) => faresData.push({ id: doc.id, ...doc.data() }));
-
-                const rankMap = new Map<string, Rank>();
-
-                for (const fare of faresData) {
-                    if (!fare.lat || !fare.lng || !fare.notes) continue;
-                    const rankIdentifier = `${fare.lat.toFixed(4)},${fare.lng.toFixed(4)}`;
-                    if (!rankMap.has(rankIdentifier)) {
-                        rankMap.set(rankIdentifier, {
-                            id: rankIdentifier,
-                            name: fare.notes,
-                            lat: fare.lat,
-                            lng: fare.lng,
-                            routes: [],
-                        });
-                    }
-                    const rank = rankMap.get(rankIdentifier)!;
-                    if(fare.to && fare.fare > 0 && fare.to !== 'N/A'){
-                        rank.routes.push({ to: fare.to, fare: fare.fare });
-                    }
+                if (!rankMap.has(rankIdentifier)) {
+                    rankMap.set(rankIdentifier, {
+                        id: rankIdentifier,
+                        name: fare.notes,
+                        lat: fare.lat,
+                        lng: fare.lng,
+                        routes: [],
+                        sourceDocs: [],
+                    });
                 }
                 
-                setRanks(Array.from(rankMap.values()));
-            } catch (error) {
-                console.error("Error fetching ranks:", error);
-                toast({
-                    title: "Error",
-                    description: "Could not fetch rank data from Firestore.",
-                    variant: "destructive",
+                const rank = rankMap.get(rankIdentifier)!;
+                
+                rank.sourceDocs.push({
+                    docId: fare.id,
+                    ownerId: fare.ownerId,
+                    isRankSubmission: fare.to === 'N/A'
                 });
-            } finally {
-                setIsLoading(false);
+
+                if(fare.to && fare.fare > 0 && fare.to !== 'N/A'){
+                    rank.routes.push({ to: fare.to, fare: fare.fare });
+                }
             }
-        };
-        fetchRanks();
+            
+            setRanks(Array.from(rankMap.values()));
+        } catch (error) {
+            console.error("Error fetching ranks:", error);
+            toast({
+                title: "Error",
+                description: "Could not fetch rank data from Firestore.",
+                variant: "destructive",
+            });
+        } finally {
+            setIsLoading(false);
+        }
     }, [toast]);
+    
+    useEffect(() => {
+        getAuthenticatedUser().then(user => {
+            if (user) setCurrentUserId(user.uid);
+        });
+        fetchRanks();
+    }, [fetchRanks]);
     
     const onMapLoad = useCallback((map: google.maps.Map) => {
         navigator.geolocation.getCurrentPosition(
@@ -128,6 +158,22 @@ const RankFinder = () => {
         );
     }, [toast]);
     
+    const handleDelete = async (docIdToDelete: string) => {
+        if (!db) {
+            toast({ title: "Feature Unavailable", description: "Deletion is disabled.", variant: "destructive" });
+            return;
+        }
+        try {
+            await deleteDoc(doc(db, "communityFares", docIdToDelete));
+            toast({ title: "Success", description: "Your rank submission has been deleted." });
+            setSelectedRank(null);
+            fetchRanks(); // Refetch ranks to update the map
+        } catch (error) {
+            console.error("Error deleting rank:", error);
+            toast({ title: "Error", description: "Could not delete your submission.", variant: "destructive" });
+        }
+    };
+
     async function onSubmit(values: z.infer<typeof formSchema>) {
         if (!pinnedLocation) {
             toast({ title: "Location required", description: "Please pin the rank's location on the map.", variant: "destructive" });
@@ -157,14 +203,7 @@ const RankFinder = () => {
                 description: "Thanks for helping the community.",
             });
             
-            const newRank: Rank = {
-                id: `${pinnedLocation.lat},${pinnedLocation.lng}`,
-                name: values.name,
-                lat: pinnedLocation.lat,
-                lng: pinnedLocation.lng,
-                routes: [],
-            };
-            setRanks(prev => [...prev, newRank]);
+            fetchRanks(); // Refetch to show the new rank immediately
 
             form.reset({ name: '' });
             setPinnedLocation(null);
@@ -198,6 +237,8 @@ const RankFinder = () => {
         return <div className="flex justify-center items-center h-96"><Loader2 className="h-8 w-8 animate-spin" /></div>;
     }
 
+    const userRankSubmission = selectedRank?.sourceDocs.find(doc => doc.ownerId === currentUserId && doc.isRankSubmission);
+
     return (
         <div className="relative h-[70vh] w-full rounded-lg overflow-hidden border">
             <GoogleMap
@@ -225,7 +266,36 @@ const RankFinder = () => {
                         onCloseClick={() => setSelectedRank(null)}
                     >
                         <div className="p-2 max-w-xs space-y-2">
-                            <h4 className="font-bold text-md text-primary">{selectedRank.name}</h4>
+                            <div className="flex justify-between items-start">
+                                <h4 className="font-bold text-md text-primary pr-2">{selectedRank.name}</h4>
+                                {userRankSubmission && (
+                                    <AlertDialog>
+                                        <AlertDialogTrigger asChild>
+                                            <Button variant="ghost" size="icon" className="w-6 h-6 shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive">
+                                                <Trash2 className="h-4 w-4" />
+                                            </Button>
+                                        </AlertDialogTrigger>
+                                        <AlertDialogContent>
+                                            <AlertDialogHeader>
+                                                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                <AlertDialogDescription>
+                                                    This will permanently delete your rank submission for "{selectedRank.name}". This action cannot be undone.
+                                                </AlertDialogDescription>
+                                            </AlertDialogHeader>
+                                            <AlertDialogFooter>
+                                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                <AlertDialogAction
+                                                    className={cn(buttonVariants({ variant: "destructive" }))}
+                                                    onClick={() => handleDelete(userRankSubmission.docId)}
+                                                >
+                                                    Delete
+                                                </AlertDialogAction>
+                                            </AlertDialogFooter>
+                                        </AlertDialogContent>
+                                    </AlertDialog>
+                                )}
+                            </div>
+                            
                             {selectedRank.routes.length > 0 ? (
                                 <div className="mt-2">
                                     <p className="text-sm font-semibold text-muted-foreground">Known Routes:</p>
@@ -255,7 +325,7 @@ const RankFinder = () => {
 
             <Dialog open={isSubmitDialogOpen} onOpenChange={setIsSubmitDialogOpen}>
                 <DialogTrigger asChild>
-                    <Button className="absolute bottom-4 right-4 z-10 shadow-lg" size="lg">
+                    <Button className="absolute bottom-4 right-4 z-10 shadow-lg" size="lg" disabled={!db}>
                         <MapPin className="mr-2 h-5 w-5" /> Submit New Rank
                     </Button>
                 </DialogTrigger>

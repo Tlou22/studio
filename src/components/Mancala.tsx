@@ -129,7 +129,7 @@ const Mancala = () => {
     }, []);
 
     const handlePitClick = useCallback((pitIndex: number) => {
-        if (isGameOver || isCpuThinking || (currentPlayer === 0 && pitIndex > 5) || (currentPlayer === 1 && pitIndex < 7) || board[pitIndex] === 0) return;
+        if (isGameOver || (currentPlayer === 0 && pitIndex > 5) || (currentPlayer === 1 && pitIndex < 7) || board[pitIndex] === 0) return;
 
         let newBoard = [...board];
         let stonesToSow = newBoard[pitIndex];
@@ -173,7 +173,7 @@ const Mancala = () => {
             setMessage(newPlayer === 0 ? "Your Turn" : "Computer's Turn");
             if (newPlayer === 1) setIsCpuThinking(true);
         }
-    }, [board, currentPlayer, isGameOver, checkGameOver, isCpuThinking]);
+    }, [board, currentPlayer, isGameOver, checkGameOver]);
     
     useEffect(() => {
         if (currentPlayer === 1 && !isGameOver && isCpuThinking) {
@@ -181,18 +181,22 @@ const Mancala = () => {
                 const availableMoves = board.slice(7, 13)
                     .map((stones, index) => ({ stones, index: index + 7 }))
                     .filter(pit => pit.stones > 0);
+                
+                if (availableMoves.length === 0) {
+                    checkGameOver(board);
+                    setIsCpuThinking(false);
+                    return;
+                }
 
                 let bestMove = -1;
 
-                if (availableMoves.length > 0) {
-                    // 1. Prioritize a move that allows another turn.
-                    const goAgainMove = availableMoves.find(move => (move.stones % 14) === (13 - move.index));
-                    if (goAgainMove) {
-                        bestMove = goAgainMove.index;
-                    } else {
-                        // 2. If not, just pick the move with the most stones (simple heuristic).
-                        bestMove = availableMoves.reduce((prev, current) => (prev.stones > current.stones) ? prev : current).index;
-                    }
+                // 1. Prioritize a move that allows another turn.
+                const goAgainMove = availableMoves.find(move => (move.stones % 14) === (13 - move.index));
+                if (goAgainMove) {
+                    bestMove = goAgainMove.index;
+                } else {
+                    // 2. If not, just pick the move with the most stones (simple heuristic).
+                    bestMove = availableMoves.reduce((prev, current) => (prev.stones > current.stones) ? prev : current).index;
                 }
                 
                 setIsCpuThinking(false);
@@ -202,7 +206,7 @@ const Mancala = () => {
             }, 1200);
             return () => clearTimeout(timer);
         }
-    }, [currentPlayer, board, isGameOver, handlePitClick, isCpuThinking]);
+    }, [currentPlayer, board, isGameOver, handlePitClick, isCpuThinking, checkGameOver]);
 
     const resetGame = (fullReset = false) => {
         const newBoard = Array(14).fill(INITIAL_STONES);

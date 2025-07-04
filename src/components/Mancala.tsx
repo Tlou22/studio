@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useCallback } from 'react';
@@ -5,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 import { RotateCw, User, Cpu } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -29,7 +31,7 @@ const INITIAL_BOARD = [
 const Stone = ({ index, pitStones }: { index: number, pitStones: number }) => {
     // Generate pseudo-random but stable positions based on index
     const angle = (index * 137.5) % 360; // Golden angle for distribution
-    const radius = Math.sqrt(index / pitStones) * 40;
+    const radius = Math.sqrt(index / pitStones) * 50; // Increased radius for better spread
     const x = Math.cos(angle * (Math.PI / 180)) * radius;
     const y = Math.sin(angle * (Math.PI / 180)) * radius;
     const colors = ['bg-sky-300', 'bg-rose-300', 'bg-amber-300', 'bg-emerald-300', 'bg-violet-300'];
@@ -42,10 +44,10 @@ const Stone = ({ index, pitStones }: { index: number, pitStones: number }) => {
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0 }}
             transition={{ duration: 0.3 }}
-            className={cn("absolute h-4 w-4 rounded-full border-2 border-black/20", color)}
+            className={cn("absolute h-5 w-5 rounded-full border-2 border-black/20", color)} // Increased size
             style={{
-                top: `calc(50% + ${y}px - 8px)`,
-                left: `calc(50% + ${x}px - 8px)`
+                top: `calc(50% + ${y}px - 10px)`,
+                left: `calc(50% + ${x}px - 10px)`
             }}
         />
     );
@@ -58,15 +60,36 @@ const Mancala = () => {
     const [message, setMessage] = useState("Player 1's Turn");
     const [isGameOver, setIsGameOver] = useState(false);
     const [isCpuThinking, setIsCpuThinking] = useState(false);
+    const [scores, setScores] = useState({ player1: 0, cpu: 0 });
+
+    // Load and save scores from/to localStorage
+    useEffect(() => {
+        try {
+            const savedScores = localStorage.getItem('mancalaScores');
+            if (savedScores) {
+                setScores(JSON.parse(savedScores));
+            }
+        } catch (error) {
+            console.error("Could not load scores from localStorage", error);
+        }
+    }, []);
+
+    useEffect(() => {
+        try {
+            localStorage.setItem('mancalaScores', JSON.stringify(scores));
+        } catch (error) {
+            console.error("Could not save scores to localStorage", error);
+        }
+    }, [scores]);
 
     const checkGameOver = useCallback((currentBoard: number[]) => {
-        const player1Pits = currentBoard.slice(0, 6).reduce((a, b) => a + b, 0);
-        const player2Pits = currentBoard.slice(7, 12).reduce((a, b) => a + b, 0);
+        const player1PitsTotal = currentBoard.slice(0, 6).reduce((a, b) => a + b, 0);
+        const player2PitsTotal = currentBoard.slice(7, 13).reduce((a, b) => a + b, 0);
 
-        if (player1Pits === 0 || player2Pits === 0) {
+        if (player1PitsTotal === 0 || player2PitsTotal === 0) {
             const finalBoard = [...currentBoard];
             const p1Remaining = finalBoard.slice(0, 6).reduce((a, b) => a + b, 0);
-            const p2Remaining = finalBoard.slice(7, 12).reduce((a, b) => a + b, 0);
+            const p2Remaining = finalBoard.slice(7, 13).reduce((a, b) => a + b, 0);
 
             // Clear pits
             for (let i = 0; i < 6; i++) finalBoard[i] = 0;
@@ -81,9 +104,15 @@ const Mancala = () => {
             const p1Score = finalBoard[PLAYER_1_STORE];
             const p2Score = finalBoard[PLAYER_2_STORE];
 
-            if (p1Score > p2Score) setMessage("Player 1 Wins!");
-            else if (p2Score > p1Score) setMessage("CPU Wins!");
-            else setMessage("It's a Draw!");
+            if (p1Score > p2Score) {
+                setMessage("Player 1 Wins!");
+                setScores(prev => ({ ...prev, player1: prev.player1 + 1 }));
+            } else if (p2Score > p1Score) {
+                setMessage("CPU Wins!");
+                setScores(prev => ({ ...prev, cpu: prev.cpu + 1 }));
+            } else {
+                setMessage("It's a Draw!");
+            }
             return true;
         }
         return false;
@@ -92,7 +121,6 @@ const Mancala = () => {
     const handlePitClick = useCallback((pitIndex: number) => {
         if (isGameOver || isCpuThinking) return;
         
-        // Validate move
         const isPlayer1 = currentPlayer === 0;
         if ((isPlayer1 && (pitIndex > 5 || pitIndex < 0)) ||
             (!isPlayer1 && (pitIndex > 12 || pitIndex < 7))) {
@@ -107,7 +135,6 @@ const Mancala = () => {
         let currentIndex = pitIndex;
         while (stonesToSow > 0) {
             currentIndex = (currentIndex + 1) % 14;
-            // Skip opponent's store
             if ((isPlayer1 && currentIndex === PLAYER_2_STORE) ||
                 (!isPlayer1 && currentIndex === PLAYER_1_STORE)) {
                 continue;
@@ -116,11 +143,9 @@ const Mancala = () => {
             stonesToSow--;
         }
 
-        // Apply rules based on last stone's position
         const lastStoneIsOnPlayer1Side = currentIndex >= 0 && currentIndex < 6;
         const lastStoneIsOnPlayer2Side = currentIndex >= 7 && currentIndex < 13;
         
-        // Capture rule
         if (isPlayer1 && lastStoneIsOnPlayer1Side && newBoard[currentIndex] === 1) {
             const oppositeIndex = 12 - currentIndex;
             if (newBoard[oppositeIndex] > 0) {
@@ -141,13 +166,11 @@ const Mancala = () => {
 
         if (checkGameOver(newBoard)) return;
 
-        // Check for another turn
         const lastStoneInPlayer1Store = isPlayer1 && currentIndex === PLAYER_1_STORE;
         const lastStoneInPlayer2Store = !isPlayer1 && currentIndex === PLAYER_2_STORE;
 
         if (lastStoneInPlayer1Store || lastStoneInPlayer2Store) {
             setMessage(currentPlayer === 0 ? "Player 1 gets another turn!" : "CPU gets another turn!");
-            // It's still the same player's turn, if it's CPU, trigger its next move.
             if (currentPlayer === 1) {
                 setIsCpuThinking(true);
             }
@@ -162,15 +185,12 @@ const Mancala = () => {
 
     }, [board, currentPlayer, isGameOver, checkGameOver, isCpuThinking]);
     
-    // CPU Logic
     useEffect(() => {
         if (currentPlayer === 1 && !isGameOver && isCpuThinking) {
             const timer = setTimeout(() => {
-                // Simple CPU: find the best move that gives another turn or a capture
                 let bestMove = -1;
                 let maxStones = -1;
 
-                // Find a move that lands in the store
                 for (let i = 7; i < 13; i++) {
                     if (board[i] === 0) continue;
                     if ((board[i] % 13) === (13 - i)) {
@@ -179,7 +199,6 @@ const Mancala = () => {
                     }
                 }
                 
-                // If no "go again" move, pick the one with the most stones
                 if (bestMove === -1) {
                     for (let i = 7; i < 13; i++) {
                         if (board[i] > maxStones) {
@@ -189,7 +208,6 @@ const Mancala = () => {
                     }
                 }
                 
-                // If all pits are empty, this won't happen because of game over check, but as a fallback.
                 const availableMoves = board.slice(7, 13).map((stones, index) => stones > 0 ? index + 7 : -1).filter(i => i !== -1);
                 if(bestMove === -1 && availableMoves.length > 0) {
                     bestMove = availableMoves[0];
@@ -199,34 +217,38 @@ const Mancala = () => {
                 if (bestMove !== -1) {
                     handlePitClick(bestMove);
                 }
-            }, 1000); // Simulate thinking
+            }, 1000); 
             return () => clearTimeout(timer);
         }
     }, [currentPlayer, board, isGameOver, handlePitClick, isCpuThinking]);
 
-    const resetGame = () => {
+    const resetGame = (fullReset = false) => {
         setBoard(INITIAL_BOARD);
         setCurrentPlayer(0);
         setMessage("Player 1's Turn");
         setIsGameOver(false);
         setIsCpuThinking(false);
+        if (fullReset) {
+            setScores({ player1: 0, cpu: 0 });
+        }
     };
 
     const renderPit = (pitIndex: number, isStore: boolean) => {
         const stones = board[pitIndex];
-        const isPlayer1 = pitIndex <= 6;
+        const isPlayer1Pit = pitIndex <= 5;
+        const isPlayer2Pit = pitIndex >= 7 && pitIndex <= 12;
         const isPlayer1Turn = currentPlayer === 0;
-        const isClickable = !isStore && ((isPlayer1Turn && isPlayer1) || (!isPlayer1Turn && !isPlayer1)) && stones > 0 && !isCpuThinking;
+        const isClickable = !isStore && ((isPlayer1Turn && isPlayer1Pit) || (!isPlayer1Turn && isPlayer2Pit)) && stones > 0 && !isCpuThinking;
 
         return (
             <div
                 key={pitIndex}
                 className={cn(
                     "relative flex items-center justify-center bg-amber-900/60 border-4 border-amber-900/80 shadow-inner",
-                    isStore ? "rounded-3xl col-span-1 row-span-2" : "rounded-full aspect-square",
+                    isStore ? "rounded-3xl col-span-1 row-span-2 min-h-[220px]" : "rounded-full aspect-square",
                     isClickable && "cursor-pointer hover:border-amber-500/80 transition-colors",
-                    (isPlayer1Turn && pitIndex <= 5) && "bg-amber-800/50",
-                    (!isPlayer1Turn && pitIndex >= 7 && pitIndex <= 12) && "bg-amber-800/50"
+                    (isPlayer1Turn && isPlayer1Pit) && "bg-amber-800/50",
+                    (!isPlayer1Turn && isPlayer2Pit) && "bg-amber-800/50"
                 )}
                 onClick={() => isClickable && handlePitClick(pitIndex)}
             >
@@ -237,8 +259,8 @@ const Mancala = () => {
                 </AnimatePresence>
 
                 <span className={cn(
-                    "absolute text-2xl font-bold text-white opacity-60 transition-opacity",
-                    stones > 0 && 'opacity-0' // hide count if stones are visible
+                    "absolute text-3xl font-bold text-white opacity-60 transition-opacity",
+                    stones > 0 && 'opacity-0'
                 )}>
                     {stones}
                 </span>
@@ -250,7 +272,7 @@ const Mancala = () => {
     const player2Pits = board.slice(7, 13).reverse().map((_, i) => renderPit(12 - i, false));
 
     return (
-        <div className="flex flex-col items-center gap-4 p-4 bg-amber-800/40 rounded-lg">
+        <div className="flex flex-col items-center gap-6 p-4 bg-amber-800/40 rounded-lg">
              <AlertDialog open={isGameOver} onOpenChange={setIsGameOver}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
@@ -264,11 +286,29 @@ const Mancala = () => {
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogAction onClick={resetGame}>Play Again</AlertDialogAction>
+                        <AlertDialogAction onClick={() => resetGame()}>Play Again</AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
             
+            <Card className="w-full max-w-sm">
+                <CardHeader>
+                    <CardTitle className="text-center text-primary text-2xl">Scoreboard</CardTitle>
+                </CardHeader>
+                <CardContent>
+                     <div className="flex justify-around text-xl font-bold">
+                        <div className="text-center">
+                            <p className="flex items-center justify-center gap-2 text-blue-500"><User /> You</p>
+                            <p className="text-2xl">{scores.player1}</p>
+                        </div>
+                        <div className="text-center">
+                            <p className="flex items-center justify-center gap-2 text-red-500"><Cpu /> CPU</p>
+                            <p className="text-2xl">{scores.cpu}</p>
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+
             <div className="flex justify-between w-full max-w-2xl items-center px-4">
                  <div className={cn("flex items-center gap-2 p-2 rounded-lg transition-all", currentPlayer === 1 && "bg-primary text-primary-foreground shadow-lg")}>
                     <Cpu />
@@ -283,10 +323,10 @@ const Mancala = () => {
                 </div>
             </div>
 
-            <div className="w-full max-w-4xl p-4 bg-amber-800 border-8 border-amber-900 rounded-full shadow-2xl">
-                <div className="grid grid-cols-8 grid-rows-2 gap-4 items-center">
+            <div className="w-full max-w-5xl p-4 bg-amber-800 border-8 border-amber-900 rounded-full shadow-2xl">
+                <div className="grid grid-cols-8 grid-rows-2 gap-6 items-center">
                     {renderPit(PLAYER_2_STORE, true)}
-                    <div className="col-span-6 grid grid-cols-6 gap-4">
+                    <div className="col-span-6 grid grid-cols-6 gap-6">
                         {player2Pits}
                         {player1Pits}
                     </div>
@@ -294,12 +334,19 @@ const Mancala = () => {
                 </div>
             </div>
 
-            <Button onClick={resetGame} variant="outline">
-                <RotateCw className="mr-2" />
-                Reset Game
-            </Button>
+            <div className="flex gap-4">
+                <Button onClick={() => resetGame()} variant="outline">
+                    <RotateCw className="mr-2" />
+                    New Game
+                </Button>
+                <Button onClick={() => resetGame(true)} variant="outline">
+                    Reset Score
+                </Button>
+            </div>
         </div>
     );
 };
 
 export default Mancala;
+
+    

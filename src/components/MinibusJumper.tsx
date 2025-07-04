@@ -176,7 +176,7 @@ const MinibusJumper = () => {
         playerVelocityRef.current = 0;
         obstaclesRef.current = [];
         gameSpeedRef.current = INITIAL_GAME_SPEED;
-        lastObstacleTimeRef.current = 0;
+        lastObstacleTimeRef.current = Date.now();
     }, []);
 
     const handleJump = useCallback(() => {
@@ -187,8 +187,8 @@ const MinibusJumper = () => {
         if (gameState === 'waiting') {
             resetGame();
         }
-        // Check if player is on the ground (or close to it for coyote time)
-        if (playerYRef.current >= GAME_HEIGHT - PLAYER_HEIGHT - 10) { 
+        // Check if player is on the ground
+        if (playerYRef.current >= GAME_HEIGHT - PLAYER_HEIGHT) { 
             playerVelocityRef.current = JUMP_VELOCITY;
         }
     }, [gameState, resetGame]);
@@ -206,11 +206,38 @@ const MinibusJumper = () => {
             // --- Player Physics ---
             playerVelocityRef.current += GRAVITY;
             playerYRef.current += playerVelocityRef.current;
-            playerYRef.current = Math.min(playerYRef.current, GAME_HEIGHT - PLAYER_HEIGHT);
+
+            if (playerYRef.current >= GAME_HEIGHT - PLAYER_HEIGHT) {
+                playerYRef.current = GAME_HEIGHT - PLAYER_HEIGHT;
+                playerVelocityRef.current = 0;
+            }
 
             // --- Background Scroll ---
             setBackgroundX(x => (x - gameSpeedRef.current / 2) % 1600);
 
+            // --- Obstacle Movement & Collision ---
+            const playerHitbox = { x: PLAYER_X_POSITION + 5, y: playerYRef.current + 5, width: PLAYER_WIDTH - 10, height: PLAYER_HEIGHT - 10 };
+            let collisionDetected = false;
+            
+            const nextObstacles: Obstacle[] = [];
+            for (const obs of obstaclesRef.current) {
+                const movedObs = { ...obs, x: obs.x - gameSpeedRef.current };
+
+                if (movedObs.x + movedObs.width > 0) {
+                    nextObstacles.push(movedObs);
+
+                    const obsHitbox = { x: movedObs.x + 2, y: movedObs.y, width: movedObs.width - 4, height: movedObs.height };
+                    if (
+                        playerHitbox.x < obsHitbox.x + obsHitbox.width &&
+                        playerHitbox.x + playerHitbox.width > obsHitbox.x &&
+                        playerHitbox.y < obsHitbox.y + obsHitbox.height &&
+                        playerHitbox.y + playerHitbox.height > obsHitbox.y
+                    ) {
+                        collisionDetected = true;
+                    }
+                }
+            }
+            
             // --- Obstacle Spawning ---
             const now = Date.now();
             if (now - lastObstacleTimeRef.current > Math.max(900, 2200 - gameSpeedRef.current * 100)) {
@@ -218,33 +245,10 @@ const MinibusJumper = () => {
                 const newObstacle: Obstacle = Math.random() > 0.4 ?
                     { x: GAME_WIDTH, y: GAME_HEIGHT - 30, width: 20, height: 30, type: 'cone' } :
                     { x: GAME_WIDTH, y: GAME_HEIGHT - 180, width: 40, height: 20, type: 'drone' };
-                obstaclesRef.current.push(newObstacle);
+                nextObstacles.push(newObstacle);
             }
-
-            // --- Obstacle Movement & Collision ---
-            const playerHitbox = { x: PLAYER_X_POSITION + 5, y: playerYRef.current + 5, width: PLAYER_WIDTH - 10, height: PLAYER_HEIGHT - 10 };
-            let collisionDetected = false;
             
-            // Mutate the ref array for performance, then update state for render
-            const updatedObstacles = obstaclesRef.current
-              .map(obs => ({ ...obs, x: obs.x - gameSpeedRef.current }))
-              .filter(obs => {
-                if (obs.x + obs.width < 0) return false; // Filter off-screen
-                
-                const obsHitbox = { x: obs.x + 2, y: obs.y, width: obs.width - 4, height: obs.height };
-                if (
-                    playerHitbox.x < obsHitbox.x + obsHitbox.width &&
-                    playerHitbox.x + playerHitbox.width > obsHitbox.x &&
-                    playerHitbox.y < obsHitbox.y + obsHitbox.height &&
-                    playerHitbox.y + playerHitbox.height > obsHitbox.y
-                ) {
-                    collisionDetected = true;
-                }
-                return true;
-              });
-
-            obstaclesRef.current = updatedObstacles;
-
+            obstaclesRef.current = nextObstacles;
 
             if (collisionDetected) {
                 if (navigator.vibrate) navigator.vibrate(200);
@@ -263,7 +267,7 @@ const MinibusJumper = () => {
             
             // --- Sync state for rendering ---
             setPlayerY(playerYRef.current);
-            setObstacles([...obstaclesRef.current]); // Create a new array to trigger re-render
+            setObstacles(obstaclesRef.current);
             setScore(Math.floor(scoreRef.current / 10));
 
             gameLoopRef.current = requestAnimationFrame(gameLoop);

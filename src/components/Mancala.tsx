@@ -27,11 +27,24 @@ INITIAL_BOARD[PLAYER_2_STORE] = 0;
 
 // Component for a single glossy stone
 const Stone = ({ index, pitStones, color }: { index: number; pitStones: number; color: string; }) => {
-    // Distribute stones in a spiral (phyllotaxis)
-    const angle = index * 137.5;
-    const radius = 5 * Math.sqrt(index + 0.5); // Add 0.5 to avoid the center
-    const x = Math.cos(angle * (Math.PI / 180)) * radius;
-    const y = Math.sin(angle * (Math.PI / 180)) * radius;
+    // A more robust positioning logic to ensure stones are visible
+    const positions = [
+        { x: -6, y: -6 }, { x: 6, y: -6 },
+        { x: -6, y: 6 }, { x: 6, y: 6 },
+        { x: 0, y: 0 } // Center for 5th stone
+    ];
+
+    let x, y;
+    if (index < positions.length) {
+        x = positions[index].x;
+        y = positions[index].y;
+    } else {
+        // Fallback to spiral for more than 5 stones
+        const angle = (index - 5) * 137.5;
+        const radius = 10 * Math.sqrt((index - 5) + 0.5);
+        x = Math.cos(angle * (Math.PI / 180)) * radius;
+        y = Math.sin(angle * (Math.PI / 180)) * radius;
+    }
     
     const stoneStyles: Record<string, React.CSSProperties> = {
         red: { background: 'radial-gradient(circle at 65% 35%, hsl(0, 100%, 85%), hsl(0, 70%, 40%))' },
@@ -51,7 +64,6 @@ const Stone = ({ index, pitStones, color }: { index: number; pitStones: number; 
                 ...stoneStyles[color],
                 top: '50%',
                 left: '50%',
-                // Use transform for perfect centering at any size
                 transform: `translate(-50%, -50%) translate(${x}px, ${y}px)`,
             }}
         />

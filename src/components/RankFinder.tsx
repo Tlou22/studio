@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -172,6 +173,7 @@ const RankFinder = () => {
                     { name: "Cape Town Station Deck", lat: -33.9213, lng: 18.4255 },
                     { name: "Gugulethu Taxi Rank", lat: -33.9800, lng: 18.5710 },
                     { name: "Centurion Taxi Rank", lat: -25.8600, lng: 28.1870 },
+                    { name: "Kaalfontein Taxi Rank", lat: -25.9984, lng: 28.1969 },
                 ];
 
                 const batch = writeBatch(db);

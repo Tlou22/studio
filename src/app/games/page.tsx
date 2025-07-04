@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import Header from "@/components/Header";
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Gamepad2, Pilcrow, Bus } from "lucide-react";
+import { ArrowLeft, Gamepad2, Pilcrow } from "lucide-react";
 import { cn } from '@/lib/utils';
 
 export default function GamesPage() {
@@ -19,13 +19,6 @@ export default function GamesPage() {
             description: "A word game in which players score points by placing tiles. (Coming Soon)",
             icon: <Pilcrow className="w-10 h-10 text-primary" />,
             disabled: true,
-        },
-        {
-            href: "/games/minibus-jumper",
-            title: "Taxi Rush",
-            description: "Dodge cones and drones in this fast-paced city endless runner.",
-            icon: <Bus className="w-10 h-10 text-primary" />,
-            disabled: false,
         }
     ];
 

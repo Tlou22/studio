@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -35,7 +35,19 @@ const Stone = ({ index, color }: { index: number; color: string; }) => {
         { top: '50%', left: '25%' }, { top: '50%', left: '50%' }, { top: '50%', left: '75%' },
         { top: '75%', left: '25%' }, { top: '75%', left: '50%' }, { top: '75%', left: '75%' },
     ];
-    const pos = positions[index] || { top: `${Math.random() * 50 + 25}%`, left: `${Math.random() * 50 + 25}%` };
+
+    const getPosition = (i: number) => {
+        if (i < positions.length) return positions[i];
+
+        // Fallback to a spiral for more than 9 stones
+        const angle = i * 137.5; // Golden angle for phyllotaxis
+        const radius = 3 * Math.sqrt(i);
+        const x = 50 + radius * Math.cos(angle * Math.PI / 180);
+        const y = 50 + radius * Math.sin(angle * Math.PI / 180);
+        return { top: `${y}%`, left: `${x}%` };
+    }
+    
+    const pos = getPosition(index);
     
     const stoneStyles: Record<string, React.CSSProperties> = {
         red: { background: 'radial-gradient(circle at 65% 35%, hsl(0, 100%, 85%), hsl(0, 70%, 40%))' },
@@ -93,6 +105,8 @@ const Mancala = () => {
     const [scores, setScores] = useState({ player1: 0, cpu: 0 });
 
     const stoneColors = ['red', 'green', 'blue', 'purple'];
+    
+    const handleSowRef = useRef(handleSow);
 
     useEffect(() => {
         try {
@@ -156,8 +170,7 @@ const Mancala = () => {
         return availableMoves.reduce((prev, current) => (prev.stones > current.stones) ? prev : current).index;
     }, []);
     
-    const handleSow = useCallback(async (pitIndex: number, player: Player) => {
-        setMessage("Sowing...");
+    async function handleSow(pitIndex: number, player: Player) {
         let tempBoard = [...board];
         let stonesToSow = tempBoard[pitIndex];
         tempBoard[pitIndex] = 0;
@@ -210,7 +223,7 @@ const Mancala = () => {
                 await delay(1000);
                 const nextCpuMove = getCpuMove(tempBoard);
                 if (nextCpuMove !== -1) {
-                    await handleSow(nextCpuMove, 1);
+                    await handleSowRef.current(nextCpuMove, 1);
                 } else {
                      checkAndEndGame(tempBoard);
                 }
@@ -223,20 +236,25 @@ const Mancala = () => {
                 await delay(1000);
                 const cpuMove = getCpuMove(tempBoard);
                 if(cpuMove !== -1) {
-                    await handleSow(cpuMove, 1);
+                    await handleSowRef.current(cpuMove, 1);
                 } else {
                     checkAndEndGame(tempBoard);
                 }
             }
         }
-    }, [board, checkAndEndGame, getCpuMove]);
+    };
+    
+    useEffect(() => {
+        handleSowRef.current = handleSow;
+    }, [handleSow]);
 
     const handlePitClick = async (pitIndex: number) => {
         if (isAnimating || isGameOver || currentPlayer !== 0 || board[pitIndex] === 0) return;
         
-        setIsAnimating(true);
         try {
-            await handleSow(pitIndex, 0);
+            setIsAnimating(true);
+            setMessage("Sowing...");
+            await handleSowRef.current(pitIndex, 0);
         } finally {
             setIsAnimating(false);
         }
@@ -317,12 +335,27 @@ const Mancala = () => {
             </div>
 
             <div className="relative w-full max-w-4xl p-2 md:p-4 bg-yellow-600 border-4 border-yellow-800/50 rounded-2xl shadow-lg grid grid-cols-8 gap-2 md:gap-4 items-center">
-                <PitIndicator count={board[PLAYER_2_STORE]} isStore={true} isHighlighted={highlightedPit === PLAYER_2_STORE} />
+                {/* CPU Store with Label */}
+                <div className="flex flex-col items-center justify-start gap-1 h-full">
+                    <div className="font-bold text-slate-800 flex items-center gap-1 text-sm"><Cpu className="h-4 w-4" /> CPU</div>
+                    <div className="w-full flex-grow">
+                        <PitIndicator count={board[PLAYER_2_STORE]} isStore={true} isHighlighted={highlightedPit === PLAYER_2_STORE} />
+                    </div>
+                </div>
+                
+                {/* Small Pits */}
                 <div className="col-span-6 grid grid-cols-6 gap-2 md:gap-4">
                     {board.slice(7, 13).reverse().map((_, i) => renderPit(12 - i, true))}
                     {board.slice(0, 6).map((_, i) => renderPit(i, false))}
                 </div>
-                <PitIndicator count={board[PLAYER_1_STORE]} isStore={true} isHighlighted={highlightedPit === PLAYER_1_STORE} />
+
+                {/* Player Store with Label */}
+                <div className="flex flex-col items-center justify-start gap-1 h-full">
+                    <div className="font-bold text-slate-800 flex items-center gap-1 text-sm"><User className="h-4 w-4" /> You</div>
+                    <div className="w-full flex-grow">
+                        <PitIndicator count={board[PLAYER_1_STORE]} isStore={true} isHighlighted={highlightedPit === PLAYER_1_STORE} />
+                    </div>
+                </div>
             </div>
 
             <div className="w-full max-w-4xl grid grid-cols-8 gap-2 md:gap-4 items-center">
@@ -337,7 +370,7 @@ const Mancala = () => {
                 </div>
                 <div className="h-10 flex items-center min-w-[120px] justify-center">
                     <p className="text-xl font-bold text-center text-slate-700 dark:text-slate-200 transition-all">
-                        {isAnimating ? "Sowing..." : message}
+                        {message}
                     </p>
                 </div>
                  <div className="w-24"></div>

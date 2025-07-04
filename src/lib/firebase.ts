@@ -1,7 +1,7 @@
 'use client';
 
 import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
-import { getAuth, signInAnonymously, type Auth, type User } from "firebase/auth";
+import { getAuth, signInAnonymously, type Auth, type User, onAuthStateChanged } from "firebase/auth";
 import { getFirestore, type Firestore } from "firebase/firestore";
 
 let app: FirebaseApp | null = null;
@@ -41,18 +41,29 @@ function initializeFirebase() {
 
 initializeFirebase();
 
-let currentUser: User | null = null;
+let authReadyPromise: Promise<User> | null = null;
 
-export async function getAuthenticatedUser(): Promise<User> {
+export function getAuthenticatedUser(): Promise<User> {
     if (!auth) {
-        throw new Error("Firebase has not been initialized. Cannot authenticate.");
+        return Promise.reject(new Error("Firebase has not been initialized. Cannot authenticate."));
     }
-    if (currentUser) {
-        return currentUser;
+
+    if (!authReadyPromise) {
+        authReadyPromise = new Promise((resolve, reject) => {
+            const unsubscribe = onAuthStateChanged(auth, (user) => {
+                unsubscribe();
+                if (user) {
+                    resolve(user);
+                } else {
+                    signInAnonymously(auth)
+                        .then(userCredential => resolve(userCredential.user))
+                        .catch(reject);
+                }
+            }, reject);
+        });
     }
-    const userCredential = await signInAnonymously(auth);
-    currentUser = userCredential.user;
-    return currentUser;
+
+    return authReadyPromise;
 }
 
 export { app, auth, db };

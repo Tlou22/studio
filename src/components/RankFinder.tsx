@@ -33,8 +33,6 @@ interface Rank {
 
 const formSchema = z.object({
     name: z.string().min(2, 'Please enter a rank name.'),
-    to: z.string().optional(),
-    fare: z.coerce.number().optional(),
 });
 
 const RankFinder = () => {
@@ -61,7 +59,7 @@ const RankFinder = () => {
 
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
-        defaultValues: { name: '', to: '', fare: undefined },
+        defaultValues: { name: '' },
     });
 
     useEffect(() => {
@@ -141,8 +139,8 @@ const RankFinder = () => {
             const rankData = {
                 from: values.name,
                 notes: values.name,
-                to: values.to || 'N/A',
-                fare: values.fare || 0,
+                to: 'N/A',
+                fare: 0,
                 lat: pinnedLocation.lat,
                 lng: pinnedLocation.lng,
                 ownerId: user.uid,
@@ -164,11 +162,11 @@ const RankFinder = () => {
                 name: values.name,
                 lat: pinnedLocation.lat,
                 lng: pinnedLocation.lng,
-                routes: values.to && values.fare ? [{ to: values.to, fare: values.fare }] : [],
+                routes: [],
             };
             setRanks(prev => [...prev, newRank]);
 
-            form.reset({ name: '', to: '', fare: undefined });
+            form.reset({ name: '' });
             setPinnedLocation(null);
             setIsSubmitDialogOpen(false);
         } catch (error) {
@@ -285,14 +283,6 @@ const RankFinder = () => {
                                     </Dialog>
                                      {pinnedLocation && <p className="text-sm text-muted-foreground">Location set!</p>}
                                 </div>
-                                <p className="text-sm text-muted-foreground pt-2 border-t">Optional: Add a typical route from this rank.</p>
-                                 <FormField control={form.control} name="to" render={({ field }) => (
-                                    <FormItem><FormLabel>Typical Destination</FormLabel><FormControl><Input placeholder="e.g., Sandton City" {...field} value={field.value ?? ''}/></FormControl><FormMessage /></FormItem>
-                                )} />
-                                 <FormField control={form.control} name="fare" render={({ field }) => (
-                                    <FormItem><FormLabel>Typical Fare ({currencySymbol})</FormLabel><FormControl><Input type="number" step="0.01" placeholder="e.g., 25.00" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
-                                )} />
-
                             </fieldset>
                             <DialogFooter>
                                 <Button type="submit" disabled={isSubmitting || !db}>

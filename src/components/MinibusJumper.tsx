@@ -192,39 +192,51 @@ const MinibusJumper = () => {
             // --- Background Scroll ---
             setBackgroundX(x => (x - gameSpeed / 2) % 1600);
 
-            // --- Obstacle Management ---
-            const now = Date.now();
-            if (now - lastObstacleTime.current > Math.max(900, 2200 - gameSpeed * 100)) {
-                lastObstacleTime.current = now;
-                const newObstacle: Obstacle = Math.random() > 0.4 ?
-                    { x: GAME_WIDTH, y: GAME_HEIGHT - 30, width: 20, height: 30, type: 'cone' } :
-                    { x: GAME_WIDTH, y: GAME_HEIGHT - 180, width: 40, height: 20, type: 'drone' };
-                setObstacles(prev => [...prev, newObstacle]);
-            }
-            
-            // --- Move Obstacles & Check Collision ---
+            // --- Obstacle Management, Movement, and Collision ---
+            let collisionDetected = false;
             const playerHitbox = { x: 50 + 5, y: playerY + 5, width: PLAYER_WIDTH - 10, height: PLAYER_HEIGHT - 10 };
-            
-            setObstacles(prev => {
-                const nextObstacles: Obstacle[] = [];
-                for (const obs of prev) {
-                    const nextX = obs.x - gameSpeed;
-                    if (nextX + obs.width > 0) {
-                        nextObstacles.push({ ...obs, x: nextX });
-                        const obsHitbox = { x: obs.x + 2, y: obs.y, width: obs.width - 4, height: obs.height };
-                        if (
-                            playerHitbox.x < obsHitbox.x + obsHitbox.width &&
-                            playerHitbox.x + playerHitbox.width > obsHitbox.x &&
-                            playerHitbox.y < obsHitbox.y + obsHitbox.height &&
-                            playerHitbox.y + playerHitbox.height > obsHitbox.y
-                        ) {
-                            if (navigator.vibrate) navigator.vibrate(200);
-                            setGameState('gameOver');
-                        }
+
+            setObstacles(prevObstacles => {
+                let nextObstacles = [...prevObstacles];
+
+                // Add new obstacle if it's time
+                const now = Date.now();
+                if (now - lastObstacleTime.current > Math.max(900, 2200 - gameSpeed * 100)) {
+                    lastObstacleTime.current = now;
+                    const newObstacle: Obstacle = Math.random() > 0.4 ?
+                        { x: GAME_WIDTH, y: GAME_HEIGHT - 30, width: 20, height: 30, type: 'cone' } :
+                        { x: GAME_WIDTH, y: GAME_HEIGHT - 180, width: 40, height: 20, type: 'drone' };
+                    nextObstacles.push(newObstacle);
+                }
+                
+                // Move obstacles and filter off-screen ones
+                const updatedAndFiltered = nextObstacles.map(obs => ({
+                    ...obs,
+                    x: obs.x - gameSpeed
+                })).filter(obs => obs.x + obs.width > 0);
+
+                // Check for collisions separately
+                for (const obs of updatedAndFiltered) {
+                    const obsHitbox = { x: obs.x + 2, y: obs.y, width: obs.width - 4, height: obs.height };
+                    if (
+                        playerHitbox.x < obsHitbox.x + obsHitbox.width &&
+                        playerHitbox.x + playerHitbox.width > obsHitbox.x &&
+                        playerHitbox.y < obsHitbox.y + obsHitbox.height &&
+                        playerHitbox.y + playerHitbox.height > obsHitbox.y
+                    ) {
+                        collisionDetected = true;
+                        break; 
                     }
                 }
-                return nextObstacles;
+
+                if (collisionDetected) {
+                    if (navigator.vibrate) navigator.vibrate(200);
+                    setGameState('gameOver');
+                }
+
+                return updatedAndFiltered;
             });
+
 
             // --- Update Score & Speed ---
             setScore(s => s + 1);

@@ -166,7 +166,7 @@ const RankFinder = () => {
 
                 const existingSeedsQuery = query(collection(db, "communityFares"), where("ownerId", "==", "system_seed"));
                 const existingSeedsSnapshot = await getDocs(existingSeedsQuery);
-                const existingRankNames = new Set(existingSeedsSnapshot.docs.map(doc => doc.data().name));
+                const existingRankNames = new Set(existingSeedsSnapshot.docs.map(doc => doc.data().notes));
 
                 const newRanksToAdd = seedRanks.filter(rank => !existingRankNames.has(rank.name));
 
@@ -549,18 +549,26 @@ const RankFinder = () => {
                                             Approx. {(rank.distance / 1000).toFixed(1)} km away
                                         </p>
                                     </div>
-                                    <Button size="sm" onClick={() => {
-                                        setViewMode('map');
-                                        setSelectedRank(rank);
-                                        if(map) {
-                                            const newCenter = { lat: rank.lat, lng: rank.lng };
-                                            map.panTo(newCenter);
-                                            map.setZoom(16);
-                                            window.scrollTo({ top: 0, behavior: 'smooth' });
-                                        }
-                                    }}>
-                                        <MapIcon className="mr-2 h-4 w-4" /> View on Map
-                                    </Button>
+                                    <div className="flex items-center gap-2">
+                                        <Button size="sm" onClick={() => {
+                                            setViewMode('map');
+                                            setSelectedRank(rank);
+                                            if(map) {
+                                                const newCenter = { lat: rank.lat, lng: rank.lng };
+                                                map.panTo(newCenter);
+                                                map.setZoom(16);
+                                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                                            }
+                                        }}>
+                                            <MapIcon className="mr-2 h-4 w-4" /> View on Map
+                                        </Button>
+                                        <Button variant="ghost" size="icon" className='h-8 w-8' onClick={() => handleVote(rank, 'up')} disabled={!db}>
+                                            <ThumbsUp className="h-4 w-4 text-green-500" />
+                                        </Button>
+                                        <Button variant="ghost" size="icon" className='h-8 w-8' onClick={() => handleVote(rank, 'down')} disabled={!db}>
+                                            <ThumbsDown className="h-4 w-4 text-red-500" />
+                                        </Button>
+                                    </div>
                                 </CardContent>
                             </Card>
                         ))

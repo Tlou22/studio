@@ -2,7 +2,7 @@
 'use client';
 
 import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
-import { getAuth, signInAnonymously, type Auth, type User } from "firebase/auth";
+import { getAuth, signInAnonymously, type Auth, type User, onAuthStateChanged } from "firebase/auth";
 import { getFirestore, type Firestore } from "firebase/firestore";
 
 let app: FirebaseApp | null = null;
@@ -47,23 +47,35 @@ export function getAuthenticatedUser(): Promise<User> {
         return Promise.reject(new Error("Firebase has not been initialized. Cannot authenticate."));
     }
 
-    // If a user object already exists (either from this session or a previous one),
-    // we can resolve the promise with it immediately.
-    if (auth.currentUser) {
-        return Promise.resolve(auth.currentUser);
-    }
+    return new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => {
+            unsubscribe();
+            reject(new Error("Authentication timed out. Please check your network connection and try again."));
+        }, 10000); // 10-second timeout
 
-    // If auth.currentUser is null, it might be because the user is not signed in,
-    // or the auth state is still initializing. In either case, calling signInAnonymously
-    // is the most direct way to get a guaranteed user object. It will either sign
-    // in a new anonymous user or return the existing one.
-    return signInAnonymously(auth)
-        .then(userCredential => userCredential.user)
-        .catch(error => {
-            console.error("Anonymous sign-in failed:", error);
-            // Re-throw the error to be caught by the calling function's catch block.
-            throw new Error("Could not authenticate user.");
-        });
+        const unsubscribe = onAuthStateChanged(auth, 
+            (user) => {
+                unsubscribe();
+                clearTimeout(timeout);
+                if (user) {
+                    resolve(user);
+                } else {
+                    signInAnonymously(auth)
+                        .then(userCredential => resolve(userCredential.user))
+                        .catch(error => {
+                            console.error("Anonymous sign-in failed:", error);
+                            reject(new Error("Could not authenticate user."));
+                        });
+                }
+            },
+            (error) => {
+                unsubscribe();
+                clearTimeout(timeout);
+                console.error("Auth state listener error:", error);
+                reject(new Error("An error occurred during authentication."));
+            }
+        );
+    });
 }
 
 export { app, auth, db };

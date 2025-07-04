@@ -103,20 +103,23 @@ const CommunityFares = () => {
       const faresData: Fare[] = [];
       querySnapshot.forEach((doc) => {
         const data = doc.data();
-        faresData.push({ 
-          id: doc.id,
-          from: data.from || '',
-          to: data.to || '',
-          fare: Number(data.fare) || 0,
-          notes: data.notes || '',
-          upvotes: data.upvotes || 0,
-          downvotes: data.downvotes || 0,
-          score: data.score || 0,
-          ownerId: data.ownerId || '',
-          createdAt: data.createdAt,
-          lat: data.lat,
-          lng: data.lng,
-        } as Fare);
+        // Only include documents that are actual fares, not just rank submissions.
+        if (data.to && data.to !== 'N/A' && data.fare > 0) {
+            faresData.push({ 
+              id: doc.id,
+              from: data.from || '',
+              to: data.to || '',
+              fare: Number(data.fare) || 0,
+              notes: data.notes || '',
+              upvotes: data.upvotes || 0,
+              downvotes: data.downvotes || 0,
+              score: data.score || 0,
+              ownerId: data.ownerId || '',
+              createdAt: data.createdAt,
+              lat: data.lat,
+              lng: data.lng,
+            } as Fare);
+        }
       });
       setFares(faresData);
       setIsLoading(false);
@@ -479,3 +482,5 @@ const CommunityFares = () => {
 };
 
 export default CommunityFares;
+
+    

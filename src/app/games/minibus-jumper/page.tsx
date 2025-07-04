@@ -19,8 +19,8 @@ export default function MinibusJumperPage() {
           </Button>
           <Card className="bg-card">
             <CardHeader>
-              <CardTitle className="text-primary flex items-center"><Bus className="w-6 h-6 mr-2" />Minibus Jumper</CardTitle>
-              <CardDescription>This game is currently under construction. Check back soon!</CardDescription>
+              <CardTitle className="text-primary flex items-center"><Bus className="w-6 h-6 mr-2" />Taxi Rush</CardTitle>
+              <CardDescription>Dodge cones and drones to get the high score! Press Space or tap to jump.</CardDescription>
             </CardHeader>
             <CardContent>
               <MinibusJumper />

@@ -22,10 +22,10 @@ export default function GamesPage() {
         },
         {
             href: "/games/minibus-jumper",
-            title: "Minibus Jumper",
-            description: "Jump over obstacles and see how far you can drive your minibus! (Coming Soon)",
+            title: "Taxi Rush",
+            description: "Dodge cones and drones in this fast-paced city endless runner.",
             icon: <Bus className="w-10 h-10 text-primary" />,
-            disabled: true,
+            disabled: false,
         }
     ];
 

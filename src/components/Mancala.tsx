@@ -27,9 +27,9 @@ INITIAL_BOARD[PLAYER_2_STORE] = 0;
 
 // Component for a single glossy stone
 const Stone = ({ index, pitStones, color }: { index: number; pitStones: number; color: string; }) => {
-    // Tighter clustering by reducing the radius multiplier
-    const radius = Math.sqrt(index / (pitStones + 1)) * 22;
-    const angle = (index * 137.5) % 360;
+    // Distribute stones in a spiral (phyllotaxis)
+    const angle = index * 137.5;
+    const radius = 5 * Math.sqrt(index + 0.5); // Add 0.5 to avoid the center
     const x = Math.cos(angle * (Math.PI / 180)) * radius;
     const y = Math.sin(angle * (Math.PI / 180)) * radius;
     

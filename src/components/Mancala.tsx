@@ -29,14 +29,13 @@ const delay = (ms: number) => new Promise(res => setTimeout(res, ms));
 
 // Component for a single glossy stone
 const Stone = ({ index, color }: { index: number; color: string; }) => {
+    // A grid-like layout for the first 9 stones, then random for the rest
     const positions = [
-        { top: '30%', left: '30%' }, { top: '30%', left: '70%' },
-        { top: '70%', left: '30%' }, { top: '70%', left: '70%' },
-        { top: '50%', left: '50%' }, { top: '50%', left: '30%' },
-        { top: '50%', left: '70%' }, { top: '30%', left: '50%' },
-        { top: '70%', left: '50%' },
+        { top: '25%', left: '25%' }, { top: '25%', left: '50%' }, { top: '25%', left: '75%' },
+        { top: '50%', left: '25%' }, { top: '50%', left: '50%' }, { top: '50%', left: '75%' },
+        { top: '75%', left: '25%' }, { top: '75%', left: '50%' }, { top: '75%', left: '75%' },
     ];
-    const pos = positions[index] || { top: '50%', left: '50%' };
+    const pos = positions[index] || { top: `${Math.random() * 50 + 25}%`, left: `${Math.random() * 50 + 25}%` };
     
     const stoneStyles: Record<string, React.CSSProperties> = {
         red: { background: 'radial-gradient(circle at 65% 35%, hsl(0, 100%, 85%), hsl(0, 70%, 40%))' },
@@ -51,7 +50,7 @@ const Stone = ({ index, color }: { index: number; color: string; }) => {
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0 }}
             transition={{ type: 'spring', stiffness: 500, damping: 30, duration: 0.2 }}
-            className="absolute h-6 w-6 rounded-full border border-black/30"
+            className="absolute h-5 w-5 rounded-full border border-black/30"
             style={{
                 ...stoneStyles[color],
                 top: pos.top,
@@ -133,13 +132,13 @@ const Mancala = () => {
     }, []);
     
     const handleSow = useCallback(async (pitIndex: number, player: Player) => {
-        if (board[pitIndex] === 0) return;
+        if (board[pitIndex] === 0 && player === currentPlayer) return;
 
         setIsAnimating(true);
         let tempBoard = [...board];
         let stonesToSow = tempBoard[pitIndex];
         tempBoard[pitIndex] = 0;
-        setBoard([...tempBoard]); // Visually empty the pit
+        setBoard([...tempBoard]);
         await delay(200);
 
         let currentIndex = pitIndex;
@@ -189,7 +188,7 @@ const Mancala = () => {
                 const nextCpuMove = getCpuMove(tempBoard);
                 if (nextCpuMove !== -1) {
                     await delay(500);
-                    handleSow(nextCpuMove, 1);
+                    await handleSow(nextCpuMove, 1);
                 } else {
                      setIsAnimating(false);
                 }
@@ -204,7 +203,7 @@ const Mancala = () => {
                 const cpuMove = getCpuMove(tempBoard);
                 if(cpuMove !== -1) {
                     await delay(500);
-                    handleSow(cpuMove, 1);
+                    await handleSow(cpuMove, 1);
                 } else {
                     checkAndEndGame(tempBoard);
                     setIsAnimating(false);
@@ -268,7 +267,7 @@ const Mancala = () => {
                 key={pitIndex}
                 className={cn(
                     "relative flex items-center justify-center bg-yellow-800/70 rounded-full aspect-square shadow-inner transition-all duration-300",
-                    "w-full h-full min-w-[50px] min-h-[50px]",
+                    "w-full h-full min-w-[50px] min-h-[50px] md:min-w-[70px] md:min-h-[70px]",
                     isClickable && "cursor-pointer ring-2 ring-offset-2 ring-offset-yellow-600 ring-green-400 hover:ring-green-500",
                     !isCpuPit && isPlayer1Turn && "border-2 border-blue-400/50",
                     isCpuPit && currentPlayer === 1 && "border-2 border-red-400/50",

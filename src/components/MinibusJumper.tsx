@@ -1,1 +1,7 @@
-// This component has been removed and can be safely deleted.
+'use client';
+
+const MinibusJumper = () => {
+    return null;
+};
+
+export default MinibusJumper;

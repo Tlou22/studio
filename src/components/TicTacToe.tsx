@@ -1,23 +1,26 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { RotateCw } from 'lucide-react';
 
-const PlayerIcon = ({ player }: { player: 'X' | 'O' }) => {
+// Player types
+type Player = 'X' | 'O';
+type SquareValue = Player | null;
+
+// Player icon component
+const PlayerIcon = ({ player }: { player: Player }) => {
     if (player === 'X') return <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-blue-500"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>;
     if (player === 'O') return <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-red-500"><circle cx="12" cy="12" r="10"></circle></svg>;
     return null;
 }
 
-type Player = 'X' | 'O';
-type SquareValue = Player | null;
-
 const TicTacToe = () => {
     const [board, setBoard] = useState<SquareValue[]>(Array(9).fill(null));
     const [currentPlayer, setCurrentPlayer] = useState<Player>('X');
     const [winner, setWinner] = useState<Player | 'Draw' | null>(null);
+    const [isCpuThinking, setIsCpuThinking] = useState(false);
     const [scores, setScores] = useState({ X: 0, O: 0 });
 
     const winningCombos = [
@@ -26,40 +29,108 @@ const TicTacToe = () => {
         [0, 4, 8], [2, 4, 6], // diagonals
     ];
 
+    // Load and save scores from/to localStorage
     useEffect(() => {
-        const checkWinner = () => {
-            for (let combo of winningCombos) {
-                const [a, b, c] = combo;
-                if (board[a] && board[a] === board[b] && board[a] === board[c]) {
-                    return board[a];
-                }
+        try {
+            const savedScores = localStorage.getItem('ticTacToeScores');
+            if (savedScores) {
+                setScores(JSON.parse(savedScores));
             }
-            return null;
-        };
-
-        const calculatedWinner = checkWinner();
-        if (calculatedWinner) {
-            setWinner(calculatedWinner);
-            setScores(prev => ({ ...prev, [calculatedWinner]: prev[calculatedWinner] + 1 }));
-        } else if (board.every(square => square !== null)) {
-            setWinner('Draw');
+        } catch (error) {
+            console.error("Could not load scores from localStorage", error);
         }
-    }, [board]);
+    }, []);
 
-    const handleClick = (index: number) => {
-        if (board[index] || winner) {
+    useEffect(() => {
+        try {
+            localStorage.setItem('ticTacToeScores', JSON.stringify(scores));
+        } catch (error) {
+            console.error("Could not save scores to localStorage", error);
+        }
+    }, [scores]);
+
+    const checkWinner = useCallback((currentBoard: SquareValue[]) => {
+        for (let combo of winningCombos) {
+            const [a, b, c] = combo;
+            if (currentBoard[a] && currentBoard[a] === currentBoard[b] && currentBoard[a] === currentBoard[c]) {
+                return currentBoard[a];
+            }
+        }
+        if (currentBoard.every(square => square !== null)) {
+            return 'Draw';
+        }
+        return null;
+    }, [winningCombos]);
+
+    const handleClick = useCallback((index: number) => {
+        if (board[index] || winner || (currentPlayer === 'O' && !winner)) {
             return;
         }
         const newBoard = [...board];
         newBoard[index] = currentPlayer;
         setBoard(newBoard);
-        setCurrentPlayer(currentPlayer === 'X' ? 'O' : 'X');
-    };
+
+        const newWinner = checkWinner(newBoard);
+        if (newWinner) {
+            setWinner(newWinner);
+            if (newWinner !== 'Draw') {
+                setScores(prev => ({ ...prev, [newWinner]: prev[newWinner] + 1 }));
+            }
+        } else {
+            setCurrentPlayer(p => p === 'X' ? 'O' : 'X');
+        }
+    }, [board, winner, currentPlayer, checkWinner]);
+    
+    // CPU logic
+    useEffect(() => {
+        if (winner) return;
+
+        if (currentPlayer === 'O') {
+            setIsCpuThinking(true);
+            const timer = setTimeout(() => {
+                const findMove = (player: Player, currentBoard: SquareValue[]): number | null => {
+                    for (const combo of winningCombos) {
+                        const [a, b, c] = combo;
+                        const line = [currentBoard[a], currentBoard[b], currentBoard[c]];
+                        if (line.filter(p => p === player).length === 2 && line.includes(null)) {
+                            return combo.find(i => currentBoard[i] === null)!;
+                        }
+                    }
+                    return null;
+                };
+
+                // 1. Win
+                let move = findMove('O', board);
+                if (move !== null) { handleClick(move); setIsCpuThinking(false); return; }
+
+                // 2. Block
+                move = findMove('X', board);
+                if (move !== null) { handleClick(move); setIsCpuThinking(false); return; }
+                
+                // 3. Heuristic: Center, Corners, Sides
+                const availableSquares = board.map((val, idx) => val === null ? idx : null).filter(val => val !== null) as number[];
+                if (availableSquares.includes(4)) { handleClick(4); setIsCpuThinking(false); return; }
+                
+                const corners = [0, 2, 6, 8].filter(i => availableSquares.includes(i));
+                if (corners.length > 0) { handleClick(corners[Math.floor(Math.random() * corners.length)]); setIsCpuThinking(false); return; }
+                
+                if (availableSquares.length > 0) {
+                  handleClick(availableSquares[Math.floor(Math.random() * availableSquares.length)]);
+                }
+                
+                setIsCpuThinking(false);
+            }, 700);
+
+            return () => clearTimeout(timer);
+        }
+    }, [currentPlayer, winner, board, handleClick, winningCombos]);
+
 
     const resetGame = (fullReset = false) => {
         setBoard(Array(9).fill(null));
         setCurrentPlayer('X');
         setWinner(null);
+        setIsCpuThinking(false);
         if(fullReset) {
             setScores({ X: 0, O: 0 });
         }
@@ -70,7 +141,7 @@ const TicTacToe = () => {
             <button
                 className="w-20 h-20 md:w-24 md:h-24 bg-card border border-border flex items-center justify-center rounded-lg transition-colors hover:bg-accent disabled:cursor-not-allowed"
                 onClick={() => handleClick(index)}
-                disabled={!!board[index] || !!winner}
+                disabled={!!board[index] || !!winner || isCpuThinking || currentPlayer === 'O'}
                 aria-label={`Square ${index + 1}, value: ${board[index] || 'empty'}`}
             >
                 {board[index] && <PlayerIcon player={board[index] as Player} />}
@@ -80,9 +151,11 @@ const TicTacToe = () => {
 
     const getStatusMessage = () => {
         if (winner) {
-            return winner === 'Draw' ? "It's a Draw!" : `Player ${winner} Wins!`;
+            if (winner === 'Draw') return "It's a Draw!";
+            return winner === 'X' ? "You Win!" : "CPU Wins!";
         }
-        return `Player ${currentPlayer}'s Turn`;
+        if (isCpuThinking) return "CPU is thinking...";
+        return "Your Turn";
     };
 
     return (
@@ -93,11 +166,11 @@ const TicTacToe = () => {
                 </CardHeader>
                 <CardContent className="flex justify-around text-xl font-bold">
                     <div className="text-center">
-                        <p className="flex items-center justify-center gap-2 text-blue-500"><PlayerIcon player='X' /> Player X</p>
+                        <p className="flex items-center justify-center gap-2 text-blue-500"><PlayerIcon player='X' /> You</p>
                         <p className="text-2xl">{scores.X}</p>
                     </div>
                     <div className="text-center">
-                        <p className="flex items-center justify-center gap-2 text-red-500"><PlayerIcon player='O' /> Player O</p>
+                        <p className="flex items-center justify-center gap-2 text-red-500"><PlayerIcon player='O' /> CPU</p>
                         <p className="text-2xl">{scores.O}</p>
                     </div>
                 </CardContent>
@@ -110,8 +183,8 @@ const TicTacToe = () => {
             </div>
 
             <div className="flex gap-4 mt-4">
-                 <Button onClick={() => resetGame(false)} disabled={!winner}>
-                    <RotateCw className="mr-2"/> Play Again
+                 <Button onClick={() => resetGame(false)} disabled={!winner && isCpuThinking}>
+                    <RotateCw className="mr-2"/> {winner ? "Play Again" : "New Game"}
                 </Button>
                  <Button onClick={() => resetGame(true)} variant="outline">
                     Reset Score

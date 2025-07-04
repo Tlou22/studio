@@ -20,7 +20,7 @@ export default function TicTacToePage() {
           <Card className="bg-card">
             <CardHeader>
               <CardTitle className="text-primary flex items-center"><Gamepad2 className="w-6 h-6 mr-2" />Tic-Tac-Toe</CardTitle>
-              <CardDescription>First player to get 3 in a row wins!</CardDescription>
+              <CardDescription>Play the classic game of Tic-Tac-Toe against the CPU.</CardDescription>
             </CardHeader>
             <CardContent>
               <TicTacToe />

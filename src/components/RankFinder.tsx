@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, MapPin, Send, AlertTriangle } from 'lucide-react';
+import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight } from 'lucide-react';
 import { getAuthenticatedUser } from '@/lib/firebase';
 import { useSettings } from '@/context/SettingsContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -224,7 +224,7 @@ const RankFinder = () => {
                         position={{ lat: selectedRank.lat, lng: selectedRank.lng }}
                         onCloseClick={() => setSelectedRank(null)}
                     >
-                        <div className="p-2 max-w-xs">
+                        <div className="p-2 max-w-xs space-y-2">
                             <h4 className="font-bold text-md text-primary">{selectedRank.name}</h4>
                             {selectedRank.routes.length > 0 ? (
                                 <div className="mt-2">
@@ -238,6 +238,16 @@ const RankFinder = () => {
                             ) : (
                                 <p className="text-sm text-muted-foreground mt-2">No specific routes submitted from this rank yet.</p>
                             )}
+                            <Button asChild size="sm" variant="outline" className="w-full">
+                                <a
+                                    href={`https://www.google.com/maps/search/?api=1&query=${selectedRank.lat},${selectedRank.lng}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                >
+                                    <ArrowUpRight className="mr-2 h-4 w-4" />
+                                    View on Google Maps
+                                </a>
+                            </Button>
                         </div>
                     </InfoWindow>
                 )}

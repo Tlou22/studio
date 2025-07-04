@@ -320,16 +320,16 @@ const MinibusJumper = () => {
                     <div className="absolute bottom-0 left-0 w-full h-2 bg-gray-600 z-10"></div>
                     
                     {/* Game Objects */}
-                    <div style={{ position: 'absolute', bottom: GAME_HEIGHT - playerY - PLAYER_HEIGHT, left: 50, transition: 'bottom 0.05s linear' }}><Taxi /></div>
+                    <div style={{ position: 'absolute', zIndex: 20, bottom: GAME_HEIGHT - playerY - PLAYER_HEIGHT, left: 50, transition: 'bottom 0.05s linear' }}><Taxi /></div>
                     {obstacles.map((obs, i) => (
-                        <div key={i} style={{ position: 'absolute', left: obs.x, top: obs.y }}>
+                        <div key={i} style={{ position: 'absolute', zIndex: 20, left: obs.x, top: obs.y }}>
                             {obs.type === 'cone' ? <Cone /> : <Drone />}
                         </div>
                     ))}
 
                     {/* Game State Overlays */}
                     {gameState === 'waiting' && (
-                        <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 z-10 cursor-pointer" onClick={handleJump}>
+                        <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 z-30 cursor-pointer" onClick={handleJump}>
                             <h3 className="text-3xl font-bold text-white">Taxi Rush</h3>
                             <p className="text-white mt-2">Press Space or Tap to Start</p>
                         </div>

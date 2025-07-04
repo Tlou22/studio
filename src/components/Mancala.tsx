@@ -27,24 +27,20 @@ INITIAL_BOARD[PLAYER_2_STORE] = 0;
 
 // Component for a single glossy stone
 const Stone = ({ index, color }: { index: number; color: string; }) => {
-    // A more robust positioning logic to ensure stones are visible
+    // A direct positioning grid to ensure stones are visible and spread out.
     const positions = [
-        { x: -8, y: -8 }, { x: 8, y: -8 },
-        { x: -8, y: 8 }, { x: 8, y: 8 },
-        { x: 0, y: 0 } // Center for 5th stone
+        { top: '30%', left: '30%' }, // Top-left
+        { top: '30%', left: '70%' }, // Top-right
+        { top: '70%', left: '30%' }, // Bottom-left
+        { top: '70%', left: '70%' }, // Bottom-right
+        { top: '50%', left: '50%' }, // Center (for 5th stone)
+        { top: '50%', left: '30%' }, // Left-middle (for 6th stone)
+        { top: '50%', left: '70%' }, // Right-middle (for 7th stone)
+        { top: '30%', left: '50%' }, // Top-middle (for 8th stone)
+        { top: '70%', left: '50%' }, // Bottom-middle (for 9th stone)
     ];
 
-    let x, y;
-    if (index < positions.length) {
-        x = positions[index].x;
-        y = positions[index].y;
-    } else {
-        // Fallback to spiral for more than 5 stones
-        const angle = (index - 5) * 137.5;
-        const radius = 12 * Math.sqrt((index - 5) + 0.5);
-        x = Math.cos(angle * (Math.PI / 180)) * radius;
-        y = Math.sin(angle * (Math.PI / 180)) * radius;
-    }
+    const pos = positions[index] || { top: '50%', left: '50%' }; // Fallback to center
     
     const stoneStyles: Record<string, React.CSSProperties> = {
         red: { background: 'radial-gradient(circle at 65% 35%, hsl(0, 100%, 85%), hsl(0, 70%, 40%))' },
@@ -62,9 +58,9 @@ const Stone = ({ index, color }: { index: number; color: string; }) => {
             className="absolute h-6 w-6 rounded-full border border-black/30"
             style={{
                 ...stoneStyles[color],
-                top: '50%',
-                left: '50%',
-                transform: `translate(-50%, -50%) translate(${x}px, ${y}px)`,
+                top: pos.top,
+                left: pos.left,
+                transform: 'translate(-50%, -50%)',
             }}
         />
     );

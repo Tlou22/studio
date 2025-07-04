@@ -38,7 +38,7 @@ export default function Home() {
      {
       href: "/games",
       title: "Games",
-      description: "Play classic games like Tic-Tac-Toe, Scrabble, and more.",
+      description: "Play classic games like Tic-Tac-Toe, Mancala, and more.",
       icon: <Gamepad2 className="w-8 h-8 text-primary" />,
     },
   ];

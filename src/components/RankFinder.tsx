@@ -4,7 +4,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { GoogleMap, Marker, InfoWindow } from '@react-google-maps/api';
 import { db } from '@/lib/firebase';
-import { collection, query, where, getDocs, addDoc, serverTimestamp, deleteDoc, doc, limit, writeBatch } from "firebase/firestore";
+import { collection, query, where, getDocs, addDoc, serverTimestamp, deleteDoc, doc, limit, writeBatch, runTransaction } from "firebase/firestore";
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -13,7 +13,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight, Trash2, LocateFixed, Eye } from 'lucide-react';
+import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight, Trash2, LocateFixed, Eye, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { getAuthenticatedUser } from '@/lib/firebase';
 import { useSettings } from '@/context/SettingsContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -45,8 +45,13 @@ interface Rank {
   lat: number;
   lng: number;
   routes: { to: string; fare: number }[];
-  // We need to track the source documents to handle ownership and deletion
-  sourceDocs: { docId: string; ownerId: string; isRankSubmission: boolean; }[];
+  sourceDocs: {
+    docId: string;
+    ownerId: string;
+    isRankSubmission: boolean;
+    score: number;
+    createdAt: any;
+  }[];
 }
 
 const formSchema = z.object({
@@ -113,7 +118,9 @@ const RankFinder = () => {
                 rank.sourceDocs.push({
                     docId: fare.id,
                     ownerId: fare.ownerId,
-                    isRankSubmission: fare.to === 'N/A'
+                    isRankSubmission: fare.to === 'N/A',
+                    score: fare.score || 0,
+                    createdAt: fare.createdAt,
                 });
 
                 if(fare.to && fare.fare > 0 && fare.to !== 'N/A'){
@@ -228,6 +235,72 @@ const RankFinder = () => {
             toast({ title: "Error", description: "Could not delete your submission.", variant: "destructive" });
         }
     };
+    
+    const handleVote = async (rank: Rank, type: 'up' | 'down') => {
+        if (!db) {
+          toast({ title: "Feature Unavailable", description: "Voting is disabled because Firebase is not configured.", variant: "destructive" });
+          return;
+        }
+        if (!rank.sourceDocs.length) {
+          toast({ title: "Error", description: "Cannot vote on this rank as it has no source data.", variant: "destructive" });
+          return;
+        }
+    
+        const validDocs = rank.sourceDocs.filter(d => d.createdAt);
+        if (validDocs.length === 0) {
+            toast({ title: "Error", description: "Could not find a valid submission to vote on for this rank.", variant: "destructive" });
+            return;
+        }
+
+        const targetDoc = validDocs.sort((a, b) => b.score - a.score || b.createdAt.toMillis() - a.createdAt.toMillis())[0];
+        const docIdToUpdate = targetDoc.docId;
+        const rankRef = doc(db, "communityFares", docIdToUpdate);
+    
+        try {
+          const result = await runTransaction(db, async (transaction) => {
+            const fareDoc = await transaction.get(rankRef);
+            if (!fareDoc.exists()) {
+              return 'not_found';
+            }
+    
+            const data = fareDoc.data();
+            const currentUpvotes = data.upvotes || 0;
+            const currentDownvotes = data.downvotes || 0;
+    
+            if (type === 'down') {
+              const newDownvotes = currentDownvotes + 1;
+              if (newDownvotes >= 5) {
+                transaction.delete(rankRef);
+                return 'deleted';
+              } else {
+                const newScore = currentUpvotes - newDownvotes;
+                transaction.update(rankRef, { downvotes: newDownvotes, score: newScore });
+                return 'updated';
+              }
+            } else { // type === 'up'
+              const newUpvotes = currentUpvotes + 1;
+              const newScore = newUpvotes - currentDownvotes;
+              transaction.update(rankRef, { upvotes: newUpvotes, score: newScore });
+              return 'updated';
+            }
+          });
+          
+          if (result === 'deleted') {
+            toast({ title: "Rank Removed", description: "This submission was removed due to multiple downvotes." });
+          } else if (result === 'not_found') {
+            toast({ title: "Rank Already Gone", description: "This submission was already deleted.", variant: "destructive" });
+          }
+          
+          fetchRanks();
+          if ((result === 'deleted' || result === 'not_found') && selectedRank?.id === rank.id) {
+              setSelectedRank(null);
+          }
+    
+        } catch (error) {
+          console.error("Error voting with transaction:", error);
+          toast({ title: "Error", description: "Could not register your vote.", variant: "destructive" });
+        }
+      };
 
     async function onSubmit(values: z.infer<typeof formSchema>) {
         if (!pinnedLocation) {
@@ -335,6 +408,15 @@ const RankFinder = () => {
                                         <ArrowUpRight className="mr-2 h-4 w-4" /> View on Google Maps
                                     </a>
                                 </Button>
+                                <div className="flex justify-end items-center gap-1 pt-2 border-t">
+                                    <span className="text-xs text-muted-foreground mr-auto">Helpful?</span>
+                                    <Button variant="ghost" size="icon" className='h-7 w-7' onClick={() => handleVote(selectedRank, 'up')} disabled={!db}>
+                                        <ThumbsUp className="h-4 w-4 text-green-500" />
+                                    </Button>
+                                    <Button variant="ghost" size="icon" className='h-7 w-7' onClick={() => handleVote(selectedRank, 'down')} disabled={!db}>
+                                        <ThumbsDown className="h-4 w-4 text-red-500" />
+                                    </Button>
+                                </div>
                             </div>
                         </InfoWindow>
                     )}
@@ -449,3 +531,5 @@ const RankFinder = () => {
 };
 
 export default RankFinder;
+
+    

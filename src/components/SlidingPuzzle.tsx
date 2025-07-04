@@ -59,7 +59,7 @@ const SlidingPuzzle = ({ imageSrc }: SlidingPuzzleProps) => {
     }, [tileCount, isSolvable]);
 
     const handleTileClick = useCallback((index: number) => {
-        if (isSolved || !tiles.length) return;
+        if (isSolved) return;
         
         const emptyTileIndex = tiles.indexOf(tileCount - 1);
 
@@ -73,16 +73,15 @@ const SlidingPuzzle = ({ imageSrc }: SlidingPuzzleProps) => {
         if (isAdjacent) {
             const newTiles = [...tiles];
             [newTiles[emptyTileIndex], newTiles[index]] = [newTiles[index], newTiles[emptyTileIndex]];
+            
             setTiles(newTiles);
             setMoves(m => m + 1);
 
-            // Check if solved
-            const solved = newTiles.every((val, i) => val === i);
-            if (solved) {
+            if (newTiles.every((val, i) => val === i)) {
                 setIsSolved(true);
             }
         }
-    }, [isSolved, tiles, tileCount, gridSize, setTiles, setMoves, setIsSolved]);
+    }, [tiles, gridSize, tileCount, isSolved]);
     
     useEffect(() => {
         if (gameStarted) {
@@ -116,13 +115,13 @@ const SlidingPuzzle = ({ imageSrc }: SlidingPuzzleProps) => {
                 exit={{ scale: 0.5, opacity: 0 }}
                 transition={{ type: 'spring', stiffness: 500, damping: 30 }}
                 className={cn(
-                    "relative flex items-center justify-center font-bold text-2xl md:text-4xl rounded-md shadow-md select-none",
-                    "aspect-square",
-                    isEmpty ? "bg-muted/50 cursor-default" : "bg-card cursor-pointer",
-                    puzzleType === 'number' && !isEmpty && "text-primary-foreground bg-primary",
-                    puzzleType === 'image' && !isEmpty && "border border-background/20"
+                    "relative flex items-center justify-center font-bold text-4xl md:text-5xl rounded-lg shadow-lg select-none aspect-square transition-colors",
+                    isEmpty 
+                        ? "bg-yellow-900/70 cursor-default" 
+                        : "bg-orange-200 text-yellow-900 border-2 border-orange-300/50 hover:border-orange-400 cursor-pointer",
+                    puzzleType === 'image' && !isEmpty && "border-black/20 text-transparent" // hide number for image puzzle
                 )}
-                onClick={() => handleTileClick(index)}
+                onClick={() => !isEmpty && handleTileClick(index)}
                 style={tileStyle}
             >
                 {puzzleType === 'number' && !isEmpty && <span>{tileValue + 1}</span>}
@@ -170,7 +169,7 @@ const SlidingPuzzle = ({ imageSrc }: SlidingPuzzleProps) => {
                 </div>
             </div>
             <div
-                className="relative grid bg-muted p-2 rounded-lg shadow-inner"
+                className="relative grid bg-yellow-700 p-2 rounded-lg shadow-inner"
                 style={{
                     gridTemplateColumns: `repeat(${gridSize}, minmax(0, 1fr))`,
                     gap: '8px',

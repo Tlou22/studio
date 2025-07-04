@@ -219,12 +219,44 @@ const CommunityFares = () => {
   };
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
+    const trimmedFrom = values.from.trim();
+    const trimmedTo = values.to.trim();
+    const trimmedNotes = values.notes?.trim() || '';
+
+    if (trimmedFrom.toLowerCase() === trimmedTo.toLowerCase()) {
+        toast({
+            title: "Invalid Route",
+            description: "Origin and destination cannot be the same.",
+            variant: "destructive",
+        });
+        return;
+    }
+
+    const isDuplicate = fares.some(
+      (fare) =>
+        fare.from.toLowerCase() === trimmedFrom.toLowerCase() &&
+        fare.to.toLowerCase() === trimmedTo.toLowerCase() &&
+        fare.fare === values.fare
+    );
+
+    if (isDuplicate) {
+      toast({
+        title: "Duplicate Fare",
+        description: "This exact fare has already been submitted.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const user = await getAuthenticatedUser();
 
       const fareData = {
         ...values,
+        from: trimmedFrom,
+        to: trimmedTo,
+        notes: trimmedNotes,
         ...(pinnedLocation && { lat: pinnedLocation.lat, lng: pinnedLocation.lng }),
         ownerId: user.uid,
         createdAt: serverTimestamp(),

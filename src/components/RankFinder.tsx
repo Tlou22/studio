@@ -298,7 +298,7 @@ const RankFinder = () => {
     
         } catch (error) {
           console.error("Error voting with transaction:", error);
-          toast({ title: "Error", description: "Could not register your vote.", variant: "destructive" });
+          toast({ title: "Error", description: "Could not register your vote. Please try again.", variant: "destructive" });
         }
       };
 
@@ -307,13 +307,39 @@ const RankFinder = () => {
             toast({ title: "Location required", description: "Please pin the rank's location on the map.", variant: "destructive" });
             return;
         }
+
+        const DUPLICATE_RADIUS_METERS = 50;
+        const trimmedName = values.name.trim();
+
+        const isDuplicate = ranks.some(rank => 
+            getDistance(rank.lat, rank.lng, pinnedLocation!.lat, pinnedLocation!.lng) < DUPLICATE_RADIUS_METERS && 
+            rank.name.toLowerCase() === trimmedName.toLowerCase()
+        );
+
+        if (isDuplicate) {
+            toast({
+                title: "Duplicate Rank",
+                description: "A rank with the same name already exists at this location.",
+                variant: "destructive",
+            });
+            return;
+        }
+
         setIsSubmitting(true);
         try {
             const user = await getAuthenticatedUser();
             const rankData = {
-                from: values.name, notes: values.name, to: 'N/A', fare: 0,
-                lat: pinnedLocation.lat, lng: pinnedLocation.lng, ownerId: user.uid,
-                createdAt: serverTimestamp(), upvotes: 1, downvotes: 0, score: 1,
+                from: trimmedName,
+                notes: trimmedName,
+                to: 'N/A',
+                fare: 0,
+                lat: pinnedLocation.lat,
+                lng: pinnedLocation.lng,
+                ownerId: user.uid,
+                createdAt: serverTimestamp(),
+                upvotes: 1,
+                downvotes: 0,
+                score: 1,
             };
             await addDoc(collection(db, "communityFares"), rankData);
             toast({ variant: "success", title: "Rank Submitted!", description: "Thanks for helping the community." });

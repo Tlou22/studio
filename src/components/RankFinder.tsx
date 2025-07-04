@@ -84,7 +84,7 @@ const RankFinder = () => {
         }
         setIsLoading(true);
         try {
-            const q = query(collection(db, "communityFares"), where("lat", "!=", null), where("lng", "!=", null));
+            const q = query(collection(db, "communityFares"));
             const querySnapshot = await getDocs(q);
             
             const faresData: any[] = [];

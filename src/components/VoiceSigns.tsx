@@ -191,7 +191,7 @@ const VoiceSigns = () => {
     try {
       await idb.saveRecording(pendingReview.id, pendingReview.blob);
       setCustomRecordings(prev => ({ ...prev, [pendingReview.id]: pendingReview.blob }));
-      toast({ title: 'Success', description: 'Your custom recording has been saved.' });
+      toast({ variant: "success", title: 'Success', description: 'Your custom recording has been saved.' });
     } catch (error) {
       console.error("Error saving recording:", error);
       const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
@@ -272,7 +272,7 @@ const VoiceSigns = () => {
         await idb.saveUserPhrase(phraseToSave);
         setUserPhrases(await idb.getAllUserPhrases());
         
-        toast({ title: 'Success', description: `Phrase "${phraseName}" has been saved.` });
+        toast({ variant: "success", title: 'Success', description: `Phrase "${phraseName}" has been saved.` });
         setIsModalOpen(false);
 
     } catch (error) {
@@ -469,4 +469,3 @@ const VoiceSigns = () => {
 };
 
 export default VoiceSigns;
-    

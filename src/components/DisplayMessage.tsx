@@ -70,7 +70,7 @@ const DisplayMessage = () => {
             const newPhrase = { id: Date.now().toString(), text: textToSave };
             await idb.saveDisplayPhrase(newPhrase);
             setSavedPhrases(prev => [newPhrase, ...prev]);
-            toast({ title: "Phrase Saved!", description: `"${textToSave}" has been added to your list.` });
+            toast({ variant: "success", title: "Phrase Saved!", description: `"${textToSave}" has been added to your list.` });
         } catch (error) {
             console.error("Error saving phrase:", error);
             const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";

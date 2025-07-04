@@ -40,6 +40,7 @@ const DropOffReminder = () => {
         setReminderDestination(location);
         setIsSetting(false);
         toast({ 
+            variant: "success",
             title: "Reminder Set!", 
             description: (
                 <>

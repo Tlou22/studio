@@ -233,6 +233,7 @@ const CommunityFares = () => {
       await addDoc(collection(db, "communityFares"), fareData);
 
       toast({
+        variant: "success",
         title: "Success!",
         description: "Your fare has been submitted to the community.",
       });
@@ -316,7 +317,7 @@ const CommunityFares = () => {
                         <GoogleDropOffMapPicker onLocationSelect={(loc) => {
                           setPinnedLocation({ lat: loc.lat, lng: loc.lng });
                           setIsMapOpen(false);
-                          toast({ title: "Location Pinned!", description: loc.name });
+                          toast({ variant: "success", title: "Location Pinned!", description: loc.name });
                         }} />
                       </div>
                     </DialogContent>

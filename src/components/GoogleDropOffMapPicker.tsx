@@ -53,6 +53,7 @@ const GoogleDropOffMapPicker = ({ onLocationSelect }: GoogleDropOffMapPickerProp
           mapInstance.panTo(userLocation);
           mapInstance.setZoom(15);
           toast({
+              variant: "success",
               title: "Location Found",
               description: "Map centered on your current location."
           })
@@ -84,7 +85,7 @@ const GoogleDropOffMapPicker = ({ onLocationSelect }: GoogleDropOffMapPickerProp
         setMarker(location);
         const name = place.name || `Location at ${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`;
         setMarkerName(name);
-        toast({ title: "Location Pinned!", description: name });
+        toast({ variant: "success", title: "Location Pinned!", description: name });
         map?.panTo(location);
         map?.setZoom(15);
       }
@@ -104,7 +105,7 @@ const GoogleDropOffMapPicker = ({ onLocationSelect }: GoogleDropOffMapPickerProp
         if (status === 'OK') {
           if (results && results[0]) {
             setMarkerName(results[0].formatted_address);
-            toast({ title: "Location Pinned!", description: results[0].formatted_address });
+            toast({ variant: "success", title: "Location Pinned!", description: results[0].formatted_address });
           } else {
             setMarkerName(`Location at ${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`);
           }
@@ -169,5 +170,3 @@ const GoogleDropOffMapPicker = ({ onLocationSelect }: GoogleDropOffMapPickerProp
 };
 
 export default GoogleDropOffMapPicker;
-
-    

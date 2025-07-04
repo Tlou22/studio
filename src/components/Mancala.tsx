@@ -1,10 +1,10 @@
 
 "use client";
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useAnimation } from 'framer-motion';
 import { RotateCw, User, Cpu } from 'lucide-react';
 import {
     AlertDialog,
@@ -28,7 +28,7 @@ INITIAL_BOARD[PLAYER_2_STORE] = 0;
 const delay = (ms: number) => new Promise(res => setTimeout(res, ms));
 
 // Component for a single glossy stone
-const Stone = ({ index, color }: { index: number; color: string; }) => {
+const Stone = ({ index, color, isFlying = false }: { index: number; color: string; isFlying?: boolean }) => {
     const positions = [
         { top: '30%', left: '30%' }, { top: '30%', left: '70%' },
         { top: '70%', left: '30%' }, { top: '70%', left: '70%' },
@@ -44,6 +44,15 @@ const Stone = ({ index, color }: { index: number; color: string; }) => {
         blue: { background: 'radial-gradient(circle at 65% 35%, hsl(210, 100%, 85%), hsl(210, 70%, 35%))' },
         purple: { background: 'radial-gradient(circle at 65% 35%, hsl(280, 100%, 85%), hsl(280, 70%, 40%))' }
     };
+
+    if (isFlying) {
+         return (
+             <div
+                className="absolute h-8 w-8 rounded-full border border-black/30 z-50"
+                style={{ ...stoneStyles[color] }}
+             />
+         )
+    }
 
     return (
         <motion.div
@@ -63,8 +72,8 @@ const Stone = ({ index, color }: { index: number; color: string; }) => {
 };
 
 // Component for the wooden pit count indicators
-const PitIndicator = ({ count, isStore = false }: { count: number, isStore?: boolean }) => (
-    <div className={cn(
+const PitIndicator = ({ count, isStore = false, setRef }: { count: number, isStore?: boolean, setRef: (el: HTMLDivElement | null) => void }) => (
+    <div ref={setRef} className={cn(
         "flex items-center justify-center h-10 w-full bg-yellow-600 border-2 border-yellow-800/50 rounded-md shadow-md text-slate-800 font-bold text-xl transition-all",
         isStore && "h-full"
     )}>
@@ -82,14 +91,19 @@ const PitIndicator = ({ count, isStore = false }: { count: number, isStore?: boo
     </div>
 );
 
+
 const Mancala = () => {
     const [board, setBoard] = useState(INITIAL_BOARD);
     const [currentPlayer, setCurrentPlayer] = useState<Player>(0);
     const [message, setMessage] = useState("Your Turn");
     const [isGameOver, setIsGameOver] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
-    const [highlightedPit, setHighlightedPit] = useState<number | null>(null);
     const [scores, setScores] = useState({ player1: 0, cpu: 0 });
+    const [flyingStone, setFlyingStone] = useState<{ x: number, y: number, color: string, isVisible: boolean } | null>(null);
+
+    const flyingStoneControls = useAnimation();
+    const boardRef = useRef<HTMLDivElement>(null);
+    const pitRefs = useRef<(HTMLDivElement | null)[]>([]);
 
     const stoneColors = ['red', 'green', 'blue', 'purple'];
 
@@ -104,6 +118,16 @@ const Mancala = () => {
         try { localStorage.setItem('mancalaScores', JSON.stringify(scores)); }
         catch (error) { console.error("Could not save scores", error); }
     }, [scores]);
+
+    const getRelativeCoords = (pitIndex: number) => {
+        const boardRect = boardRef.current?.getBoundingClientRect();
+        const pitRect = pitRefs.current[pitIndex]?.getBoundingClientRect();
+        if (!boardRect || !pitRect) return { x: 0, y: 0 };
+        return {
+            x: pitRect.left - boardRect.left + (pitRect.width / 2) - 16, // 16 is half stone width
+            y: pitRect.top - boardRect.top + (pitRect.height / 2) - 16,
+        };
+    };
 
     const checkAndEndGame = useCallback((finalBoard: number[]) => {
         const player1PitsTotal = finalBoard.slice(0, 6).reduce((a, b) => a + b, 0);
@@ -138,25 +162,26 @@ const Mancala = () => {
         let stonesToSow = tempBoard[pitIndex];
         tempBoard[pitIndex] = 0;
         setBoard([...tempBoard]); // Visually empty the pit
-        await delay(350);
+
+        const startCoords = getRelativeCoords(pitIndex);
+        setFlyingStone({ ...startCoords, isVisible: true, color: stoneColors[0] });
 
         let currentIndex = pitIndex;
-        while (stonesToSow > 0) {
+        for (let i = 0; i < stonesToSow; i++) {
             currentIndex = (currentIndex + 1) % 14;
             if ((player === 0 && currentIndex === PLAYER_2_STORE) || (player === 1 && currentIndex === PLAYER_1_STORE)) {
-                continue;
+                currentIndex = (currentIndex + 1) % 14;
             }
-
-            setHighlightedPit(currentIndex);
-            await delay(200);
-
+            
+            const targetCoords = getRelativeCoords(currentIndex);
+            await flyingStoneControls.start({ ...targetCoords, transition: { duration: 0.25, ease: 'easeInOut' }});
+            
             tempBoard[currentIndex]++;
             setBoard([...tempBoard]);
-            stonesToSow--;
-
-            await delay(150);
         }
-        setHighlightedPit(null);
+        
+        setFlyingStone(f => f ? { ...f, isVisible: false } : null);
+        await delay(200);
 
         // Capture logic
         const lastStoneOnPlayerSide = player === 0 && currentIndex >= 0 && currentIndex < 6;
@@ -185,7 +210,6 @@ const Mancala = () => {
         if (lastStoneInPlayerStore || lastStoneInCpuStore) {
             setMessage(player === 0 ? "You get another turn!" : "Computer gets another turn!");
             if (player === 1) {
-                // Trigger next CPU move
                 const nextCpuMove = getCpuMove(tempBoard);
                 if (nextCpuMove !== -1) {
                     await delay(500);
@@ -213,7 +237,7 @@ const Mancala = () => {
                 setIsAnimating(false);
             }
         }
-    }, [board, checkAndEndGame]);
+    }, [board, checkAndEndGame, flyingStoneControls]);
 
     const getCpuMove = (currentBoard: number[]) => {
         const availableMoves = currentBoard.slice(7, 13)
@@ -224,6 +248,18 @@ const Mancala = () => {
         
         const goAgainMove = availableMoves.find(move => (move.stones % 13) === (13 - move.index));
         if (goAgainMove) return goAgainMove.index;
+
+        const captureMoves = availableMoves.filter(move => {
+            const endIndex = (move.index + move.stones) % 14;
+            if (endIndex >= 7 && endIndex < 13 && currentBoard[endIndex] === 0) {
+                const oppositeIndex = 12 - endIndex;
+                return currentBoard[oppositeIndex] > 0;
+            }
+            return false;
+        });
+
+        if (captureMoves.length > 0) return captureMoves[0].index;
+
 
         return availableMoves.reduce((prev, current) => (prev.stones > current.stones) ? prev : current).index;
     };
@@ -242,7 +278,7 @@ const Mancala = () => {
         setMessage("Your Turn");
         setIsGameOver(false);
         setIsAnimating(false);
-        setHighlightedPit(null);
+        setFlyingStone(null);
         if (fullReset) setScores({ player1: 0, cpu: 0 });
     };
 
@@ -253,13 +289,14 @@ const Mancala = () => {
 
         return (
             <div
+                ref={el => pitRefs.current[pitIndex] = el}
                 key={pitIndex}
                 className={cn(
                     "relative flex items-center justify-center bg-yellow-800/70 rounded-full aspect-square shadow-inner transition-all duration-300",
+                    "w-full h-full min-w-[50px] min-h-[50px]",
                     isClickable && "cursor-pointer ring-2 ring-offset-2 ring-offset-yellow-600 ring-green-400 hover:ring-green-500",
                     !isCpuPit && isPlayer1Turn && "border-2 border-blue-400/50",
                     isCpuPit && currentPlayer === 1 && "border-2 border-red-400/50",
-                    highlightedPit === pitIndex && "ring-4 ring-offset-2 ring-yellow-400 shadow-lg scale-110",
                     (isAnimating || isGameOver) && "cursor-not-allowed"
                 )}
                 onClick={() => !isCpuPit && handlePitClick(pitIndex)}
@@ -274,7 +311,7 @@ const Mancala = () => {
     };
     
     return (
-        <div className="flex flex-col items-center gap-4 p-4 rounded-lg bg-gradient-to-b from-sky-200 to-green-300 dark:from-sky-800 dark:to-green-900 w-full">
+        <div className="flex flex-col items-center gap-2 md:gap-4 p-2 md:p-4 rounded-lg bg-gradient-to-b from-sky-200 to-green-300 dark:from-sky-800 dark:to-green-900 w-full h-full">
             <AlertDialog open={isGameOver} onOpenChange={setIsGameOver}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
@@ -300,24 +337,35 @@ const Mancala = () => {
                 </Button>
             </div>
 
-            <div className="w-full max-w-4xl grid grid-cols-8 gap-4 items-center">
-                <div className="col-start-2 col-span-6 grid grid-cols-6 gap-4">
-                    {board.slice(7, 13).reverse().map((s, i) => <PitIndicator key={i} count={s} />)}
+            <div className="w-full max-w-4xl grid grid-cols-8 gap-2 md:gap-4 items-center">
+                <div className="col-start-2 col-span-6 grid grid-cols-6 gap-2 md:gap-4">
+                    {board.slice(7, 13).reverse().map((s, i) => <PitIndicator key={i} count={s} setRef={el => pitRefs.current[12 - i] = el} />)}
                 </div>
             </div>
 
-            <div className="w-full max-w-4xl p-4 bg-yellow-600 border-4 border-yellow-800/50 rounded-2xl shadow-lg grid grid-cols-8 gap-4 items-center">
-                <PitIndicator count={board[PLAYER_2_STORE]} isStore={true} />
-                <div className="col-span-6 grid grid-cols-6 gap-4">
+            <div ref={boardRef} className="relative w-full max-w-4xl p-2 md:p-4 bg-yellow-600 border-4 border-yellow-800/50 rounded-2xl shadow-lg grid grid-cols-8 gap-2 md:gap-4 items-center">
+                <PitIndicator count={board[PLAYER_2_STORE]} isStore={true} setRef={el => pitRefs.current[PLAYER_2_STORE] = el} />
+                <div className="col-span-6 grid grid-cols-6 gap-2 md:gap-4">
                     {board.slice(7, 13).reverse().map((_, i) => renderPit(12 - i, true))}
                     {board.slice(0, 6).map((_, i) => renderPit(i, false))}
                 </div>
-                <PitIndicator count={board[PLAYER_1_STORE]} isStore={true} />
+                <PitIndicator count={board[PLAYER_1_STORE]} isStore={true} setRef={el => pitRefs.current[PLAYER_1_STORE] = el}/>
+                <AnimatePresence>
+                    {flyingStone?.isVisible && (
+                        <motion.div
+                            className="absolute pointer-events-none"
+                            style={{ x: flyingStone.x, y: flyingStone.y }}
+                            animate={flyingStoneControls}
+                        >
+                            <Stone index={0} color={flyingStone.color} isFlying={true} />
+                        </motion.div>
+                    )}
+                </AnimatePresence>
             </div>
 
-            <div className="w-full max-w-4xl grid grid-cols-8 gap-4 items-center">
-                 <div className="col-start-2 col-span-6 grid grid-cols-6 gap-4">
-                    {board.slice(0, 6).map((s, i) => <PitIndicator key={i} count={s} />)}
+            <div className="w-full max-w-4xl grid grid-cols-8 gap-2 md:gap-4 items-center">
+                 <div className="col-start-2 col-span-6 grid grid-cols-6 gap-2 md:gap-4">
+                    {board.slice(0, 6).map((s, i) => <PitIndicator key={i} count={s} setRef={el => pitRefs.current[i] = el}/>)}
                 </div>
             </div>
 
@@ -325,7 +373,7 @@ const Mancala = () => {
                 <div className="flex items-center gap-2 text-lg font-bold text-slate-700 dark:text-slate-200">
                     <User className="h-6 w-6" /> <span>You ({scores.player1} wins)</span>
                 </div>
-                <div className="h-10 flex items-center">
+                <div className="h-10 flex items-center min-w-[120px] justify-center">
                     <p className="text-xl font-bold text-center text-slate-700 dark:text-slate-200 transition-all">
                         {isAnimating ? "Sowing..." : message}
                     </p>
@@ -333,7 +381,7 @@ const Mancala = () => {
                  <div className="w-24"></div>
             </div>
 
-            <Button onClick={() => resetGame(true)} variant="link" className="text-slate-600 dark:text-slate-400">
+            <Button onClick={() => resetGame(true)} variant="link" className="text-slate-600 dark:text-slate-400 mt-auto">
                 Reset Scoreboard
             </Button>
         </div>

@@ -63,6 +63,42 @@ const Drone = () => (
         <path d="M35 18L30 13" stroke="#333" strokeWidth="2"/>
     </svg>
 );
+const Cityscape = () => (
+    <svg width="1600" height="250" viewBox="0 0 1600 250" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-gray-700 dark:text-gray-800">
+        {/* Far buildings, lighter color */}
+        <g opacity="0.6">
+            <path d="M0 250 V 150 H 80 V 120 H 150 V 250 Z" fill="currentColor" />
+            <path d="M200 250 V 180 H 300 V 250 Z" fill="currentColor" />
+            <path d="M350 250 V 100 H 420 V 250 Z" fill="currentColor" />
+            <path d="M500 250 V 160 H 580 V 250 Z" fill="currentColor" />
+            <path d="M800 250 V 140 H 900 V 250 Z" fill="currentColor" />
+            <path d="M1000 250 V 170 H 1150 V 250 Z" fill="currentColor" />
+            <path d="M1200 250 V 130 H 1300 V 250 Z" fill="currentColor" />
+            <path d="M1400 250 V 180 H 1500 V 250 Z" fill="currentColor" />
+        </g>
+        {/* Near buildings, darker color */}
+        <g opacity="0.9">
+            <path d="M100 250 V 200 H 180 V 180 H 250 V 250 Z" fill="currentColor" />
+            <path d="M300 250 V 220 H 380 V 250 Z" fill="currentColor" />
+            <path d="M450 250 V 140 H 520 V 250 Z" fill="currentColor" />
+            <path d="M600 250 V 210 H 750 V 250 Z" fill="currentColor" />
+            <path d="M900 250 V 190 H 980 V 250 Z" fill="currentColor" />
+            <path d="M1100 250 V 160 H 1180 V 150 H 1250 V 250 Z" fill="currentColor" />
+            <path d="M1350 250 V 200 H 1450 V 250 Z" fill="currentColor" />
+            <path d="M1500 250 V 120 H 1600 V 250 Z" fill="currentColor" />
+        </g>
+    </svg>
+);
+
+const CityBackground = ({ offsetX }: { offsetX: number }) => (
+    <div className="absolute bottom-2 left-0 w-full h-[250px] z-0 overflow-hidden">
+        <div className="absolute top-0 left-0 w-[3200px] h-full" style={{ transform: `translateX(${offsetX}px)` }}>
+            <div className="absolute left-0"><Cityscape /></div>
+            <div className="absolute left-[1600px]"><Cityscape /></div>
+        </div>
+    </div>
+);
+
 
 // --- Main Game Component ---
 const MinibusJumper = () => {
@@ -275,14 +311,8 @@ const MinibusJumper = () => {
                 <div 
                     ref={gameAreaRef}
                     className="relative bg-sky-300 dark:bg-sky-900 overflow-hidden border-2 border-primary rounded-lg w-full aspect-[1200/600]"
-                    style={{
-                        backgroundImage: 'url("https://placehold.co/1600x600.png")',
-                        backgroundRepeat: 'repeat-x',
-                        backgroundSize: 'auto 100%',
-                        backgroundPosition: `${backgroundX}px 0`,
-                    }}
-                    data-ai-hint="pixel art city street tileable"
                 >
+                    <CityBackground offsetX={backgroundX} />
                     <div className="absolute top-2 left-2 text-primary-foreground font-bold text-lg z-20 p-1 bg-black/30 rounded-md">Score: {Math.floor(score / 10)}</div>
                     <div className="absolute top-2 right-2 text-primary-foreground font-bold text-lg z-20 p-1 bg-black/30 rounded-md">High Score: {Math.floor(highScore / 10)}</div>
 

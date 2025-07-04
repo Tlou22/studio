@@ -28,6 +28,7 @@ interface Score {
   id?: string;
   name: string;
   score: number;
+  ownerId?: string;
 }
 interface Obstacle {
   x: number;
@@ -245,10 +246,11 @@ const MinibusJumper = () => {
         }
         setIsSubmitting(true);
         try {
-            await getAuthenticatedUser(); // Ensure anonymous user exists
+            const user = await getAuthenticatedUser();
             await addDoc(collection(db, "taxiRushScores"), {
                 name: playerName.trim(),
                 score: Math.floor(score / 10),
+                ownerId: user.uid,
                 createdAt: serverTimestamp(),
             });
             toast({ title: "Score Submitted!", description: "You're on the leaderboard!" });
@@ -256,7 +258,7 @@ const MinibusJumper = () => {
             setGameState('waiting');
         } catch (error) {
             console.error("Error submitting score: ", error);
-            toast({ title: "Submission Failed", description: "Could not submit score.", variant: "destructive" });
+            toast({ title: "Submission Failed", description: "Could not submit score. Please try again.", variant: "destructive" });
         } finally {
             setIsSubmitting(false);
         }

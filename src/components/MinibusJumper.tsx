@@ -22,6 +22,7 @@ const JUMP_VELOCITY = -13;
 const GRAVITY = 0.6;
 const INITIAL_GAME_SPEED = 4;
 const GAME_SPEED_INCREMENT = 0.0015;
+const PLAYER_X_POSITION = 50;
 
 // --- Interfaces ---
 interface Score {
@@ -103,28 +104,30 @@ const CityBackground = ({ offsetX }: { offsetX: number }) => (
 // --- Main Game Component ---
 const MinibusJumper = () => {
     const { toast } = useToast();
+    
     // Game State
     const [gameState, setGameState] = useState<'waiting' | 'running' | 'gameOver'>('waiting');
-    const [score, setScore] = useState(0);
     const [highScore, setHighScore] = useState(0);
-    const [obstacles, setObstacles] = useState<Obstacle[]>([]);
-    const [gameSpeed, setGameSpeed] = useState(INITIAL_GAME_SPEED);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [playerName, setPlayerName] = useState('');
-    const [backgroundX, setBackgroundX] = useState(0);
     
-    // Player State
+    // Game objects state (for rendering)
     const [playerY, setPlayerY] = useState(GAME_HEIGHT - PLAYER_HEIGHT);
-    const [playerVelocity, setPlayerVelocity] = useState(0);
-    
+    const [obstacles, setObstacles] = useState<Obstacle[]>([]);
+    const [score, setScore] = useState(0);
+    const [backgroundX, setBackgroundX] = useState(0);
+
+    // Refs for game logic state
+    const gameLoopRef = useRef<number>();
+    const gameAreaRef = useRef<HTMLDivElement>(null);
+    const playerVelocityRef = useRef(0);
+    const lastObstacleTimeRef = useRef(0);
+    const gameSpeedRef = useRef(INITIAL_GAME_SPEED);
+    const scoreRef = useRef(0);
+
     // Leaderboard State
     const [leaderboard, setLeaderboard] = useState<Score[]>([]);
     const [isLoadingLeaderboard, setIsLoadingLeaderboard] = useState(true);
-
-    // Refs
-    const gameLoopRef = useRef<number>();
-    const gameAreaRef = useRef<HTMLDivElement>(null);
-    const lastObstacleTime = useRef(0);
 
     // Load high score from local storage
     useEffect(() => {
@@ -155,15 +158,20 @@ const MinibusJumper = () => {
 
         return () => unsubscribe();
     }, []);
-
+    
     const resetGame = useCallback(() => {
         setGameState('running');
+        // Reset state
         setScore(0);
         setObstacles([]);
         setPlayerY(GAME_HEIGHT - PLAYER_HEIGHT);
-        setPlayerVelocity(0);
-        setGameSpeed(INITIAL_GAME_SPEED);
-        lastObstacleTime.current = 0;
+        setBackgroundX(0);
+
+        // Reset refs
+        scoreRef.current = 0;
+        playerVelocityRef.current = 0;
+        gameSpeedRef.current = INITIAL_GAME_SPEED;
+        lastObstacleTimeRef.current = 0;
     }, []);
 
     const handleJump = useCallback(() => {
@@ -174,92 +182,97 @@ const MinibusJumper = () => {
         if (gameState === 'waiting') {
             resetGame();
         }
-        // More lenient jump check (coyote time)
+        // Check if player is on the ground (or close to it for coyote time)
         if (playerY >= GAME_HEIGHT - PLAYER_HEIGHT - 10) { 
-            setPlayerVelocity(JUMP_VELOCITY);
+            playerVelocityRef.current = JUMP_VELOCITY;
         }
     }, [gameState, playerY, resetGame]);
 
     // Game Loop
     useEffect(() => {
-        const gameLoop = (timestamp: number) => {
-            if (gameState !== 'running') return;
+        if (gameState !== 'running') {
+            if (gameLoopRef.current) {
+                cancelAnimationFrame(gameLoopRef.current);
+            }
+            return;
+        }
 
+        let localObstacles: Obstacle[] = [];
+        const playerYRef = { current: GAME_HEIGHT - PLAYER_HEIGHT };
+
+        const gameLoop = (timestamp: number) => {
             // --- Player Physics ---
-            setPlayerVelocity(v => v + GRAVITY);
-            setPlayerY(y => Math.min(y + playerVelocity, GAME_HEIGHT - PLAYER_HEIGHT));
+            playerVelocityRef.current += GRAVITY;
+            let newPlayerY = playerYRef.current + playerVelocityRef.current;
+            newPlayerY = Math.min(newPlayerY, GAME_HEIGHT - PLAYER_HEIGHT);
+            playerYRef.current = newPlayerY;
+            setPlayerY(newPlayerY);
 
             // --- Background Scroll ---
-            setBackgroundX(x => (x - gameSpeed / 2) % 1600);
+            setBackgroundX(x => (x - gameSpeedRef.current / 2) % 1600);
 
-            // --- Obstacle Management, Movement, and Collision ---
+            // --- Obstacle Spawning ---
+            const now = Date.now();
+            if (now - lastObstacleTimeRef.current > Math.max(900, 2200 - gameSpeedRef.current * 100)) {
+                lastObstacleTimeRef.current = now;
+                const newObstacle: Obstacle = Math.random() > 0.4 ?
+                    { x: GAME_WIDTH, y: GAME_HEIGHT - 30, width: 20, height: 30, type: 'cone' } :
+                    { x: GAME_WIDTH, y: GAME_HEIGHT - 180, width: 40, height: 20, type: 'drone' };
+                localObstacles.push(newObstacle);
+            }
+
+            // --- Obstacle Movement & Collision ---
+            const playerHitbox = { x: PLAYER_X_POSITION + 5, y: newPlayerY + 5, width: PLAYER_WIDTH - 10, height: PLAYER_HEIGHT - 10 };
             let collisionDetected = false;
-            const playerHitbox = { x: 50 + 5, y: playerY + 5, width: PLAYER_WIDTH - 10, height: PLAYER_HEIGHT - 10 };
 
-            setObstacles(prevObstacles => {
-                let nextObstacles = [...prevObstacles];
+            const updatedObstacles = localObstacles.map(obs => ({
+                ...obs,
+                x: obs.x - gameSpeedRef.current
+            })).filter(obs => {
+                if (obs.x + obs.width < 0) return false; // Filter off-screen
 
-                // Add new obstacle if it's time
-                const now = Date.now();
-                if (now - lastObstacleTime.current > Math.max(900, 2200 - gameSpeed * 100)) {
-                    lastObstacleTime.current = now;
-                    const newObstacle: Obstacle = Math.random() > 0.4 ?
-                        { x: GAME_WIDTH, y: GAME_HEIGHT - 30, width: 20, height: 30, type: 'cone' } :
-                        { x: GAME_WIDTH, y: GAME_HEIGHT - 180, width: 40, height: 20, type: 'drone' };
-                    nextObstacles.push(newObstacle);
+                const obsHitbox = { x: obs.x + 2, y: obs.y, width: obs.width - 4, height: obs.height };
+                if (
+                    playerHitbox.x < obsHitbox.x + obsHitbox.width &&
+                    playerHitbox.x + playerHitbox.width > obsHitbox.x &&
+                    playerHitbox.y < obsHitbox.y + obsHitbox.height &&
+                    playerHitbox.y + playerHitbox.height > obsHitbox.y
+                ) {
+                    collisionDetected = true;
                 }
-                
-                // Move obstacles and filter off-screen ones
-                const updatedAndFiltered = nextObstacles.map(obs => ({
-                    ...obs,
-                    x: obs.x - gameSpeed
-                })).filter(obs => obs.x + obs.width > 0);
-
-                // Check for collisions separately
-                for (const obs of updatedAndFiltered) {
-                    const obsHitbox = { x: obs.x + 2, y: obs.y, width: obs.width - 4, height: obs.height };
-                    if (
-                        playerHitbox.x < obsHitbox.x + obsHitbox.width &&
-                        playerHitbox.x + playerHitbox.width > obsHitbox.x &&
-                        playerHitbox.y < obsHitbox.y + obsHitbox.height &&
-                        playerHitbox.y + playerHitbox.height > obsHitbox.y
-                    ) {
-                        collisionDetected = true;
-                        break; 
-                    }
-                }
-
-                if (collisionDetected) {
-                    if (navigator.vibrate) navigator.vibrate(200);
-                    setGameState('gameOver');
-                }
-
-                return updatedAndFiltered;
+                return true;
             });
 
+            localObstacles = updatedObstacles;
+            setObstacles(updatedObstacles);
+
+            if (collisionDetected) {
+                if (navigator.vibrate) navigator.vibrate(200);
+                setGameState('gameOver');
+                const finalScore = Math.floor(scoreRef.current / 10);
+                if (finalScore > highScore) {
+                    setHighScore(finalScore);
+                    localStorage.setItem('taxiRushHighScore', finalScore.toString());
+                }
+                return;
+            }
 
             // --- Update Score & Speed ---
-            setScore(s => s + 1);
-            setGameSpeed(s => s + GAME_SPEED_INCREMENT);
+            scoreRef.current += 1;
+            setScore(Math.floor(scoreRef.current / 10));
+            gameSpeedRef.current += GAME_SPEED_INCREMENT;
 
             gameLoopRef.current = requestAnimationFrame(gameLoop);
         };
-
-        if (gameState === 'running') {
-            gameLoopRef.current = requestAnimationFrame(gameLoop);
-        } else if (gameState === 'gameOver') {
-            if (score > highScore) {
-                setHighScore(score);
-                localStorage.setItem('taxiRushHighScore', score.toString());
-            }
-        }
+        
+        gameLoopRef.current = requestAnimationFrame(gameLoop);
 
         return () => {
             if (gameLoopRef.current) {
                 cancelAnimationFrame(gameLoopRef.current);
             }
         };
-    }, [gameState, playerVelocity, gameSpeed, score, highScore]);
+    }, [gameState, highScore]); // Only re-run when gameState or highScore changes
 
     // Controls
     useEffect(() => {
@@ -275,11 +288,12 @@ const MinibusJumper = () => {
         }
 
         window.addEventListener('keydown', handleKeyDown);
-        gameAreaRef.current?.addEventListener('touchstart', handleTouchStart, { passive: false });
+        const gameArea = gameAreaRef.current;
+        gameArea?.addEventListener('touchstart', handleTouchStart, { passive: false });
         
         return () => {
             window.removeEventListener('keydown', handleKeyDown);
-            gameAreaRef.current?.removeEventListener('touchstart', handleTouchStart);
+            gameArea?.removeEventListener('touchstart', handleTouchStart);
         };
     }, [handleJump]);
     
@@ -297,7 +311,7 @@ const MinibusJumper = () => {
             const user = await getAuthenticatedUser();
             await addDoc(collection(db, "taxiRushScores"), {
                 name: playerName.trim(),
-                score: Math.floor(score / 10),
+                score: Math.floor(scoreRef.current / 10),
                 ownerId: user.uid,
                 createdAt: serverTimestamp(),
             });
@@ -325,14 +339,14 @@ const MinibusJumper = () => {
                     className="relative bg-sky-300 dark:bg-sky-900 overflow-hidden border-2 border-primary rounded-lg w-full aspect-[1200/600]"
                 >
                     <CityBackground offsetX={backgroundX} />
-                    <div className="absolute top-2 left-2 text-primary-foreground font-bold text-lg z-20 p-1 bg-black/30 rounded-md">Score: {Math.floor(score / 10)}</div>
-                    <div className="absolute top-2 right-2 text-primary-foreground font-bold text-lg z-20 p-1 bg-black/30 rounded-md">High Score: {Math.floor(highScore / 10)}</div>
+                    <div className="absolute top-2 left-2 text-primary-foreground font-bold text-lg z-20 p-1 bg-black/30 rounded-md">Score: {score}</div>
+                    <div className="absolute top-2 right-2 text-primary-foreground font-bold text-lg z-20 p-1 bg-black/30 rounded-md">High Score: {highScore}</div>
 
                     {/* Ground */}
                     <div className="absolute bottom-0 left-0 w-full h-2 bg-gray-600 z-10"></div>
                     
                     {/* Game Objects */}
-                    <div style={{ position: 'absolute', zIndex: 20, bottom: GAME_HEIGHT - playerY - PLAYER_HEIGHT, left: 50, transition: 'bottom 0.05s linear' }}><Taxi /></div>
+                    <div style={{ position: 'absolute', zIndex: 20, bottom: GAME_HEIGHT - playerY - PLAYER_HEIGHT, left: PLAYER_X_POSITION }}><Taxi /></div>
                     {obstacles.map((obs, i) => (
                         <div key={i} style={{ position: 'absolute', zIndex: 20, left: obs.x, top: obs.y }}>
                             {obs.type === 'cone' ? <Cone /> : <Drone />}
@@ -386,7 +400,7 @@ const MinibusJumper = () => {
                   <DialogHeader>
                       <DialogTitle>Game Over!</DialogTitle>
                       <DialogDescription>
-                          Your final score was <strong>{Math.floor(score / 10)}</strong>. Enter your name to submit to the global leaderboard.
+                          Your final score was <strong>{score}</strong>. Enter your name to submit to the global leaderboard.
                       </DialogDescription>
                   </DialogHeader>
                   <div className="grid gap-4 py-4">

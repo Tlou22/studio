@@ -471,8 +471,8 @@ const RankFinder = () => {
                                         </div>
                                     ) : <p className="text-sm text-muted-foreground mt-2">No specific routes submitted from this rank yet.</p>}
                                     <Button asChild size="sm" variant="outline" className="w-full">
-                                        <a href={`https://www.google.com/maps/search/?api=1&query=${selectedRank.lat},${selectedRank.lng}`} target="_blank" rel="noopener noreferrer">
-                                            <ArrowUpRight className="mr-2 h-4 w-4" /> View on Google Maps
+                                        <a href={`https://www.google.com/maps/search/?api=1&query=${selectedRank.lat},${selectedRank.lng}`} rel="noopener noreferrer">
+                                            <ArrowUpRight className="mr-2 h-4 w-4" /> View in Maps
                                         </a>
                                     </Button>
                                     <div className="flex justify-end items-center gap-1 pt-2 border-t">

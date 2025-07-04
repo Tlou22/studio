@@ -446,14 +446,13 @@ const CommunityFares = () => {
                               <GoogleLocationViewer lat={fare.lat} lng={fare.lng} />
                               <DialogFooter className="sm:justify-start">
                                 <Button asChild>
-                                    <a
-                                      href={`https://www.google.com/maps/search/?api=1&query=${fare.lat},${fare.lng}`}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                    >
-                                        <ArrowUpRight className="mr-2 h-4 w-4" />
-                                        View on Google Maps
-                                    </a>
+                                  <a
+                                    href={`https://www.google.com/maps/search/?api=1&query=${fare.lat},${fare.lng}`}
+                                    rel="noopener noreferrer"
+                                  >
+                                      <ArrowUpRight className="mr-2 h-4 w-4" />
+                                      View in Maps
+                                  </a>
                                 </Button>
                               </DialogFooter>
                             </DialogContent>

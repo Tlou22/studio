@@ -229,7 +229,7 @@ const RankFinder = () => {
         }
         return ranks.filter(rank => {
             const distance = getDistance(userLocation.lat, userLocation.lng, rank.lat, rank.lng);
-            return distance <= 10000; // 10km in meters
+            return distance <= 15000; // 15km in meters
         });
     }, [userLocation, ranks]);
     
@@ -407,7 +407,7 @@ const RankFinder = () => {
 
             {!isLoading && userLocation && filteredRanks.length === 0 && (
                 <div className="absolute top-4 left-1/2 -translate-x-1/2 z-10 bg-background/80 backdrop-blur-sm p-3 rounded-lg shadow-md text-center">
-                    <p className="text-sm font-semibold">No ranks found within 10km.</p>
+                    <p className="text-sm font-semibold">No ranks found within 15km.</p>
                     <p className="text-xs text-muted-foreground">Try submitting one to help the community!</p>
                 </div>
             )}

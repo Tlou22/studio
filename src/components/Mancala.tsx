@@ -178,17 +178,27 @@ const Mancala = () => {
     useEffect(() => {
         if (currentPlayer === 1 && !isGameOver && isCpuThinking) {
             const timer = setTimeout(() => {
+                const availableMoves = board.slice(7, 13)
+                    .map((stones, index) => ({ stones, index: index + 7 }))
+                    .filter(pit => pit.stones > 0);
+
                 let bestMove = -1;
-                for (let i = 7; i < 13; i++) { if (board[i] > 0 && (board[i] % 14) === (13 - i)) { bestMove = i; break; } }
-                if (bestMove === -1) {
-                    let maxStones = -1;
-                    for (let i = 7; i < 13; i++) { if (board[i] > maxStones) { maxStones = board[i]; bestMove = i; } }
+
+                if (availableMoves.length > 0) {
+                    // 1. Prioritize a move that allows another turn.
+                    const goAgainMove = availableMoves.find(move => (move.stones % 14) === (13 - move.index));
+                    if (goAgainMove) {
+                        bestMove = goAgainMove.index;
+                    } else {
+                        // 2. If not, just pick the move with the most stones (simple heuristic).
+                        bestMove = availableMoves.reduce((prev, current) => (prev.stones > current.stones) ? prev : current).index;
+                    }
                 }
-                const availableMoves = board.slice(7, 13).map((s, i) => s > 0 ? i + 7 : -1).filter(i => i !== -1);
-                if (bestMove === -1 && availableMoves.length > 0) bestMove = availableMoves[0];
                 
                 setIsCpuThinking(false);
-                if (bestMove !== -1) handlePitClick(bestMove);
+                if (bestMove !== -1) {
+                    handlePitClick(bestMove);
+                }
             }, 1200);
             return () => clearTimeout(timer);
         }

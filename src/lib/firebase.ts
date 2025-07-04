@@ -41,29 +41,33 @@ function initializeFirebase() {
 
 initializeFirebase();
 
-let authReadyPromise: Promise<User> | null = null;
-
 export function getAuthenticatedUser(): Promise<User> {
     if (!auth) {
         return Promise.reject(new Error("Firebase has not been initialized. Cannot authenticate."));
     }
 
-    if (!authReadyPromise) {
-        authReadyPromise = new Promise((resolve, reject) => {
-            const unsubscribe = onAuthStateChanged(auth, (user) => {
-                unsubscribe();
-                if (user) {
-                    resolve(user);
-                } else {
-                    signInAnonymously(auth)
-                        .then(userCredential => resolve(userCredential.user))
-                        .catch(reject);
-                }
-            }, reject);
+    return new Promise((resolve, reject) => {
+        const unsubscribe = onAuthStateChanged(auth, (user) => {
+            unsubscribe(); // We only need to get the state once.
+            if (user) {
+                // If a user object exists, we're good to go.
+                resolve(user);
+            } else {
+                // If there's no user, we sign them in anonymously.
+                signInAnonymously(auth)
+                    .then(userCredential => resolve(userCredential.user))
+                    .catch(error => {
+                        console.error("Anonymous sign-in failed:", error);
+                        reject(new Error("Could not authenticate user."));
+                    });
+            }
+        }, (error) => {
+             // Handle any errors with the listener itself.
+            console.error("Auth state listener error:", error);
+            reject(new Error("Could not check authentication status."));
+            unsubscribe();
         });
-    }
-
-    return authReadyPromise;
+    });
 }
 
 export { app, auth, db };

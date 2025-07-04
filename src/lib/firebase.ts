@@ -48,6 +48,11 @@ export function getAuthenticatedUser(): Promise<User> {
     return Promise.reject(new Error("Firebase Auth is not initialized."));
   }
   
+  // If we already have a user, return them immediately.
+  if (auth.currentUser) {
+    return Promise.resolve(auth.currentUser);
+  }
+
   // If the promise doesn't exist, create it.
   if (!authReadyPromise) {
     authReadyPromise = new Promise((resolve, reject) => {
@@ -59,7 +64,7 @@ export function getAuthenticatedUser(): Promise<User> {
         } else {
           // If no user, sign in anonymously.
           try {
-            const userCredential = await signInAnonymously(auth);
+            const userCredential = await signInAnonymously(auth!);
             resolve(userCredential.user);
           } catch (error) {
             reject(error);

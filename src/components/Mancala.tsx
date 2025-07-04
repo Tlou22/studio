@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect, useCallback } from 'react';
@@ -28,7 +27,7 @@ INITIAL_BOARD[PLAYER_2_STORE] = 0;
 // Component for a single glossy stone
 const Stone = ({ index, pitStones, color }: { index: number; pitStones: number; color: string; }) => {
     const angle = (index * 137.5) % 360;
-    const radius = Math.sqrt(index / (pitStones + 1)) * 40;
+    const radius = Math.sqrt(index / (pitStones + 1)) * 25;
     const x = Math.cos(angle * (Math.PI / 180)) * radius;
     const y = Math.sin(angle * (Math.PI / 180)) * radius;
     

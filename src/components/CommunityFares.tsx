@@ -14,9 +14,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Input } from "@/components/ui/input";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from '@/hooks/use-toast';
-import { ThumbsUp, ThumbsDown, ArrowRight, Loader2, Send, Search, MapPin, AlertTriangle, Trash2 } from "lucide-react";
+import { ThumbsUp, ThumbsDown, ArrowRight, ArrowUpRight, Loader2, Send, Search, MapPin, AlertTriangle, Trash2 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -408,6 +408,18 @@ const CommunityFares = () => {
                                 </DialogDescription>
                               </DialogHeader>
                               <GoogleLocationViewer lat={fare.lat} lng={fare.lng} />
+                              <DialogFooter className="sm:justify-start">
+                                <Button asChild>
+                                    <a
+                                      href={`https://www.google.com/maps/search/?api=1&query=${fare.lat},${fare.lng}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                    >
+                                        <ArrowUpRight className="mr-2 h-4 w-4" />
+                                        View on Google Maps
+                                    </a>
+                                </Button>
+                              </DialogFooter>
                             </DialogContent>
                           </Dialog>
                         ) : (

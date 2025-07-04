@@ -14,12 +14,12 @@ import { Award, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 // --- Game Constants ---
-const GAME_WIDTH = 800;
-const GAME_HEIGHT = 400;
+const GAME_WIDTH = 1200;
+const GAME_HEIGHT = 600;
 const PLAYER_WIDTH = 60;
 const PLAYER_HEIGHT = 36;
-const JUMP_VELOCITY = -11;
-const GRAVITY = 0.5;
+const JUMP_VELOCITY = -13;
+const GRAVITY = 0.6;
 const INITIAL_GAME_SPEED = 4;
 const GAME_SPEED_INCREMENT = 0.0015;
 
@@ -161,7 +161,7 @@ const MinibusJumper = () => {
                 lastObstacleTime.current = now;
                 const newObstacle: Obstacle = Math.random() > 0.4 ?
                     { x: GAME_WIDTH, y: GAME_HEIGHT - 30, width: 20, height: 30, type: 'cone' } :
-                    { x: GAME_WIDTH, y: GAME_HEIGHT - 150, width: 40, height: 20, type: 'drone' };
+                    { x: GAME_WIDTH, y: GAME_HEIGHT - 180, width: 40, height: 20, type: 'drone' };
                 setObstacles(prev => [...prev, newObstacle]);
             }
             
@@ -272,9 +272,9 @@ const MinibusJumper = () => {
             <div className="w-full mx-auto">
                 <div 
                     ref={gameAreaRef}
-                    className="relative bg-sky-300 dark:bg-sky-900 overflow-hidden border-2 border-primary rounded-lg w-full aspect-[800/400]"
+                    className="relative bg-sky-300 dark:bg-sky-900 overflow-hidden border-2 border-primary rounded-lg w-full aspect-[1200/600]"
                     style={{
-                        backgroundImage: 'url("https://placehold.co/1600x400.png")',
+                        backgroundImage: 'url("https://placehold.co/1600x600.png")',
                         backgroundRepeat: 'repeat-x',
                         backgroundSize: 'auto 100%',
                         backgroundPosition: `${backgroundX}px 0`,

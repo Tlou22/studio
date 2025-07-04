@@ -2,7 +2,7 @@
 'use client';
 
 import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
-import { getAuth, signInAnonymously, type Auth, type User, onAuthStateChanged } from "firebase/auth";
+import { getAuth, signInAnonymously, type Auth, type User } from "firebase/auth";
 import { getFirestore, type Firestore } from "firebase/firestore";
 
 let app: FirebaseApp | null = null;
@@ -42,40 +42,25 @@ function initializeFirebase() {
 
 initializeFirebase();
 
-export function getAuthenticatedUser(): Promise<User> {
+export async function getAuthenticatedUser(): Promise<User> {
     if (!auth) {
-        return Promise.reject(new Error("Firebase has not been initialized. Cannot authenticate."));
+        throw new Error("Firebase has not been initialized. Cannot authenticate.");
+    }
+    
+    // If a user is already authenticated, return it.
+    if (auth.currentUser) {
+        return auth.currentUser;
     }
 
-    return new Promise((resolve, reject) => {
-        const timeout = setTimeout(() => {
-            unsubscribe();
-            reject(new Error("Authentication timed out. Please check your network connection and try again."));
-        }, 10000); // 10-second timeout
-
-        const unsubscribe = onAuthStateChanged(auth, 
-            (user) => {
-                unsubscribe();
-                clearTimeout(timeout);
-                if (user) {
-                    resolve(user);
-                } else {
-                    signInAnonymously(auth)
-                        .then(userCredential => resolve(userCredential.user))
-                        .catch(error => {
-                            console.error("Anonymous sign-in failed:", error);
-                            reject(new Error("Could not authenticate user."));
-                        });
-                }
-            },
-            (error) => {
-                unsubscribe();
-                clearTimeout(timeout);
-                console.error("Auth state listener error:", error);
-                reject(new Error("An error occurred during authentication."));
-            }
-        );
-    });
+    // If not, try to sign in anonymously. This will wait for the sign-in to complete.
+    try {
+        const userCredential = await signInAnonymously(auth);
+        return userCredential.user;
+    } catch (error) {
+        console.error("Anonymous sign-in failed:", error);
+        // Throw a new error to avoid exposing internal details.
+        throw new Error("Authentication failed. Could not submit fare.");
+    }
 }
 
 export { app, auth, db };

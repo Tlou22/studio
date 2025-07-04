@@ -27,7 +27,7 @@ const SlidingPuzzle = ({ imageSrc }: SlidingPuzzleProps) => {
     const tileCount = useMemo(() => gridSize * gridSize, [gridSize]);
     const emptyTileIndex = useMemo(() => tiles.indexOf(tileCount - 1), [tiles, tileCount]);
 
-    const isSolvable = (shuffledTiles: number[]): boolean => {
+    const isSolvable = useCallback((shuffledTiles: number[]): boolean => {
         let inversions = 0;
         const filteredTiles = shuffledTiles.filter(t => t !== tileCount - 1);
         for (let i = 0; i < filteredTiles.length; i++) {
@@ -49,7 +49,7 @@ const SlidingPuzzle = ({ imageSrc }: SlidingPuzzleProps) => {
                 return inversions % 2 === 0;
             }
         }
-    };
+    }, [gridSize, tileCount]);
 
     const shuffleTiles = useCallback(() => {
         const solvedTiles = Array.from({ length: tileCount }, (_, i) => i);
@@ -61,8 +61,8 @@ const SlidingPuzzle = ({ imageSrc }: SlidingPuzzleProps) => {
         setTiles(shuffled);
         setMoves(0);
         setIsSolved(false);
-    }, [tileCount]);
-    
+    }, [tileCount, isSolvable]);
+
     const checkSolved = useCallback((currentTiles: number[]) => {
         for (let i = 0; i < tileCount; i++) {
             if (currentTiles[i] !== i) return false;
@@ -70,7 +70,7 @@ const SlidingPuzzle = ({ imageSrc }: SlidingPuzzleProps) => {
         return true;
     }, [tileCount]);
 
-    const handleTileClick = (index: number) => {
+    const handleTileClick = useCallback((index: number) => {
         if (isSolved) return;
 
         const emptyRow = Math.floor(emptyTileIndex / gridSize);
@@ -90,14 +90,14 @@ const SlidingPuzzle = ({ imageSrc }: SlidingPuzzleProps) => {
                 setIsSolved(true);
             }
         }
-    };
-    
+    }, [isSolved, emptyTileIndex, gridSize, tiles, checkSolved]);
+
     const startGame = () => {
         setGameStarted(true);
     };
 
     useEffect(() => {
-        if(gameStarted) {
+        if (gameStarted) {
             shuffleTiles();
         }
     }, [gridSize, puzzleType, gameStarted, shuffleTiles]);

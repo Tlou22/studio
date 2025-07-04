@@ -58,7 +58,7 @@ const SlidingPuzzle = ({ imageSrc }: SlidingPuzzleProps) => {
         setIsSolved(false);
     }, [tileCount, isSolvable]);
 
-    const handleTileClick = (index: number) => {
+    const handleTileClick = useCallback((index: number) => {
         if (isSolved || !tiles.length) return;
         
         const emptyTileIndex = tiles.indexOf(tileCount - 1);
@@ -77,18 +77,12 @@ const SlidingPuzzle = ({ imageSrc }: SlidingPuzzleProps) => {
             setMoves(m => m + 1);
 
             // Check if solved
-            let solved = true;
-            for (let i = 0; i < tileCount; i++) {
-                if (newTiles[i] !== i) {
-                    solved = false;
-                    break;
-                }
-            }
+            const solved = newTiles.every((val, i) => val === i);
             if (solved) {
                 setIsSolved(true);
             }
         }
-    };
+    }, [isSolved, tiles, tileCount, gridSize, setTiles, setMoves, setIsSolved]);
     
     useEffect(() => {
         if (gameStarted) {

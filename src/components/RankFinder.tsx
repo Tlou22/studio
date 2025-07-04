@@ -152,17 +152,7 @@ const RankFinder = () => {
     useEffect(() => {
         const seedDatabase = async () => {
             if (!db) return;
-            const seedCheckQuery = query(collection(db, "communityFares"), where("ownerId", "==", "system_seed"), limit(1));
             try {
-                const seedCheckSnapshot = await getDocs(seedCheckQuery);
-                if (!seedCheckSnapshot.empty) return;
-
-                toast({
-                    variant: "success",
-                    title: "Setting Up Map",
-                    description: "Adding some well-known taxi ranks to get you started..."
-                });
-
                 const seedRanks = [
                     { name: "Bree Street Taxi Rank", lat: -26.2045, lng: 28.0353 },
                     { name: "Noord Street Taxi Rank", lat: -26.1996, lng: 28.0468 },
@@ -173,18 +163,35 @@ const RankFinder = () => {
                     { name: "Centurion Taxi Rank", lat: -25.8600, lng: 28.1870 },
                     { name: "Kaalfontein Taxi Rank", lat: -25.9984, lng: 28.1969 },
                 ];
-                const batch = writeBatch(db);
-                seedRanks.forEach(rank => {
-                    const docRef = doc(collection(db, "communityFares"));
-                    batch.set(docRef, {
-                        from: rank.name, notes: rank.name, to: 'N/A', fare: 0,
-                        lat: rank.lat, lng: rank.lng, ownerId: 'system_seed',
-                        createdAt: serverTimestamp(), upvotes: 1, downvotes: 0, score: 1,
+
+                const existingSeedsQuery = query(collection(db, "communityFares"), where("ownerId", "==", "system_seed"));
+                const existingSeedsSnapshot = await getDocs(existingSeedsQuery);
+                const existingRankNames = new Set(existingSeedsSnapshot.docs.map(doc => doc.data().name));
+
+                const newRanksToAdd = seedRanks.filter(rank => !existingRankNames.has(rank.name));
+
+                if (newRanksToAdd.length > 0) {
+                    toast({
+                        variant: "success",
+                        title: "Updating Map",
+                        description: `Adding ${newRanksToAdd.length} new taxi rank(s) to the map.`
                     });
-                });
-                await batch.commit();
-                fetchRanks();
-            } catch (error) { console.error("Error during database seed:", error); }
+
+                    const batch = writeBatch(db);
+                    newRanksToAdd.forEach(rank => {
+                        const docRef = doc(collection(db, "communityFares"));
+                        batch.set(docRef, {
+                            from: rank.name, notes: rank.name, to: 'N/A', fare: 0,
+                            lat: rank.lat, lng: rank.lng, ownerId: 'system_seed',
+                            createdAt: serverTimestamp(), upvotes: 1, downvotes: 0, score: 1,
+                        });
+                    });
+                    await batch.commit();
+                    fetchRanks();
+                }
+            } catch (error) {
+                console.error("Error during database seed check:", error);
+            }
         };
         seedDatabase();
     }, [fetchRanks, toast]);
@@ -627,5 +634,3 @@ const RankFinder = () => {
 };
 
 export default RankFinder;
-
-    

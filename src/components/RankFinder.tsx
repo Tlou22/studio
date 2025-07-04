@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { GoogleMap, useJsApiLoader, Marker, InfoWindow } from '@react-google-maps/api';
 import { db } from '@/lib/firebase';
-import { collection, query, where, getDocs, addDoc, serverTimestamp, deleteDoc, doc } from "firebase/firestore";
+import { collection, query, where, getDocs, addDoc, serverTimestamp, deleteDoc, doc, limit, writeBatch } from "firebase/firestore";
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -142,6 +142,69 @@ const RankFinder = () => {
         fetchRanks();
     }, [fetchRanks]);
     
+    // Seed database on initial load
+    useEffect(() => {
+        const seedDatabase = async () => {
+            if (!db) return;
+
+            // Check if data is already seeded by looking for one specific rank
+            const seedCheckQuery = query(collection(db, "communityFares"), where("ownerId", "==", "system_seed"), limit(1));
+            
+            try {
+                const seedCheckSnapshot = await getDocs(seedCheckQuery);
+
+                if (!seedCheckSnapshot.empty) {
+                    // Data is already seeded, no need to do anything.
+                    return;
+                }
+
+                toast({
+                    variant: "success",
+                    title: "Setting Up Map",
+                    description: "Adding some well-known taxi ranks to get you started..."
+                });
+
+                const seedRanks = [
+                    { name: "Bree Street Taxi Rank", lat: -26.2045, lng: 28.0353 },
+                    { name: "Noord Street Taxi Rank", lat: -26.1996, lng: 28.0468 },
+                    { name: "Baragwanath Taxi Rank", lat: -26.2598, lng: 27.9015 },
+                    { name: "Pretoria Station Taxi Rank", lat: -25.7573, lng: 28.1891 },
+                    { name: "Cape Town Station Deck", lat: -33.9213, lng: 18.4255 },
+                    { name: "Gugulethu Taxi Rank", lat: -33.9800, lng: 18.5710 },
+                    { name: "Centurion Taxi Rank", lat: -25.8600, lng: 28.1870 },
+                ];
+
+                const batch = writeBatch(db);
+
+                seedRanks.forEach(rank => {
+                    const docRef = doc(collection(db, "communityFares"));
+                    batch.set(docRef, {
+                        from: rank.name,
+                        notes: rank.name,
+                        to: 'N/A',
+                        fare: 0,
+                        lat: rank.lat,
+                        lng: rank.lng,
+                        ownerId: 'system_seed', // Special ownerId for seeded data
+                        createdAt: serverTimestamp(),
+                        upvotes: 1,
+                        downvotes: 0,
+                        score: 1,
+                    });
+                });
+
+                await batch.commit();
+                // After seeding, refetch the ranks to display them immediately.
+                fetchRanks();
+
+            } catch (error) {
+                console.error("Error during database seed check or operation:", error);
+            }
+        };
+
+        seedDatabase();
+    }, [fetchRanks, toast]);
+
     const onMapLoad = useCallback((mapInstance: google.maps.Map) => {
         setMap(mapInstance);
         navigator.geolocation.getCurrentPosition(
@@ -412,3 +475,5 @@ const RankFinder = () => {
 };
 
 export default RankFinder;
+
+    

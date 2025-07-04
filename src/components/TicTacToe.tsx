@@ -63,7 +63,7 @@ const TicTacToe = () => {
     }, [winningCombos]);
 
     const handleClick = useCallback((index: number) => {
-        if (board[index] || winner || (currentPlayer === 'O' && !winner)) {
+        if (board[index] || winner) {
             return;
         }
         const newBoard = [...board];

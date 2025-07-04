@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { GoogleMap, useJsApiLoader, Marker, InfoWindow } from '@react-google-maps/api';
+import { GoogleMap, Marker, InfoWindow } from '@react-google-maps/api';
 import { db } from '@/lib/firebase';
 import { collection, query, where, getDocs, addDoc, serverTimestamp, deleteDoc, doc, limit, writeBatch } from "firebase/firestore";
 import { useForm } from 'react-hook-form';
@@ -31,6 +31,7 @@ import {
 import dynamic from 'next/dynamic';
 import { cn } from '@/lib/utils';
 import { getDistance } from '@/lib/utils';
+import { useGoogleMapsApi } from '@/context/GoogleMapsApiContext';
 
 const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffMapPicker'), {
     ssr: false,
@@ -52,11 +53,7 @@ const formSchema = z.object({
 });
 
 const RankFinder = () => {
-    const { isLoaded, loadError } = useJsApiLoader({
-        id: 'google-map-script-rank-finder',
-        googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "",
-        libraries: ["places"],
-    });
+    const { isLoaded, loadError } = useGoogleMapsApi();
 
     const [ranks, setRanks] = useState<Rank[]>([]);
     const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
@@ -477,5 +474,4 @@ const RankFinder = () => {
 };
 
 export default RankFinder;
-
     

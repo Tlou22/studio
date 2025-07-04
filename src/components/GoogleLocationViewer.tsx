@@ -1,7 +1,8 @@
 'use client';
 
-import { GoogleMap, useJsApiLoader, Marker } from '@react-google-maps/api';
+import { GoogleMap, Marker } from '@react-google-maps/api';
 import { Loader2 } from 'lucide-react';
+import { useGoogleMapsApi } from '@/context/GoogleMapsApiContext';
 
 const containerStyle = {
   width: '100%',
@@ -14,10 +15,7 @@ interface GoogleLocationViewerProps {
 }
 
 const GoogleLocationViewer = ({ lat, lng }: GoogleLocationViewerProps) => {
-  const { isLoaded, loadError } = useJsApiLoader({
-    id: 'google-map-script-viewer',
-    googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "",
-  });
+  const { isLoaded, loadError } = useGoogleMapsApi();
 
   const center = { lat, lng };
 

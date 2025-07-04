@@ -1,11 +1,12 @@
 'use client';
 
-import { GoogleMap, useJsApiLoader, Marker, Autocomplete } from '@react-google-maps/api';
+import { GoogleMap, Marker, Autocomplete } from '@react-google-maps/api';
 import { useState, useCallback, useRef } from 'react';
 import { Button } from './ui/button';
 import { MapPin, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from './ui/input';
+import { useGoogleMapsApi } from '@/context/GoogleMapsApiContext';
 
 const containerStyle = {
   width: '100%',
@@ -17,18 +18,12 @@ const defaultCenter = {
   lng: 28.229271,
 };
 
-const libraries: "places"[] = ["places"];
-
 interface GoogleDropOffMapPickerProps {
   onLocationSelect: (location: { lat: number; lng: number, name: string }) => void;
 }
 
 const GoogleDropOffMapPicker = ({ onLocationSelect }: GoogleDropOffMapPickerProps) => {
-  const { isLoaded, loadError } = useJsApiLoader({
-    id: 'google-map-script-dropoff',
-    googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "",
-    libraries,
-  });
+  const { isLoaded, loadError } = useGoogleMapsApi();
   const { toast } = useToast();
 
   const [map, setMap] = useState<google.maps.Map | null>(null);

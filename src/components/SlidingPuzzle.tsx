@@ -25,7 +25,6 @@ const SlidingPuzzle = ({ imageSrc }: SlidingPuzzleProps) => {
     const [gameStarted, setGameStarted] = useState(false);
 
     const tileCount = useMemo(() => gridSize * gridSize, [gridSize]);
-    const emptyTileIndex = useMemo(() => tiles.indexOf(tileCount - 1), [tiles, tileCount]);
 
     const isSolvable = useCallback((shuffledTiles: number[]): boolean => {
         let inversions = 0;
@@ -43,11 +42,7 @@ const SlidingPuzzle = ({ imageSrc }: SlidingPuzzleProps) => {
         } else { // Even grid
             const emptyRow = Math.floor(shuffledTiles.indexOf(tileCount - 1) / gridSize);
             const emptyRowFromBottom = gridSize - emptyRow;
-            if (emptyRowFromBottom % 2 === 0) {
-                return inversions % 2 === 1;
-            } else {
-                return inversions % 2 === 0;
-            }
+            return (emptyRowFromBottom % 2 === 0) ? (inversions % 2 === 1) : (inversions % 2 === 0);
         }
     }, [gridSize, tileCount]);
 
@@ -63,15 +58,10 @@ const SlidingPuzzle = ({ imageSrc }: SlidingPuzzleProps) => {
         setIsSolved(false);
     }, [tileCount, isSolvable]);
 
-    const checkSolved = useCallback((currentTiles: number[]) => {
-        for (let i = 0; i < tileCount; i++) {
-            if (currentTiles[i] !== i) return false;
-        }
-        return true;
-    }, [tileCount]);
-
-    const handleTileClick = useCallback((index: number) => {
-        if (isSolved) return;
+    const handleTileClick = (index: number) => {
+        if (isSolved || !tiles.length) return;
+        
+        const emptyTileIndex = tiles.indexOf(tileCount - 1);
 
         const emptyRow = Math.floor(emptyTileIndex / gridSize);
         const emptyCol = emptyTileIndex % gridSize;
@@ -86,21 +76,29 @@ const SlidingPuzzle = ({ imageSrc }: SlidingPuzzleProps) => {
             setTiles(newTiles);
             setMoves(m => m + 1);
 
-            if (checkSolved(newTiles)) {
+            // Check if solved
+            let solved = true;
+            for (let i = 0; i < tileCount; i++) {
+                if (newTiles[i] !== i) {
+                    solved = false;
+                    break;
+                }
+            }
+            if (solved) {
                 setIsSolved(true);
             }
         }
-    }, [isSolved, emptyTileIndex, gridSize, tiles, checkSolved]);
-
-    const startGame = () => {
-        setGameStarted(true);
     };
-
+    
     useEffect(() => {
         if (gameStarted) {
             shuffleTiles();
         }
     }, [gridSize, puzzleType, gameStarted, shuffleTiles]);
+    
+    const startGame = () => {
+        setGameStarted(true);
+    };
 
     const renderTile = (tileValue: number, index: number) => {
         const isEmpty = tileValue === tileCount - 1;

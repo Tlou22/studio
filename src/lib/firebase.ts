@@ -9,8 +9,6 @@ let app: FirebaseApp | null = null;
 let auth: Auth | null = null;
 let db: Firestore | null = null;
 
-// A single promise that resolves with the initialized user.
-// This prevents multiple sign-in attempts.
 let authReadyPromise: Promise<User | null> | null = null;
 
 function initializeFirebase() {
@@ -48,21 +46,17 @@ export function getAuthenticatedUser(): Promise<User> {
     return Promise.reject(new Error("Firebase Auth is not initialized."));
   }
   
-  // If we already have a user, return them immediately.
   if (auth.currentUser) {
     return Promise.resolve(auth.currentUser);
   }
 
-  // If the promise doesn't exist, create it.
   if (!authReadyPromise) {
     authReadyPromise = new Promise((resolve, reject) => {
-      // This listener is called once, immediately, with the current auth state.
       const unsubscribe = onAuthStateChanged(auth, async (user) => {
-        unsubscribe(); // Stop listening for future changes.
+        unsubscribe();
         if (user) {
           resolve(user);
         } else {
-          // If no user, sign in anonymously.
           try {
             const userCredential = await signInAnonymously(auth!);
             resolve(userCredential.user);
@@ -70,24 +64,21 @@ export function getAuthenticatedUser(): Promise<User> {
             reject(error);
           }
         }
-      }, reject); // Pass reject to handle listener errors.
+      }, reject);
     });
   }
 
-  // Return a new promise that resolves with the user, or throws if the user is null.
   return new Promise((resolve, reject) => {
       authReadyPromise!
         .then(user => {
             if (user) {
                 resolve(user);
             } else {
-                // This case should ideally not happen with anonymous sign-in
                 reject(new Error("Authentication failed: User is null."));
             }
         })
         .catch(reject);
   });
 }
-
 
 export { app, auth, db };

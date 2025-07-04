@@ -1,4 +1,3 @@
-
 'use client';
 
 import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
@@ -8,8 +7,6 @@ import { getFirestore, type Firestore } from "firebase/firestore";
 let app: FirebaseApp | null = null;
 let auth: Auth | null = null;
 let db: Firestore | null = null;
-
-let authReadyPromise: Promise<User | null> | null = null;
 
 function initializeFirebase() {
   if (typeof window === 'undefined') {
@@ -46,38 +43,24 @@ export function getAuthenticatedUser(): Promise<User> {
     return Promise.reject(new Error("Firebase Auth is not initialized."));
   }
   
-  if (auth.currentUser) {
-    return Promise.resolve(auth.currentUser);
-  }
-
-  if (!authReadyPromise) {
-    authReadyPromise = new Promise((resolve, reject) => {
-      const unsubscribe = onAuthStateChanged(auth, async (user) => {
-        unsubscribe();
-        if (user) {
-          resolve(user);
-        } else {
-          try {
-            const userCredential = await signInAnonymously(auth!);
-            resolve(userCredential.user);
-          } catch (error) {
-            reject(error);
-          }
-        }
-      }, reject);
-    });
-  }
-
   return new Promise((resolve, reject) => {
-      authReadyPromise!
-        .then(user => {
-            if (user) {
-                resolve(user);
-            } else {
-                reject(new Error("Authentication failed: User is null."));
-            }
-        })
-        .catch(reject);
+    if (auth.currentUser) {
+      return resolve(auth.currentUser);
+    }
+    
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      unsubscribe();
+      if (user) {
+        resolve(user);
+      } else {
+        try {
+          const userCredential = await signInAnonymously(auth!);
+          resolve(userCredential.user);
+        } catch (error) {
+          reject(error);
+        }
+      }
+    }, reject);
   });
 }
 

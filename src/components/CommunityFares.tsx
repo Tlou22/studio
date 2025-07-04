@@ -149,17 +149,7 @@ const CommunityFares = () => {
   };
   
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    if (!db) {
-      toast({
-          title: "Feature Unavailable",
-          description: "Community features are currently disabled because Firebase is not configured.",
-          variant: "destructive",
-      });
-      return;
-    }
-    
     setIsSubmitting(true);
-    
     try {
       const user = await getAuthenticatedUser();
 
@@ -186,7 +176,7 @@ const CommunityFares = () => {
       const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
       toast({
         title: "Submission Error",
-        description: `Could not submit your fare. Details: ${errorMessage}`,
+        description: `Could not submit your fare. Please check your connection or Firebase configuration. Details: ${errorMessage}`,
         variant: "destructive",
       });
     } finally {
@@ -202,6 +192,15 @@ const CommunityFares = () => {
           <CardDescription>Help the community by adding a fare you've paid. You can optionally pin the location on a map.</CardDescription>
         </CardHeader>
         <CardContent>
+           {!db && (
+            <Alert variant="destructive" className="mb-4">
+              <AlertTriangle className="h-4 w-4" />
+              <AlertTitle>Firebase Not Configured</AlertTitle>
+              <AlertDescription>
+                Community features are disabled. Please make sure you have created a Firestore database in your Firebase project console.
+              </AlertDescription>
+            </Alert>
+          )}
            {isMapsEnabled === false && (
             <Alert variant="destructive" className="mb-4">
               <AlertTriangle className="h-4 w-4" />
@@ -213,58 +212,60 @@ const CommunityFares = () => {
           )}
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <FormField control={form.control} name="from" render={({ field }) => (
-                    <FormItem><FormLabel>Origin</FormLabel><FormControl><Input placeholder="e.g., Downtown" {...field} /></FormControl><FormMessage /></FormItem>
-                  )} />
-                  <FormField control={form.control} name="to" render={({ field }) => (
-                    <FormItem><FormLabel>Destination</FormLabel><FormControl><Input placeholder="e.g., Airport (JFK)" {...field} /></FormControl><FormMessage /></FormItem>
-                  )} />
+              <fieldset disabled={!db || isSubmitting} className="space-y-6">
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <FormField control={form.control} name="from" render={({ field }) => (
+                      <FormItem><FormLabel>Origin</FormLabel><FormControl><Input placeholder="e.g., Downtown" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                    <FormField control={form.control} name="to" render={({ field }) => (
+                      <FormItem><FormLabel>Destination</FormLabel><FormControl><Input placeholder="e.g., Airport (JFK)" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <FormField control={form.control} name="fare" render={({ field }) => (
+                      <FormItem><FormLabel>Fare Price ({currencySymbol})</FormLabel><FormControl><Input type="number" step="0.01" placeholder="e.g., 52.00" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                    <FormField control={form.control} name="notes" render={({ field }) => (
+                      <FormItem><FormLabel>Optional Notes (Rank Name)</FormLabel><FormControl><Input placeholder="e.g., Late night surcharge" {...field} /></FormControl><FormMessage /></FormItem>
+                    )} />
+                  </div>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <FormField control={form.control} name="fare" render={({ field }) => (
-                    <FormItem><FormLabel>Fare Price ({currencySymbol})</FormLabel><FormControl><Input type="number" step="0.01" placeholder="e.g., 52.00" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
-                  )} />
-                  <FormField control={form.control} name="notes" render={({ field }) => (
-                    <FormItem><FormLabel>Optional Notes (Rank Name)</FormLabel><FormControl><Input placeholder="e.g., Late night surcharge" {...field} /></FormControl><FormMessage /></FormItem>
-                  )} />
+
+                <div className="flex items-center space-x-4">
+                  <Dialog open={isMapOpen} onOpenChange={setIsMapOpen}>
+                    <DialogTrigger asChild>
+                      <Button type="button" variant="outline" disabled={!isMapsEnabled}>
+                        <MapPin className="mr-2 h-4 w-4" />
+                        {pinnedLocation ? "Location Pinned!" : "Pin Location on Map"}
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-4xl h-[80vh] p-0 flex flex-col">
+                      <DialogHeader className="p-4 border-b">
+                        <DialogTitle>Pin Fare Location</DialogTitle>
+                        <DialogDescription>Search for an address or use the map to select a precise location for your fare submission.</DialogDescription>
+                      </DialogHeader>
+                      <div className="flex-grow min-h-0">
+                        <GoogleDropOffMapPicker onLocationSelect={(loc) => {
+                          setPinnedLocation({ lat: loc.lat, lng: loc.lng });
+                          setIsMapOpen(false);
+                          toast({ title: "Location Pinned!", description: loc.name });
+                        }} />
+                      </div>
+                    </DialogContent>
+                  </Dialog>
+                  {pinnedLocation && (
+                    <p className="text-sm text-muted-foreground">
+                      Pinned at: {pinnedLocation.lat.toFixed(4)}, {pinnedLocation.lng.toFixed(4)}
+                    </p>
+                  )}
                 </div>
-              </div>
 
-              <div className="flex items-center space-x-4">
-                <Dialog open={isMapOpen} onOpenChange={setIsMapOpen}>
-                  <DialogTrigger asChild>
-                    <Button type="button" variant="outline" disabled={!isMapsEnabled}>
-                      <MapPin className="mr-2 h-4 w-4" />
-                      {pinnedLocation ? "Location Pinned!" : "Pin Location on Map"}
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent className="max-w-4xl h-[80vh] p-0 flex flex-col">
-                    <DialogHeader className="p-4 border-b">
-                      <DialogTitle>Pin Fare Location</DialogTitle>
-                      <DialogDescription>Search for an address or use the map to select a precise location for your fare submission.</DialogDescription>
-                    </DialogHeader>
-                    <div className="flex-grow min-h-0">
-                      <GoogleDropOffMapPicker onLocationSelect={(loc) => {
-                        setPinnedLocation({ lat: loc.lat, lng: loc.lng });
-                        setIsMapOpen(false);
-                        toast({ title: "Location Pinned!", description: loc.name });
-                      }} />
-                    </div>
-                  </DialogContent>
-                </Dialog>
-                {pinnedLocation && (
-                  <p className="text-sm text-muted-foreground">
-                    Pinned at: {pinnedLocation.lat.toFixed(4)}, {pinnedLocation.lng.toFixed(4)}
-                  </p>
-                )}
-              </div>
-
-              <Button type="submit" disabled={isSubmitting || !db}>
-                {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
-                Submit Fare
-              </Button>
+                <Button type="submit" disabled={isSubmitting || !db}>
+                  {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
+                  Submit Fare
+                </Button>
+              </fieldset>
             </form>
           </Form>
         </CardContent>
@@ -351,10 +352,10 @@ const CommunityFares = () => {
                       </TableCell>
                       <TableCell className="text-right">
                         <div className='flex gap-1 justify-end'>
-                          <Button variant="ghost" size="icon" className='w-8 h-8' onClick={() => handleVote(fare.id, 'up')}>
+                          <Button variant="ghost" size="icon" className='w-8 h-8' onClick={() => handleVote(fare.id, 'up')} disabled={!db}>
                             <ThumbsUp className="h-4 w-4 text-green-500" />
                           </Button>
-                          <Button variant="ghost" size="icon" className='w-8 h-8' onClick={() => handleVote(fare.id, 'down')}>
+                          <Button variant="ghost" size="icon" className='w-8 h-8' onClick={() => handleVote(fare.id, 'down')} disabled={!db}>
                             <ThumbsDown className="h-4 w-4 text-red-500" />
                           </Button>
                         </div>

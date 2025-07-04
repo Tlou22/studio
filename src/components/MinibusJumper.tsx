@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
@@ -9,19 +10,18 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Award, Gamepad2, Loader2, RotateCw } from 'lucide-react';
-import Image from 'next/image';
+import { Award, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 // --- Game Constants ---
-const GAME_WIDTH = 600;
-const GAME_HEIGHT = 200;
-const PLAYER_WIDTH = 50;
-const PLAYER_HEIGHT = 30;
-const JUMP_VELOCITY = -7;
-const GRAVITY = 0.35;
-const INITIAL_GAME_SPEED = 3.5;
-const GAME_SPEED_INCREMENT = 0.001;
+const GAME_WIDTH = 800;
+const GAME_HEIGHT = 250;
+const PLAYER_WIDTH = 60;
+const PLAYER_HEIGHT = 36;
+const JUMP_VELOCITY = -9;
+const GRAVITY = 0.4;
+const INITIAL_GAME_SPEED = 4;
+const GAME_SPEED_INCREMENT = 0.0015;
 
 // --- Interfaces ---
 interface Score {
@@ -39,11 +39,12 @@ interface Obstacle {
 
 // --- SVG Components ---
 const Taxi = () => (
-  <svg width={PLAYER_WIDTH} height={PLAYER_HEIGHT} viewBox="0 0 50 30" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <path d="M5 5H45C47.7614 5 50 7.23858 50 10V22C50 24.7614 47.7614 27 45 27H5C2.23858 27 0 24.7614 0 22V10C0 7.23858 2.23858 5 5 5Z" fill="#FFD700"/>
-    <rect x="5" y="9" width="40" height="10" fill="#222" stroke="white" strokeWidth="1"/>
-    <circle cx="10" cy="25" r="4" fill="#111"/>
-    <circle cx="40" cy="25" r="4" fill="#111"/>
+  <svg width={PLAYER_WIDTH} height={PLAYER_HEIGHT} viewBox="0 0 60 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M6 6H54C57.3137 6 60 8.68629 60 12V28C60 31.3137 57.3137 34 54 34H6C2.68629 34 0 31.3137 0 28V12C0 8.68629 2.68629 6 6 6Z" fill="#FFD700"/>
+      <rect x="5" y="10" width="50" height="14" fill="#222" stroke="white" strokeWidth="1"/>
+      <circle cx="12" cy="31" r="5" fill="#111" stroke="white" strokeWidth="1"/>
+      <circle cx="48" cy="31" r="5" fill="#111" stroke="white" strokeWidth="1"/>
+      <path d="M2 10L6 2H12L8 10H2Z" fill="#FFA500" />
   </svg>
 );
 const Cone = () => (
@@ -73,6 +74,7 @@ const MinibusJumper = () => {
     const [gameSpeed, setGameSpeed] = useState(INITIAL_GAME_SPEED);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [playerName, setPlayerName] = useState('');
+    const [backgroundX, setBackgroundX] = useState(0);
     
     // Player State
     const [playerY, setPlayerY] = useState(GAME_HEIGHT - PLAYER_HEIGHT);
@@ -135,7 +137,8 @@ const MinibusJumper = () => {
         if (gameState === 'waiting') {
             resetGame();
         }
-        if (playerY >= GAME_HEIGHT - PLAYER_HEIGHT - 5) { // Allow jump only when on/near ground
+        // More lenient jump check (coyote time)
+        if (playerY >= GAME_HEIGHT - PLAYER_HEIGHT - 10) { 
             setPlayerVelocity(JUMP_VELOCITY);
         }
     }, [gameState, playerY, resetGame]);
@@ -149,18 +152,21 @@ const MinibusJumper = () => {
             setPlayerVelocity(v => v + GRAVITY);
             setPlayerY(y => Math.min(y + playerVelocity, GAME_HEIGHT - PLAYER_HEIGHT));
 
+            // --- Background Scroll ---
+            setBackgroundX(x => (x - gameSpeed / 2) % 1600);
+
             // --- Obstacle Management ---
             const now = Date.now();
-            if (now - lastObstacleTime.current > Math.max(800, 2000 - gameSpeed * 100)) {
+            if (now - lastObstacleTime.current > Math.max(900, 2200 - gameSpeed * 100)) {
                 lastObstacleTime.current = now;
-                const newObstacle: Obstacle = Math.random() > 0.3 ?
+                const newObstacle: Obstacle = Math.random() > 0.4 ?
                     { x: GAME_WIDTH, y: GAME_HEIGHT - 30, width: 20, height: 30, type: 'cone' } :
-                    { x: GAME_WIDTH, y: GAME_HEIGHT - 60, width: 40, height: 20, type: 'drone' };
+                    { x: GAME_WIDTH, y: GAME_HEIGHT - 75, width: 40, height: 20, type: 'drone' };
                 setObstacles(prev => [...prev, newObstacle]);
             }
             
             // --- Move Obstacles & Check Collision ---
-            const playerRect = { x: 50, y: playerY, width: PLAYER_WIDTH, height: PLAYER_HEIGHT };
+            const playerHitbox = { x: 50 + 5, y: playerY + 5, width: PLAYER_WIDTH - 10, height: PLAYER_HEIGHT - 10 };
             
             setObstacles(prev => {
                 const nextObstacles: Obstacle[] = [];
@@ -168,13 +174,14 @@ const MinibusJumper = () => {
                     const nextX = obs.x - gameSpeed;
                     if (nextX + obs.width > 0) {
                         nextObstacles.push({ ...obs, x: nextX });
-                        const obsRect = { x: obs.x, y: obs.y, width: obs.width, height: obs.height };
+                        const obsHitbox = { x: obs.x + 2, y: obs.y, width: obs.width - 4, height: obs.height };
                         if (
-                            playerRect.x < obsRect.x + obsRect.width &&
-                            playerRect.x + playerRect.width > obsRect.x &&
-                            playerRect.y < obsRect.y + obsRect.height &&
-                            playerRect.y + playerRect.height > obsRect.y
+                            playerHitbox.x < obsHitbox.x + obsHitbox.width &&
+                            playerHitbox.x + playerHitbox.width > obsHitbox.x &&
+                            playerHitbox.y < obsHitbox.y + obsHitbox.height &&
+                            playerHitbox.y + playerHitbox.height > obsHitbox.y
                         ) {
+                            if (navigator.vibrate) navigator.vibrate(200);
                             setGameState('gameOver');
                         }
                     }
@@ -241,12 +248,12 @@ const MinibusJumper = () => {
             await getAuthenticatedUser(); // Ensure anonymous user exists
             await addDoc(collection(db, "taxiRushScores"), {
                 name: playerName.trim(),
-                score: score,
+                score: Math.floor(score / 10),
                 createdAt: serverTimestamp(),
             });
             toast({ title: "Score Submitted!", description: "You're on the leaderboard!" });
             setPlayerName('');
-            resetGame();
+            setGameState('waiting');
         } catch (error) {
             console.error("Error submitting score: ", error);
             toast({ title: "Submission Failed", description: "Could not submit score.", variant: "destructive" });
@@ -255,19 +262,31 @@ const MinibusJumper = () => {
         }
     };
 
+    const handlePlayAgain = () => {
+        setGameState('waiting');
+    }
+
     return (
-        <div className="flex flex-col md:flex-row gap-8 items-center">
+        <div className="flex flex-col gap-8 items-center w-full">
             {/* Game Area */}
-            <div className="w-full md:w-auto">
+            <div className="w-full max-w-4xl mx-auto">
                 <div 
                     ref={gameAreaRef}
-                    className="relative bg-muted overflow-hidden border-2 border-primary rounded-lg" 
-                    style={{ width: GAME_WIDTH, height: GAME_HEIGHT }}
+                    className="relative bg-sky-300 dark:bg-sky-900 overflow-hidden border-2 border-primary rounded-lg w-full aspect-[800/250]"
+                    style={{
+                        backgroundImage: 'url("https://placehold.co/1600x250.png")',
+                        backgroundRepeat: 'repeat-x',
+                        backgroundSize: 'auto 100%',
+                        backgroundPosition: `${backgroundX}px 0`,
+                    }}
+                    data-ai-hint="pixel art city street tileable"
                 >
-                    <Image data-ai-hint="city skyline pixel" src="https://placehold.co/1200x200.png" layout="fill" objectFit="cover" alt="City background" className="z-0 opacity-40"/>
-                    <div className="absolute top-2 left-2 text-primary font-bold text-lg z-20">Score: {Math.floor(score / 10)}</div>
-                    <div className="absolute top-2 right-2 text-primary font-bold text-lg z-20">High Score: {Math.floor(highScore / 10)}</div>
+                    <div className="absolute top-2 left-2 text-primary-foreground font-bold text-lg z-20 p-1 bg-black/30 rounded-md">Score: {Math.floor(score / 10)}</div>
+                    <div className="absolute top-2 right-2 text-primary-foreground font-bold text-lg z-20 p-1 bg-black/30 rounded-md">High Score: {Math.floor(highScore / 10)}</div>
 
+                    {/* Ground */}
+                    <div className="absolute bottom-0 left-0 w-full h-2 bg-gray-600 z-10"></div>
+                    
                     {/* Game Objects */}
                     <div style={{ position: 'absolute', bottom: GAME_HEIGHT - playerY - PLAYER_HEIGHT, left: 50, transition: 'bottom 0.05s linear' }}><Taxi /></div>
                     {obstacles.map((obs, i) => (
@@ -283,41 +302,11 @@ const MinibusJumper = () => {
                             <p className="text-white mt-2">Press Space or Tap to Start</p>
                         </div>
                     )}
-                    
-                    {gameState === 'gameOver' && (
-                        <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 z-10">
-                            <h3 className="text-3xl font-bold text-white">Game Over</h3>
-                            <p className="text-white mt-2">Your Score: {Math.floor(score / 10)}</p>
-                            <Dialog>
-                                <DialogContent onInteractOutside={(e) => e.preventDefault()} className="sm:max-w-[425px]">
-                                    <DialogHeader>
-                                        <DialogTitle>Submit to Leaderboard</DialogTitle>
-                                        <DialogDescription>
-                                            Enter your name to see if you made the top 5!
-                                        </DialogDescription>
-                                    </DialogHeader>
-                                    <div className="grid gap-4 py-4">
-                                        <div className="grid grid-cols-4 items-center gap-4">
-                                            <Label htmlFor="name" className="text-right">Name</Label>
-                                            <Input id="name" value={playerName} onChange={e => setPlayerName(e.target.value)} className="col-span-3" />
-                                        </div>
-                                    </div>
-                                    <DialogFooter>
-                                        <Button variant="outline" onClick={resetGame}>Play Again</Button>
-                                        <Button onClick={handleSubmitScore} disabled={isSubmitting}>
-                                            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                            Submit Score
-                                        </Button>
-                                    </DialogFooter>
-                                </DialogContent>
-                            </Dialog>
-                        </div>
-                    )}
                 </div>
             </div>
             
              {/* Leaderboard */}
-            <div className="w-full md:w-64">
+            <div className="w-full max-w-lg mx-auto">
                 <h3 className="text-xl font-bold text-primary mb-2 flex items-center"><Award className="mr-2"/>Leaderboard</h3>
                 <div className="border rounded-lg">
                     <Table>
@@ -336,7 +325,7 @@ const MinibusJumper = () => {
                                     <TableRow key={s.id}>
                                         <TableCell className="font-medium">{i + 1}</TableCell>
                                         <TableCell>{s.name}</TableCell>
-                                        <TableCell className="text-right">{Math.floor(s.score / 10)}</TableCell>
+                                        <TableCell className="text-right">{s.score}</TableCell>
                                     </TableRow>
                                 ))
                             ) : (
@@ -348,13 +337,12 @@ const MinibusJumper = () => {
             </div>
 
             {/* Force open Dialog on game over */}
-            {gameState === 'gameOver' && <div className="fixed inset-0 z-20" data-dialog-backdrop>
-              <Dialog open={true}>
+            <Dialog open={gameState === 'gameOver'} onOpenChange={(open) => !open && setGameState('waiting')}>
                 <DialogContent onPointerDownOutside={(e) => e.preventDefault()} className="sm:max-w-[425px]">
                   <DialogHeader>
-                      <DialogTitle>High Score!</DialogTitle>
+                      <DialogTitle>Game Over!</DialogTitle>
                       <DialogDescription>
-                          Enter your name to submit to the global leaderboard.
+                          Your final score was <strong>{Math.floor(score / 10)}</strong>. Enter your name to submit to the global leaderboard.
                       </DialogDescription>
                   </DialogHeader>
                   <div className="grid gap-4 py-4">
@@ -364,17 +352,18 @@ const MinibusJumper = () => {
                       </div>
                   </div>
                   <DialogFooter>
-                      <Button variant="outline" onClick={resetGame}>Don't Submit & Play Again</Button>
-                      <Button onClick={handleSubmitScore} disabled={isSubmitting}>
+                      <Button variant="outline" onClick={handlePlayAgain}>Play Again</Button>
+                      <Button onClick={handleSubmitScore} disabled={isSubmitting || !playerName.trim()}>
                           {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                           Submit Score
                       </Button>
                   </DialogFooter>
                 </DialogContent>
-              </Dialog>
-            </div>}
+            </Dialog>
         </div>
     );
 };
 
 export default MinibusJumper;
+
+    

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Mic, StopCircle, Play, Trash2, Save, X, AlertTriangle,
-  PlusCircle, Pencil
+  PlusCircle, Pencil, Volume2
 } from "lucide-react";
 import {
     AlertDialog,
@@ -33,7 +33,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import * as idb from '@/lib/idb';
+import *s idb from '@/lib/idb';
 
 const phrases = [
   { id: "short-right", text: "Short Right", iconSrc: "/assets/short_right.png", audioSrc: "/audio/short_right.mp3" },
@@ -65,6 +65,8 @@ const VoiceSigns = () => {
   const [hasMicPermission, setHasMicPermission] = useState<boolean | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
+  
+  const [showVolumeWarning, setShowVolumeWarning] = useState(true);
 
   useEffect(() => {
     const loadData = async () => {
@@ -322,6 +324,23 @@ const VoiceSigns = () => {
 
   return (
     <div className="space-y-8">
+      {showVolumeWarning && (
+        <Alert className="relative bg-blue-900/20 dark:bg-blue-900/30 border-blue-500/50">
+          <Volume2 className="h-4 w-4" />
+          <AlertTitle>Check Your Volume</AlertTitle>
+          <AlertDescription>
+            For the best experience, please make sure your device's volume is turned up.
+          </AlertDescription>
+          <button 
+              onClick={() => setShowVolumeWarning(false)} 
+              className="absolute top-2 right-2 p-1 rounded-md text-foreground/70 hover:text-foreground hover:bg-white/10"
+              aria-label="Dismiss volume warning"
+          >
+              <X className="h-4 w-4" />
+          </button>
+        </Alert>
+      )}
+
       {/* --- Predefined Phrases --- */}
       <div className="space-y-4">
         <div className="flex justify-between items-center">
@@ -469,3 +488,5 @@ const VoiceSigns = () => {
 };
 
 export default VoiceSigns;
+
+    

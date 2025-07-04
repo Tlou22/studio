@@ -117,10 +117,12 @@ const MinibusJumper = () => {
     const [score, setScore] = useState(0);
     const [backgroundX, setBackgroundX] = useState(0);
 
-    // Refs for game logic state
+    // Refs for mutable game logic state that persists across renders
     const gameLoopRef = useRef<number>();
     const gameAreaRef = useRef<HTMLDivElement>(null);
+    const playerYRef = useRef(GAME_HEIGHT - PLAYER_HEIGHT);
     const playerVelocityRef = useRef(0);
+    const obstaclesRef = useRef<Obstacle[]>([]);
     const lastObstacleTimeRef = useRef(0);
     const gameSpeedRef = useRef(INITIAL_GAME_SPEED);
     const scoreRef = useRef(0);
@@ -161,15 +163,18 @@ const MinibusJumper = () => {
     
     const resetGame = useCallback(() => {
         setGameState('running');
-        // Reset state
+        
+        // Reset state for rendering
         setScore(0);
         setObstacles([]);
         setPlayerY(GAME_HEIGHT - PLAYER_HEIGHT);
         setBackgroundX(0);
 
-        // Reset refs
+        // Reset mutable refs for game logic
         scoreRef.current = 0;
+        playerYRef.current = GAME_HEIGHT - PLAYER_HEIGHT;
         playerVelocityRef.current = 0;
+        obstaclesRef.current = [];
         gameSpeedRef.current = INITIAL_GAME_SPEED;
         lastObstacleTimeRef.current = 0;
     }, []);
@@ -183,10 +188,10 @@ const MinibusJumper = () => {
             resetGame();
         }
         // Check if player is on the ground (or close to it for coyote time)
-        if (playerY >= GAME_HEIGHT - PLAYER_HEIGHT - 10) { 
+        if (playerYRef.current >= GAME_HEIGHT - PLAYER_HEIGHT - 10) { 
             playerVelocityRef.current = JUMP_VELOCITY;
         }
-    }, [gameState, playerY, resetGame]);
+    }, [gameState, resetGame]);
 
     // Game Loop
     useEffect(() => {
@@ -197,16 +202,11 @@ const MinibusJumper = () => {
             return;
         }
 
-        let localObstacles: Obstacle[] = [];
-        const playerYRef = { current: GAME_HEIGHT - PLAYER_HEIGHT };
-
-        const gameLoop = (timestamp: number) => {
+        const gameLoop = () => {
             // --- Player Physics ---
             playerVelocityRef.current += GRAVITY;
-            let newPlayerY = playerYRef.current + playerVelocityRef.current;
-            newPlayerY = Math.min(newPlayerY, GAME_HEIGHT - PLAYER_HEIGHT);
-            playerYRef.current = newPlayerY;
-            setPlayerY(newPlayerY);
+            playerYRef.current += playerVelocityRef.current;
+            playerYRef.current = Math.min(playerYRef.current, GAME_HEIGHT - PLAYER_HEIGHT);
 
             // --- Background Scroll ---
             setBackgroundX(x => (x - gameSpeedRef.current / 2) % 1600);
@@ -218,19 +218,19 @@ const MinibusJumper = () => {
                 const newObstacle: Obstacle = Math.random() > 0.4 ?
                     { x: GAME_WIDTH, y: GAME_HEIGHT - 30, width: 20, height: 30, type: 'cone' } :
                     { x: GAME_WIDTH, y: GAME_HEIGHT - 180, width: 40, height: 20, type: 'drone' };
-                localObstacles.push(newObstacle);
+                obstaclesRef.current.push(newObstacle);
             }
 
             // --- Obstacle Movement & Collision ---
-            const playerHitbox = { x: PLAYER_X_POSITION + 5, y: newPlayerY + 5, width: PLAYER_WIDTH - 10, height: PLAYER_HEIGHT - 10 };
+            const playerHitbox = { x: PLAYER_X_POSITION + 5, y: playerYRef.current + 5, width: PLAYER_WIDTH - 10, height: PLAYER_HEIGHT - 10 };
             let collisionDetected = false;
-
-            const updatedObstacles = localObstacles.map(obs => ({
-                ...obs,
-                x: obs.x - gameSpeedRef.current
-            })).filter(obs => {
+            
+            // Mutate the ref array for performance, then update state for render
+            const updatedObstacles = obstaclesRef.current
+              .map(obs => ({ ...obs, x: obs.x - gameSpeedRef.current }))
+              .filter(obs => {
                 if (obs.x + obs.width < 0) return false; // Filter off-screen
-
+                
                 const obsHitbox = { x: obs.x + 2, y: obs.y, width: obs.width - 4, height: obs.height };
                 if (
                     playerHitbox.x < obsHitbox.x + obsHitbox.width &&
@@ -241,10 +241,10 @@ const MinibusJumper = () => {
                     collisionDetected = true;
                 }
                 return true;
-            });
+              });
 
-            localObstacles = updatedObstacles;
-            setObstacles(updatedObstacles);
+            obstaclesRef.current = updatedObstacles;
+
 
             if (collisionDetected) {
                 if (navigator.vibrate) navigator.vibrate(200);
@@ -254,13 +254,17 @@ const MinibusJumper = () => {
                     setHighScore(finalScore);
                     localStorage.setItem('taxiRushHighScore', finalScore.toString());
                 }
-                return;
+                return; // Stop the loop
             }
 
             // --- Update Score & Speed ---
             scoreRef.current += 1;
-            setScore(Math.floor(scoreRef.current / 10));
             gameSpeedRef.current += GAME_SPEED_INCREMENT;
+            
+            // --- Sync state for rendering ---
+            setPlayerY(playerYRef.current);
+            setObstacles([...obstaclesRef.current]); // Create a new array to trigger re-render
+            setScore(Math.floor(scoreRef.current / 10));
 
             gameLoopRef.current = requestAnimationFrame(gameLoop);
         };
@@ -272,7 +276,7 @@ const MinibusJumper = () => {
                 cancelAnimationFrame(gameLoopRef.current);
             }
         };
-    }, [gameState, highScore]); // Only re-run when gameState or highScore changes
+    }, [gameState, highScore]);
 
     // Controls
     useEffect(() => {
@@ -346,7 +350,8 @@ const MinibusJumper = () => {
                     <div className="absolute bottom-0 left-0 w-full h-2 bg-gray-600 z-10"></div>
                     
                     {/* Game Objects */}
-                    <div style={{ position: 'absolute', zIndex: 20, bottom: GAME_HEIGHT - playerY - PLAYER_HEIGHT, left: PLAYER_X_POSITION }}><Taxi /></div>
+                    <div style={{ position: 'absolute', zIndex: 20, top: playerY, left: PLAYER_X_POSITION }}><Taxi /></div>
+
                     {obstacles.map((obs, i) => (
                         <div key={i} style={{ position: 'absolute', zIndex: 20, left: obs.x, top: obs.y }}>
                             {obs.type === 'cone' ? <Cone /> : <Drone />}

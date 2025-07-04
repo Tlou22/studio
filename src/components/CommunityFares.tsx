@@ -283,10 +283,10 @@ const CommunityFares = () => {
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <FormField control={form.control} name="from" render={({ field }) => (
-                      <FormItem><FormLabel>Origin</FormLabel><FormControl><Input placeholder="e.g., Downtown" {...field} /></FormControl><FormMessage /></FormItem>
+                      <FormItem><FormLabel>Origin</FormLabel><FormControl><Input placeholder="e.g., Rosebank" {...field} /></FormControl><FormMessage /></FormItem>
                     )} />
                     <FormField control={form.control} name="to" render={({ field }) => (
-                      <FormItem><FormLabel>Destination</FormLabel><FormControl><Input placeholder="e.g., Airport (JFK)" {...field} /></FormControl><FormMessage /></FormItem>
+                      <FormItem><FormLabel>Destination</FormLabel><FormControl><Input placeholder="e.g., Sandton" {...field} /></FormControl><FormMessage /></FormItem>
                     )} />
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

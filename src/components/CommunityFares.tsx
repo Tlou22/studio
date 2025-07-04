@@ -7,18 +7,29 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import dynamic from 'next/dynamic';
 import { db, getAuthenticatedUser } from '@/lib/firebase';
-import { collection, addDoc, query, orderBy, onSnapshot, doc, updateDoc, increment, serverTimestamp } from "firebase/firestore";
+import { collection, addDoc, query, orderBy, onSnapshot, doc, updateDoc, increment, serverTimestamp, deleteDoc } from "firebase/firestore";
 import { useSettings } from '@/context/SettingsContext';
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from '@/hooks/use-toast';
-import { ThumbsUp, ThumbsDown, ArrowRight, Loader2, Send, Search, MapPin, AlertTriangle } from "lucide-react";
+import { ThumbsUp, ThumbsDown, ArrowRight, Loader2, Send, Search, MapPin, AlertTriangle, Trash2 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { cn } from '@/lib/utils';
 
 const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffMapPicker'), {
@@ -62,6 +73,7 @@ const CommunityFares = () => {
   const { toast } = useToast();
   const { currencySymbol } = useSettings();
   const [isMapsEnabled, setIsMapsEnabled] = useState<boolean | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -77,6 +89,10 @@ const CommunityFares = () => {
   useEffect(() => {
     const mapsKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
     setIsMapsEnabled(!!mapsKey);
+
+    getAuthenticatedUser().then(user => {
+      if (user) setCurrentUserId(user.uid);
+    });
 
     if (!db) {
         setIsLoading(false);
@@ -108,7 +124,7 @@ const CommunityFares = () => {
       console.error("Error fetching community fares: ", error);
       toast({
         title: "Error",
-        description: "Could not fetch community fares. Please try again later.",
+        description: "Could not fetch community fares. Please check your Firestore connection and rules.",
         variant: "destructive",
       });
       setIsLoading(false);
@@ -148,6 +164,20 @@ const CommunityFares = () => {
     }
   };
   
+  const handleDelete = async (id: string) => {
+    if (!db) {
+      toast({ title: "Feature Unavailable", description: "Deletion is disabled.", variant: "destructive" });
+      return;
+    }
+    try {
+      await deleteDoc(doc(db, "communityFares", id));
+      toast({ title: "Success", description: "Your fare submission has been deleted." });
+    } catch (error) {
+      console.error("Error deleting fare:", error);
+      toast({ title: "Error", description: "Could not delete your fare.", variant: "destructive" });
+    }
+  };
+
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsSubmitting(true);
     try {
@@ -293,7 +323,7 @@ const CommunityFares = () => {
                 <TableHead className="text-right">Est. Fare</TableHead>
                 <TableHead className="text-center">Location</TableHead>
                 <TableHead className="text-center">Votes</TableHead>
-                <TableHead></TableHead>
+                <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -351,7 +381,33 @@ const CommunityFares = () => {
                         {score}
                       </TableCell>
                       <TableCell className="text-right">
-                        <div className='flex gap-1 justify-end'>
+                        <div className='flex gap-1 justify-end items-center'>
+                           {currentUserId && fare.ownerId === currentUserId && (
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <Button variant="ghost" size="icon" className="w-8 h-8 text-destructive hover:bg-destructive/10 hover:text-destructive">
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                  <AlertDialogHeader>
+                                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                      This will permanently delete your fare submission. This action cannot be undone.
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction
+                                      className={buttonVariants({ variant: "destructive" })}
+                                      onClick={() => handleDelete(fare.id)}
+                                    >
+                                      Delete
+                                    </AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                           )}
                           <Button variant="ghost" size="icon" className='w-8 h-8' onClick={() => handleVote(fare.id, 'up')} disabled={!db}>
                             <ThumbsUp className="h-4 w-4 text-green-500" />
                           </Button>

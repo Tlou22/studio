@@ -182,9 +182,10 @@ const CommunityFares = () => {
       setPinnedLocation(null);
     } catch (error) {
       console.error("Error adding document: ", error);
+      const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
       toast({
         title: "Submission Error",
-        description: error instanceof Error ? error.message : "Could not submit your fare. Please try again.",
+        description: `Could not submit your fare. Details: ${errorMessage}`,
         variant: "destructive",
       });
     } finally {
@@ -371,4 +372,5 @@ const CommunityFares = () => {
 
 export default CommunityFares;
 
+    
     

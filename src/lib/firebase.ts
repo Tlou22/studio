@@ -42,43 +42,39 @@ function initializeFirebase() {
 
 initializeFirebase();
 
-export function getAuthenticatedUser(): Promise<User> {
-  return new Promise((resolve, reject) => {
-    if (!auth) {
-      return reject(new Error("Firebase has not been initialized. Cannot authenticate."));
-    }
-
-    // This observer will fire immediately with the current user state
-    // and then disconnect. This is the robust way to get the current user,
-    // as it handles the case where the SDK is still initializing.
-    const unsubscribe = onAuthStateChanged(
-      auth,
-      (user) => {
-        unsubscribe(); // We only need the state once.
-        if (user) {
-          // If a user (anonymous or otherwise) already exists, resolve with it.
-          resolve(user);
-        } else {
-          // If no user exists, sign in anonymously.
-          signInAnonymously(auth)
-            .then((userCredential) => {
-              resolve(userCredential.user);
-            })
-            .catch((error) => {
-              console.error("Anonymous sign-in failed:", error);
-              reject(new Error("Authentication failed. Could not submit fare."));
-            });
-        }
-      },
-      // Error handler for the observer itself
-      (error) => {
-        unsubscribe();
-        console.error("Auth state observer error:", error);
-        reject(new Error("Could not verify authentication status."));
-      }
-    );
+// A promise that resolves when auth is initialized.
+const authReady = new Promise<void>((resolve) => {
+  if (!auth) {
+    // If auth failed to init, resolve immediately so we don't hang forever.
+    resolve();
+    return;
+  }
+  // onAuthStateChanged resolves once after the initial state is known.
+  const unsubscribe = onAuthStateChanged(auth, () => {
+    unsubscribe();
+    resolve();
   });
+});
+
+
+export async function getAuthenticatedUser(): Promise<User> {
+  if (!auth) {
+    throw new Error("Firebase has not been initialized. Cannot authenticate.");
+  }
+
+  // Wait for Firebase Auth to initialize before checking auth.currentUser
+  await authReady;
+
+  if (auth.currentUser) {
+    return auth.currentUser;
+  }
+
+  // If there's no user after initialization, sign one in.
+  const userCredential = await signInAnonymously(auth);
+  return userCredential.user;
 }
 
 
 export { app, auth, db };
+
+    

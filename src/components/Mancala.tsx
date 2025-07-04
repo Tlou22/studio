@@ -42,7 +42,6 @@ const Stone = ({ index, pitStones, color }: { index: number; pitStones: number; 
 
     return (
         <motion.div
-            layout
             initial={{ opacity: 0, scale: 0 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0 }}

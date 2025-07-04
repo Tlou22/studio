@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { GoogleMap, useJsApiLoader, Marker, InfoWindow } from '@react-google-maps/api';
 import { db } from '@/lib/firebase';
 import { collection, query, where, getDocs, addDoc, serverTimestamp, deleteDoc, doc } from "firebase/firestore";
@@ -12,7 +12,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight, Trash2 } from 'lucide-react';
+import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight, Trash2, LocateFixed } from 'lucide-react';
 import { getAuthenticatedUser } from '@/lib/firebase';
 import { useSettings } from '@/context/SettingsContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import dynamic from 'next/dynamic';
 import { cn } from '@/lib/utils';
+import { getDistance } from '@/lib/utils';
 
 const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffMapPicker'), {
     ssr: false,
@@ -61,6 +62,7 @@ const RankFinder = () => {
     const [selectedRank, setSelectedRank] = useState<Rank | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [center, setCenter] = useState({ lat: -25.747868, lng: 28.229271 }); // Default to Pretoria
+    const [map, setMap] = useState<google.maps.Map | null>(null);
 
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [pinnedLocation, setPinnedLocation] = useState<{ lat: number; lng: number } | null>(null);
@@ -140,7 +142,8 @@ const RankFinder = () => {
         fetchRanks();
     }, [fetchRanks]);
     
-    const onMapLoad = useCallback((map: google.maps.Map) => {
+    const onMapLoad = useCallback((mapInstance: google.maps.Map) => {
+        setMap(mapInstance);
         navigator.geolocation.getCurrentPosition(
             (position) => {
                 const loc = {
@@ -149,14 +152,24 @@ const RankFinder = () => {
                 };
                 setUserLocation(loc);
                 setCenter(loc);
-                map.panTo(loc);
-                map.setZoom(14);
+                mapInstance.panTo(loc);
+                mapInstance.setZoom(14);
             },
             () => {
                 toast({ title: "Could not get your location.", description: "Map centered on default location.", variant: "destructive" });
             }
         );
     }, [toast]);
+
+    const filteredRanks = useMemo(() => {
+        if (!userLocation) {
+            return []; // Only show ranks if we have user's location
+        }
+        return ranks.filter(rank => {
+            const distance = getDistance(userLocation.lat, userLocation.lng, rank.lat, rank.lng);
+            return distance <= 10000; // 10km in meters
+        });
+    }, [userLocation, ranks]);
     
     const handleDelete = async (docIdToDelete: string) => {
         if (!db) {
@@ -220,6 +233,13 @@ const RankFinder = () => {
             setIsSubmitting(false);
         }
     }
+    
+    const reCenterMap = () => {
+        if (userLocation && map) {
+            map.panTo(userLocation);
+            map.setZoom(14);
+        }
+    }
 
     if (loadError || !isMapsEnabled) {
          return (
@@ -250,7 +270,7 @@ const RankFinder = () => {
             >
                 {userLocation && <Marker position={userLocation} icon={{ url: '/assets/user_location_dot.svg', scaledSize: new window.google.maps.Size(30, 30) }} title="Your Location" />}
                 
-                {ranks.map((rank) => (
+                {filteredRanks.map((rank) => (
                     <Marker
                         key={rank.id}
                         position={{ lat: rank.lat, lng: rank.lng }}
@@ -322,6 +342,19 @@ const RankFinder = () => {
                     </InfoWindow>
                 )}
             </GoogleMap>
+
+            {!isLoading && userLocation && filteredRanks.length === 0 && (
+                <div className="absolute top-4 left-1/2 -translate-x-1/2 z-10 bg-background/80 backdrop-blur-sm p-3 rounded-lg shadow-md text-center">
+                    <p className="text-sm font-semibold">No ranks found within 10km.</p>
+                    <p className="text-xs text-muted-foreground">Try submitting one to help the community!</p>
+                </div>
+            )}
+            
+             <Button className="absolute bottom-4 left-4 z-10 shadow-lg" size="icon" onClick={reCenterMap} disabled={!userLocation}>
+                <LocateFixed className="h-5 w-5" />
+                 <span className="sr-only">Center on my location</span>
+            </Button>
+
 
             <Dialog open={isSubmitDialogOpen} onOpenChange={setIsSubmitDialogOpen}>
                 <DialogTrigger asChild>

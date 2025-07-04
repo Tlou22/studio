@@ -26,11 +26,11 @@ INITIAL_BOARD[PLAYER_1_STORE] = 0;
 INITIAL_BOARD[PLAYER_2_STORE] = 0;
 
 // Component for a single glossy stone
-const Stone = ({ index, pitStones, color }: { index: number; pitStones: number; color: string; }) => {
+const Stone = ({ index, color }: { index: number; color: string; }) => {
     // A more robust positioning logic to ensure stones are visible
     const positions = [
-        { x: -6, y: -6 }, { x: 6, y: -6 },
-        { x: -6, y: 6 }, { x: 6, y: 6 },
+        { x: -8, y: -8 }, { x: 8, y: -8 },
+        { x: -8, y: 8 }, { x: 8, y: 8 },
         { x: 0, y: 0 } // Center for 5th stone
     ];
 
@@ -41,7 +41,7 @@ const Stone = ({ index, pitStones, color }: { index: number; pitStones: number; 
     } else {
         // Fallback to spiral for more than 5 stones
         const angle = (index - 5) * 137.5;
-        const radius = 10 * Math.sqrt((index - 5) + 0.5);
+        const radius = 12 * Math.sqrt((index - 5) + 0.5);
         x = Math.cos(angle * (Math.PI / 180)) * radius;
         y = Math.sin(angle * (Math.PI / 180)) * radius;
     }
@@ -59,7 +59,7 @@ const Stone = ({ index, pitStones, color }: { index: number; pitStones: number; 
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0 }}
             transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-            className="absolute h-5 w-5 sm:h-6 sm:w-6 rounded-full border border-black/30"
+            className="absolute h-6 w-6 rounded-full border border-black/30"
             style={{
                 ...stoneStyles[color],
                 top: '50%',
@@ -73,7 +73,7 @@ const Stone = ({ index, pitStones, color }: { index: number; pitStones: number; 
 // Component for the wooden pit count indicators
 const PitIndicator = ({ count, isStore = false }: { count: number, isStore?: boolean }) => (
     <div className={cn(
-        "flex items-center justify-center h-8 sm:h-10 w-full bg-yellow-600 border-2 border-yellow-800/50 rounded-md shadow-md text-slate-800 font-bold text-lg sm:text-xl",
+        "flex items-center justify-center h-10 w-full bg-yellow-600 border-2 border-yellow-800/50 rounded-md shadow-md text-slate-800 font-bold text-xl",
         isStore && "h-full"
     )}>
         {count}
@@ -228,7 +228,7 @@ const Mancala = () => {
             >
                 <AnimatePresence>
                     {Array.from({ length: stones }).map((_, i) => (
-                        <Stone key={`${pitIndex}-${i}`} index={i} pitStones={stones} color={stoneColors[i % stoneColors.length]} />
+                        <Stone key={`${pitIndex}-${i}`} index={i} color={stoneColors[i % stoneColors.length]} />
                     ))}
                 </AnimatePresence>
             </div>
@@ -250,7 +250,7 @@ const Mancala = () => {
             >
                 <AnimatePresence>
                     {Array.from({ length: stones }).map((_, i) => (
-                        <Stone key={`${pitIndex}-${i}`} index={i} pitStones={stones} color={stoneColors[i % stoneColors.length]} />
+                        <Stone key={`${pitIndex}-${i}`} index={i} color={stoneColors[i % stoneColors.length]} />
                     ))}
                 </AnimatePresence>
             </div>
@@ -258,7 +258,7 @@ const Mancala = () => {
     }
     
     return (
-        <div className="flex flex-col items-center gap-2 sm:gap-4 p-2 sm:p-4 rounded-lg bg-gradient-to-b from-sky-200 to-green-300 dark:from-sky-800 dark:to-green-900 w-full">
+        <div className="flex flex-col items-center gap-4 p-4 rounded-lg bg-gradient-to-b from-sky-200 to-green-300 dark:from-sky-800 dark:to-green-900 w-full">
             <AlertDialog open={isGameOver} onOpenChange={setIsGameOver}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
@@ -276,7 +276,7 @@ const Mancala = () => {
             </AlertDialog>
             
             <div className="w-full max-w-4xl flex justify-between items-center px-2">
-                <div className="flex items-center gap-2 text-base sm:text-lg font-bold text-slate-700 dark:text-slate-200">
+                <div className="flex items-center gap-2 text-lg font-bold text-slate-700 dark:text-slate-200">
                     <Cpu className="h-6 w-6" /> <span>Computer ({scores.cpu} wins)</span>
                 </div>
                 <Button onClick={() => resetGame()} variant="ghost" size="icon" className="rounded-full h-10 w-10 bg-pink-400 hover:bg-pink-500 text-white border-2 border-white/50 shadow-lg">
@@ -284,33 +284,33 @@ const Mancala = () => {
                 </Button>
             </div>
 
-            <div className="w-full max-w-4xl grid grid-cols-8 gap-1 sm:gap-4 items-center">
-                <div className="col-start-2 col-span-6 grid grid-cols-6 gap-1 sm:gap-4">
+            <div className="w-full max-w-4xl grid grid-cols-8 gap-4 items-center">
+                <div className="col-start-2 col-span-6 grid grid-cols-6 gap-4">
                     {board.slice(7, 13).reverse().map((s, i) => <PitIndicator key={i} count={s} />)}
                 </div>
             </div>
 
-            <div className="w-full max-w-4xl p-2 sm:p-4 bg-yellow-600 border-4 border-yellow-800/50 rounded-2xl shadow-lg grid grid-cols-8 gap-1 sm:gap-4 items-center">
+            <div className="w-full max-w-4xl p-4 bg-yellow-600 border-4 border-yellow-800/50 rounded-2xl shadow-lg grid grid-cols-8 gap-4 items-center">
                 <PitIndicator count={board[PLAYER_2_STORE]} isStore={true} />
-                <div className="col-span-6 grid grid-cols-6 gap-1 sm:gap-4">
+                <div className="col-span-6 grid grid-cols-6 gap-4">
                     {board.slice(7, 13).reverse().map((_, i) => renderCpuPit(12 - i))}
                     {board.slice(0, 6).map((_, i) => renderPit(i))}
                 </div>
                 <PitIndicator count={board[PLAYER_1_STORE]} isStore={true} />
             </div>
 
-            <div className="w-full max-w-4xl grid grid-cols-8 gap-1 sm:gap-4 items-center">
-                 <div className="col-start-2 col-span-6 grid grid-cols-6 gap-1 sm:gap-4">
+            <div className="w-full max-w-4xl grid grid-cols-8 gap-4 items-center">
+                 <div className="col-start-2 col-span-6 grid grid-cols-6 gap-4">
                     {board.slice(0, 6).map((s, i) => <PitIndicator key={i} count={s} />)}
                 </div>
             </div>
 
             <div className="w-full max-w-4xl flex justify-between items-center px-2">
-                <div className="flex items-center gap-2 text-base sm:text-lg font-bold text-slate-700 dark:text-slate-200">
+                <div className="flex items-center gap-2 text-lg font-bold text-slate-700 dark:text-slate-200">
                     <User className="h-6 w-6" /> <span>You ({scores.player1} wins)</span>
                 </div>
                 <div className="h-10 flex items-center">
-                    <p className="text-lg sm:text-xl font-bold text-center text-slate-700 dark:text-slate-200">
+                    <p className="text-xl font-bold text-center text-slate-700 dark:text-slate-200">
                         {isCpuThinking ? "Computer is thinking..." : message}
                     </p>
                 </div>

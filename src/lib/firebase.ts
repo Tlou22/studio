@@ -2,7 +2,7 @@
 'use client';
 
 import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
-import { getAuth, signInAnonymously, type Auth, type User } from "firebase/auth";
+import { getAuth, signInAnonymously, onAuthStateChanged, type Auth, type User } from "firebase/auth";
 import { getFirestore, type Firestore } from "firebase/firestore";
 
 let app: FirebaseApp | null = null;
@@ -42,25 +42,43 @@ function initializeFirebase() {
 
 initializeFirebase();
 
-export async function getAuthenticatedUser(): Promise<User> {
+export function getAuthenticatedUser(): Promise<User> {
+  return new Promise((resolve, reject) => {
     if (!auth) {
-        throw new Error("Firebase has not been initialized. Cannot authenticate.");
-    }
-    
-    // If a user is already authenticated, return it.
-    if (auth.currentUser) {
-        return auth.currentUser;
+      return reject(new Error("Firebase has not been initialized. Cannot authenticate."));
     }
 
-    // If not, try to sign in anonymously. This will wait for the sign-in to complete.
-    try {
-        const userCredential = await signInAnonymously(auth);
-        return userCredential.user;
-    } catch (error) {
-        console.error("Anonymous sign-in failed:", error);
-        // Throw a new error to avoid exposing internal details.
-        throw new Error("Authentication failed. Could not submit fare.");
-    }
+    // This observer will fire immediately with the current user state
+    // and then disconnect. This is the robust way to get the current user,
+    // as it handles the case where the SDK is still initializing.
+    const unsubscribe = onAuthStateChanged(
+      auth,
+      (user) => {
+        unsubscribe(); // We only need the state once.
+        if (user) {
+          // If a user (anonymous or otherwise) already exists, resolve with it.
+          resolve(user);
+        } else {
+          // If no user exists, sign in anonymously.
+          signInAnonymously(auth)
+            .then((userCredential) => {
+              resolve(userCredential.user);
+            })
+            .catch((error) => {
+              console.error("Anonymous sign-in failed:", error);
+              reject(new Error("Authentication failed. Could not submit fare."));
+            });
+        }
+      },
+      // Error handler for the observer itself
+      (error) => {
+        unsubscribe();
+        console.error("Auth state observer error:", error);
+        reject(new Error("Could not verify authentication status."));
+      }
+    );
+  });
 }
+
 
 export { app, auth, db };

@@ -236,7 +236,8 @@ const CommunityFares = () => {
       (fare) =>
         fare.from.toLowerCase() === trimmedFrom.toLowerCase() &&
         fare.to.toLowerCase() === trimmedTo.toLowerCase() &&
-        fare.fare === values.fare
+        fare.fare === values.fare &&
+        (fare.notes || '').toLowerCase() === trimmedNotes.toLowerCase()
     );
 
     if (isDuplicate) {
@@ -513,5 +514,7 @@ const CommunityFares = () => {
 };
 
 export default CommunityFares;
+
+    
 
     

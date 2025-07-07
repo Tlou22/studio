@@ -1,0 +1,84 @@
+
+import * as functions from "firebase-functions";
+import * as admin from "firebase-admin";
+
+admin.initializeApp();
+
+const db = admin.firestore();
+
+// This function triggers whenever a new document is created in the
+// communityFares collection.
+export const sendFareAlerts = functions.firestore
+  .document("communityFares/{fareId}")
+  .onCreate(async (snapshot) => {
+    const newFare = snapshot.data();
+
+    if (!newFare || !newFare.from || !newFare.to) {
+      console.log("New fare document is missing data. Exiting.");
+      return null;
+    }
+
+    const from = newFare.from.toLowerCase();
+    const to = newFare.to.toLowerCase();
+    const fareAmount = newFare.fare;
+    // You might want to pass this in or determine it dynamically
+    const currencySymbol = "R";
+
+    // Find all users subscribed to this route.
+    const subscriptionsSnapshot = await db
+      .collection("subscriptions")
+      .where("from", "==", from)
+      .where("to", "==", to)
+      .get();
+
+    if (subscriptionsSnapshot.empty) {
+      console.log(`No subscribers found for route: ${from} to ${to}`);
+      return null;
+    }
+
+    const tokens: string[] = [];
+    subscriptionsSnapshot.forEach((doc) => {
+      const sub = doc.data();
+      if (sub.fcmToken) {
+        tokens.push(sub.fcmToken);
+      }
+    });
+
+    if (tokens.length === 0) {
+      console.log("Subscribers found, but they have no notification tokens.");
+      return null;
+    }
+
+    // Construct the notification message.
+    const fareBody =
+      `A new fare of ${currencySymbol}${fareAmount.toFixed(2)} was ` +
+      `just reported for the ${newFare.from} to ${newFare.to} route.`;
+    const payload = {
+      notification: {
+        title: "New Fare Alert! 🚌",
+        body: fareBody,
+        icon: "/assets/logo.png",
+        click_action: "/community",
+      },
+    };
+
+    console.log(`Sending notification to ${tokens.length} device(s).`);
+
+    // sendToDevice can handle up to 1000 tokens at once.
+    const response = await admin.messaging().sendToDevice(tokens, payload);
+
+    // Optional: Clean up tokens that are no longer valid.
+    response.results.forEach((result, index) => {
+      const error = result.error;
+      if (error) {
+        console.error(
+          "Failure sending notification to",
+          tokens[index],
+          error,
+        );
+        // Here you might want to remove the invalid token from your database.
+      }
+    });
+
+    return null;
+  });

@@ -128,15 +128,22 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
         if (dist <= ALERT_DISTANCE_METERS && !isAlerting) {
             setIsAlerting(true);
 
-            // Fire a system notification if permission has been granted
+            // Fire a system notification if permission has been granted.
+            // This is designed to work even if the app is minimized.
             if ('Notification' in window && Notification.permission === 'granted') {
-                const notificationSound = new Audio('/audio/bell.mp3'); 
-                notificationSound.play().catch(e => console.error("Error playing notification sound:", e));
-
+                // The `vibrate` and `requireInteraction` properties are key
+                // for making this feel like an alarm in the background.
+                // Looping audio is not reliably supported by browsers for notifications.
                 new Notification("Approaching Drop-Off!", {
                     body: `You're almost at ${reminderDestination.name}.`,
-                    icon: '/assets/logo.png', // This icon is referenced in layout.tsx
-                    vibrate: [200, 100, 200, 100, 200]
+                    icon: '/assets/logo.png',
+                    // A more insistent vibration pattern
+                    vibrate: [400, 200, 400, 200, 400],
+                    // Makes the notification sticky until the user interacts with it.
+                    requireInteraction: true,
+                    // Give the notification a tag so it can be managed if needed,
+                    // and prevents multiple notifications from stacking up.
+                    tag: 'dropoff-alert',
                 });
             }
         }

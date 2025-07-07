@@ -16,7 +16,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from '@/hooks/use-toast';
-import { ThumbsUp, ThumbsDown, ArrowRight, ArrowUpRight, Loader2, Send, Search, MapPin, AlertTriangle, Trash2, Bell, BellOff } from "lucide-react";
+import { ThumbsUp, ThumbsDown, ArrowRight, ArrowUpRight, Loader2, Send, Search, MapPin, AlertTriangle, Trash2, Bell, BellOff, Pencil } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -70,6 +70,8 @@ const CommunityFares = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [pinnedLocation, setPinnedLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [isMapOpen, setIsMapOpen] = useState(false);
+  const [fareToEdit, setFareToEdit] = useState<Fare | null>(null);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const { toast } = useToast();
   const { currencySymbol } = useSettings();
   const [isMapsEnabled, setIsMapsEnabled] = useState<boolean | null>(null);
@@ -84,6 +86,10 @@ const CommunityFares = () => {
       fare: undefined,
       notes: '',
     },
+  });
+  
+  const editForm = useForm<z.infer<typeof formSchema>>({
+    resolver: zodResolver(formSchema),
   });
 
   useEffect(() => {
@@ -226,6 +232,17 @@ const CommunityFares = () => {
       toast({ title: "Error", description: "Could not register your vote. Please try again.", variant: "destructive" });
     }
   };
+
+  const handleEditClick = (fare: Fare) => {
+    setFareToEdit(fare);
+    editForm.reset({
+      from: fare.from,
+      to: fare.to,
+      fare: fare.fare,
+      notes: fare.notes,
+    });
+    setIsEditDialogOpen(true);
+  };
   
   const handleDelete = async (id: string) => {
     if (!db) {
@@ -253,13 +270,6 @@ const CommunityFares = () => {
 
     try {
         const token = await getFcmToken();
-        if (!token) {
-            toast({
-                title: "Notifications Disabled",
-                description: "You've subscribed, but we couldn't enable push notifications. You can grant permission in your browser settings.",
-                duration: 7000
-            });
-        }
         await addDoc(collection(db, "subscriptions"), {
             userId: currentUserId,
             from: fromLower,
@@ -290,6 +300,39 @@ const CommunityFares = () => {
         toast({ title: "Error", description: "Could not unsubscribe.", variant: "destructive"});
     }
   };
+
+  async function onUpdate(values: z.infer<typeof formSchema>) {
+    if (!fareToEdit) return;
+
+    setIsSubmitting(true);
+    try {
+      const fareRef = doc(db, "communityFares", fareToEdit.id);
+      await updateDoc(fareRef, {
+        ...values,
+        from: values.from.trim(),
+        to: values.to.trim(),
+        notes: values.notes?.trim() || '',
+      });
+
+      toast({
+        variant: "success",
+        title: "Success!",
+        description: "Your fare has been updated.",
+      });
+      setIsEditDialogOpen(false);
+      setFareToEdit(null);
+    } catch (error) {
+      console.error("Error updating fare:", error);
+      const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
+      toast({
+        title: "Update Error",
+        description: `Could not update your fare. Details: ${errorMessage}`,
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     const trimmedFrom = values.from.trim();
@@ -524,10 +567,7 @@ const CommunityFares = () => {
                               <GoogleLocationViewer lat={fare.lat} lng={fare.lng} />
                               <DialogFooter className="sm:justify-start">
                                 <Button asChild>
-                                  <a
-                                    href={`https://www.google.com/maps/search/?api=1&query=${fare.lat},${fare.lng}`}
-                                    rel="noopener noreferrer"
-                                  >
+                                  <a href={`https://www.google.com/maps/search/?api=1&query=${fare.lat},${fare.lng}`} rel="noopener noreferrer">
                                       <ArrowUpRight className="mr-2 h-4 w-4" />
                                       View in Maps
                                   </a>
@@ -550,30 +590,35 @@ const CommunityFares = () => {
                       <TableCell className="text-right">
                         <div className='flex gap-1 justify-end items-center'>
                            {currentUserId && fare.ownerId === currentUserId && (
-                              <AlertDialog>
-                                <AlertDialogTrigger asChild>
-                                  <Button variant="ghost" size="icon" className="w-8 h-8 text-destructive hover:bg-destructive/10 hover:text-destructive">
-                                    <Trash2 className="h-4 w-4" />
-                                  </Button>
-                                </AlertDialogTrigger>
-                                <AlertDialogContent>
-                                  <AlertDialogHeader>
-                                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                    <AlertDialogDescription>
-                                      This will permanently delete your fare submission. This action cannot be undone.
-                                    </AlertDialogDescription>
-                                  </AlertDialogHeader>
-                                  <AlertDialogFooter>
-                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                    <AlertDialogAction
-                                      className={buttonVariants({ variant: "destructive" })}
-                                      onClick={() => handleDelete(fare.id)}
-                                    >
-                                      Delete
-                                    </AlertDialogAction>
-                                  </AlertDialogFooter>
-                                </AlertDialogContent>
-                              </AlertDialog>
+                             <>
+                                <Button variant="ghost" size="icon" className="w-8 h-8 text-muted-foreground hover:text-primary" onClick={() => handleEditClick(fare)} title="Edit submission">
+                                  <Pencil className="h-4 w-4" />
+                                </Button>
+                                <AlertDialog>
+                                  <AlertDialogTrigger asChild>
+                                    <Button variant="ghost" size="icon" className="w-8 h-8 text-destructive hover:bg-destructive/10 hover:text-destructive">
+                                      <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                  </AlertDialogTrigger>
+                                  <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                      <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                      <AlertDialogDescription>
+                                        This will permanently delete your fare submission. This action cannot be undone.
+                                      </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                      <AlertDialogAction
+                                        className={buttonVariants({ variant: "destructive" })}
+                                        onClick={() => handleDelete(fare.id)}
+                                      >
+                                        Delete
+                                      </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                  </AlertDialogContent>
+                                </AlertDialog>
+                              </>
                            )}
                           <Button variant="ghost" size="icon" className='w-8 h-8' onClick={() => handleVote(fare.id, 'up')} disabled={!db}>
                             <ThumbsUp className="h-4 w-4 text-green-500" />
@@ -591,6 +636,42 @@ const CommunityFares = () => {
           </Table>
         </div>
       </div>
+      
+      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Edit Fare</DialogTitle>
+                <DialogDescription>
+                    Make changes to your submitted fare. Click save when you're done.
+                </DialogDescription>
+            </DialogHeader>
+            <Form {...editForm}>
+                <form onSubmit={editForm.handleSubmit(onUpdate)} className="space-y-4">
+                    <fieldset disabled={!db || isSubmitting} className="space-y-4">
+                        <FormField control={editForm.control} name="from" render={({ field }) => (
+                            <FormItem><FormLabel>Origin</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <FormField control={editForm.control} name="to" render={({ field }) => (
+                            <FormItem><FormLabel>Destination</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <FormField control={editForm.control} name="fare" render={({ field }) => (
+                            <FormItem><FormLabel>Fare Price ({currencySymbol})</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <FormField control={editForm.control} name="notes" render={({ field }) => (
+                            <FormItem><FormLabel>Rank Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                    </fieldset>
+                    <DialogFooter>
+                        <Button type="button" variant="ghost" onClick={() => setIsEditDialogOpen(false)}>Cancel</Button>
+                        <Button type="submit" disabled={isSubmitting || !db}>
+                            {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
+                            Save Changes
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </Form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

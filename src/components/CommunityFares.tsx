@@ -17,7 +17,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from '@/hooks/use-toast';
-import { ThumbsUp, ThumbsDown, ArrowRight, ArrowUpRight, Loader2, Send, Search, MapPin, AlertTriangle, Trash2, Bell, BellOff, Pencil } from "lucide-react";
+import { ThumbsUp, ThumbsDown, ArrowRight, ArrowUpRight, Loader2, Send, Search, MapPin, AlertTriangle, Trash2, Bell, BellOff, Pencil, ArrowUp, ArrowDown } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -31,6 +31,13 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 import { cn } from '@/lib/utils';
 
 const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffMapPicker'), {
@@ -64,9 +71,13 @@ const formSchema = z.object({
   notes: z.string().optional(),
 });
 
+type SortKey = 'score' | 'createdAt' | 'fare';
+
 const CommunityFares = () => {
   const [fares, setFares] = useState<Fare[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [sortKey, setSortKey] = useState<SortKey>('score');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [pinnedLocation, setPinnedLocation] = useState<{ lat: number; lng: number } | null>(null);
@@ -105,7 +116,7 @@ const CommunityFares = () => {
         setIsLoading(false);
         return;
     }
-    const q = query(collection(db, "communityFares"), orderBy("score", "desc"));
+    const q = query(collection(db, "communityFares"), orderBy("createdAt", "desc"));
     const unsubscribeFares = onSnapshot(q, (querySnapshot) => {
       const faresData: Fare[] = [];
       querySnapshot.forEach((doc) => {
@@ -166,17 +177,36 @@ const CommunityFares = () => {
     return () => unsubscribeSubs();
   }, [currentUserId, toast]);
 
-  const filteredFares = useMemo(() => {
+  const processedFares = useMemo(() => {
+    // 1. Filter by search term
     const lowercasedTerm = searchTerm.toLowerCase();
-    if (!lowercasedTerm) {
-      return fares;
-    }
-    return fares.filter(fare =>
-      fare.from.toLowerCase().includes(lowercasedTerm) ||
-      fare.to.toLowerCase().includes(lowercasedTerm) ||
-      (fare.notes && fare.notes.toLowerCase().includes(lowercasedTerm))
-    );
-  }, [fares, searchTerm]);
+    const filtered = searchTerm
+      ? fares.filter(fare =>
+          fare.from.toLowerCase().includes(lowercasedTerm) ||
+          fare.to.toLowerCase().includes(lowercasedTerm) ||
+          (fare.notes && fare.notes.toLowerCase().includes(lowercasedTerm))
+        )
+      : [...fares]; // Create a mutable copy
+
+    // 2. Sort the filtered results
+    filtered.sort((a, b) => {
+      let comparison = 0;
+      
+      if (sortKey === 'createdAt') {
+        const timeA = a.createdAt?.toDate ? a.createdAt.toDate().getTime() : 0;
+        const timeB = b.createdAt?.toDate ? b.createdAt.toDate().getTime() : 0;
+        comparison = timeA - timeB;
+      } else { // 'score' or 'fare'
+        const numA = a[sortKey] ?? 0;
+        const numB = b[sortKey] ?? 0;
+        comparison = numA - numB;
+      }
+      
+      return sortDirection === 'desc' ? -comparison : comparison;
+    });
+
+    return filtered;
+  }, [fares, searchTerm, sortKey, sortDirection]);
 
   const handleVote = async (id: string, type: 'up' | 'down') => {
     if (!db) {
@@ -493,8 +523,8 @@ const CommunityFares = () => {
       </Card>
       
       <div className="space-y-4">
+        <h3 className="text-xl font-semibold">Community Fare List</h3>
         <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
-            <h3 className="text-xl font-semibold">Community Fare List</h3>
             <div className="relative w-full sm:max-w-xs">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
@@ -503,6 +533,30 @@ const CommunityFares = () => {
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="pl-10"
               />
+            </div>
+            <div className="flex items-center gap-2 self-end sm:self-center">
+                <span className="text-sm text-muted-foreground shrink-0">Sort by:</span>
+                <Select
+                    value={sortKey}
+                    onValueChange={(value) => setSortKey(value as SortKey)}
+                >
+                    <SelectTrigger className="w-[120px]">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="score">Rating</SelectItem>
+                        <SelectItem value="createdAt">Date</SelectItem>
+                        <SelectItem value="fare">Price</SelectItem>
+                    </SelectContent>
+                </Select>
+                <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => setSortDirection(prev => (prev === 'asc' ? 'desc' : 'asc'))}
+                >
+                    {sortDirection === 'desc' ? <ArrowDown className="h-4 w-4" /> : <ArrowUp className="h-4 w-4" />}
+                    <span className="sr-only">Toggle sort direction</span>
+                </Button>
             </div>
         </div>
         <div className="rounded-lg border">
@@ -528,14 +582,14 @@ const CommunityFares = () => {
                        Community Fares are unavailable. Please configure Firebase.
                     </TableCell>
                 </TableRow>
-              ) : filteredFares.length === 0 ? (
+              ) : processedFares.length === 0 ? (
                  <TableRow>
                     <TableCell colSpan={8} className="text-center text-muted-foreground h-24">
                       {searchTerm ? "No fares match your search." : "No community fares submitted yet. Be the first!"}
                     </TableCell>
                   </TableRow>
               ) : (
-                filteredFares.map((fare) => {
+                processedFares.map((fare) => {
                   const score = fare.score || 0;
                   const routeKey = `${fare.from.toLowerCase()}_${fare.to.toLowerCase()}`;
                   const isSubscribed = subscriptions.has(routeKey);

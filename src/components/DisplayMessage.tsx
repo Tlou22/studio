@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Save, Trash2, X, ArrowLeft } from "lucide-react";
+import { Save, Trash2, X, ArrowLeft, Contrast, Search } from "lucide-react";
 import * as idb from '@/lib/idb';
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -19,6 +19,8 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Input } from '@/components/ui/input';
+import { cn } from '@/lib/utils';
 
 const commonPhrases = [
     "Short Left",
@@ -33,6 +35,8 @@ const DisplayMessage = () => {
     const [message, setMessage] = useState('');
     const [savedPhrases, setSavedPhrases] = useState<idb.DisplayPhrase[]>([]);
     const [isDisplaying, setIsDisplaying] = useState(false);
+    const [isScreenInverted, setIsScreenInverted] = useState(false);
+    const [searchTerm, setSearchTerm] = useState('');
     const { toast } = useToast();
 
     useEffect(() => {
@@ -96,16 +100,41 @@ const DisplayMessage = () => {
         }
     };
 
+    const lowercasedTerm = searchTerm.toLowerCase();
+    const filteredCommonPhrases = commonPhrases.filter(phrase =>
+        phrase.toLowerCase().includes(lowercasedTerm)
+    );
+    const filteredSavedPhrases = savedPhrases.filter(phrase =>
+        phrase.text.toLowerCase().includes(lowercasedTerm)
+    );
+
     if (isDisplaying) {
         return (
-            <div className="fixed inset-0 bg-black text-white flex flex-col items-center justify-center z-50 p-8">
+            <div className={cn(
+                "fixed inset-0 flex flex-col items-center justify-center z-50 p-8",
+                isScreenInverted ? "bg-white text-black" : "bg-black text-white"
+            )}>
                 <p className="text-6xl md:text-8xl lg:text-9xl font-bold text-center leading-tight break-words">
                     {message}
                 </p>
                 <Button
+                    onClick={() => setIsScreenInverted(prev => !prev)}
+                    variant="outline"
+                    size="icon"
+                    className="absolute top-8 right-8 bg-transparent border-current hover:bg-current/20"
+                    aria-label="Invert Colors"
+                >
+                    <Contrast className="h-6 w-6" />
+                </Button>
+                <Button
                     onClick={() => setIsDisplaying(false)}
                     variant="outline"
-                    className="absolute bottom-8 bg-gray-800/50 text-white border-white/50 hover:bg-white hover:text-black mt-8"
+                    className={cn(
+                        "absolute bottom-8",
+                        isScreenInverted 
+                            ? "bg-gray-200/50 text-black border-black/50 hover:bg-black hover:text-white"
+                            : "bg-gray-800/50 text-white border-white/50 hover:bg-white hover:text-black"
+                    )}
                 >
                     <ArrowLeft className="mr-2 h-4 w-4" /> Back
                 </Button>
@@ -144,28 +173,38 @@ const DisplayMessage = () => {
                 </CardContent>
             </Card>
 
-            {/* Common Phrases Section */}
-            <div className="space-y-4">
-                <h3 className="text-xl font-semibold">Common Phrases</h3>
-                <div className="flex flex-wrap gap-2">
-                    {commonPhrases.map((phrase, index) => (
-                        <Button
-                            key={index}
-                            variant="outline"
-                            onClick={() => setMessage(phrase)}
-                        >
-                            {phrase}
-                        </Button>
-                    ))}
-                </div>
+            <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                    placeholder="Search all quick phrases..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-10"
+                />
             </div>
+            
+            {filteredCommonPhrases.length > 0 && (
+                <div className="space-y-4">
+                    <h3 className="text-xl font-semibold">Common Phrases</h3>
+                    <div className="flex flex-wrap gap-2">
+                        {filteredCommonPhrases.map((phrase, index) => (
+                            <Button
+                                key={index}
+                                variant="outline"
+                                onClick={() => setMessage(phrase)}
+                            >
+                                {phrase}
+                            </Button>
+                        ))}
+                    </div>
+                </div>
+            )}
 
-            {/* Saved Phrases Section */}
-            <div className="space-y-4">
-                <h3 className="text-xl font-semibold">Your Saved Phrases</h3>
-                {savedPhrases.length > 0 ? (
+            {filteredSavedPhrases.length > 0 && (
+                <div className="space-y-4">
+                    <h3 className="text-xl font-semibold">Your Saved Phrases</h3>
                     <div className="space-y-2">
-                        {savedPhrases.map((phrase) => (
+                        {filteredSavedPhrases.map((phrase) => (
                             <div
                                 key={phrase.id}
                                 className="group flex items-center justify-between gap-2 rounded-lg bg-card p-3 transition-colors hover:bg-accent"
@@ -200,12 +239,23 @@ const DisplayMessage = () => {
                             </div>
                         ))}
                     </div>
-                ) : (
+                </div>
+            )}
+            
+            {searchTerm && filteredCommonPhrases.length === 0 && filteredSavedPhrases.length === 0 && (
+                 <p className="text-muted-foreground text-center py-4">
+                    No phrases found for "{searchTerm}".
+                </p>
+            )}
+
+            {!searchTerm && savedPhrases.length === 0 && (
+                <div className="space-y-4">
+                    <h3 className="text-xl font-semibold">Your Saved Phrases</h3>
                     <p className="text-muted-foreground text-center py-4">
                         You haven't saved any phrases yet. Type a message above and click "Save" to add one.
                     </p>
-                )}
-            </div>
+                </div>
+            )}
         </div>
     );
 };

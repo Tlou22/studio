@@ -14,7 +14,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/ui/form';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from '@/hooks/use-toast';
 import { ThumbsUp, ThumbsDown, ArrowRight, ArrowUpRight, Loader2, Send, Search, MapPin, AlertTriangle, Trash2, Bell, BellOff, Pencil, ArrowUp, ArrowDown } from "lucide-react";
@@ -559,7 +559,9 @@ const CommunityFares = () => {
                 </Button>
             </div>
         </div>
-        <div className="rounded-lg border">
+
+        {/* Desktop Table View */}
+        <div className="rounded-lg border hidden md:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -693,6 +695,90 @@ const CommunityFares = () => {
             </TableBody>
           </Table>
         </div>
+
+        {/* Mobile Card View */}
+        <div className="space-y-4 md:hidden">
+          {isLoading ? (
+            <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin" /></div>
+          ) : !db ? (
+            <div className="text-center text-muted-foreground h-24 flex items-center justify-center">
+              Community Fares are unavailable. Please configure Firebase.
+            </div>
+          ) : processedFares.length === 0 ? (
+            <div className="text-center text-muted-foreground h-24 flex items-center justify-center">
+              {searchTerm ? "No fares match your search." : "No community fares submitted yet."}
+            </div>
+          ) : (
+            processedFares.map((fare) => {
+              const score = fare.score || 0;
+              const routeKey = `${fare.from.toLowerCase()}_${fare.to.toLowerCase()}`;
+              const isSubscribed = subscriptions.has(routeKey);
+              const submittedDate = fare.createdAt?.toDate ? formatDistanceToNow(fare.createdAt.toDate(), { addSuffix: true }) : 'N/A';
+              
+              return (
+                <Card key={fare.id} className="bg-card">
+                  <CardHeader>
+                    <div className="flex justify-between items-start">
+                      <CardTitle className="flex flex-col gap-1 text-base">
+                        <span className="capitalize">{fare.from}</span>
+                        <ArrowRight className="h-4 w-4 text-primary" />
+                        <span className="capitalize">{fare.to}</span>
+                      </CardTitle>
+                      <span className="font-mono text-lg text-foreground">{currencySymbol}{Number(fare.fare || 0).toFixed(2)}</span>
+                    </div>
+                    <CardDescription>
+                      Rank: {fare.notes || '–'} &bull; Submitted {submittedDate}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="flex justify-between items-center">
+                    <div className="flex items-center gap-1">
+                      <Button variant="ghost" size="icon" onClick={() => handleVote(fare.id, 'up')} disabled={!db}><ThumbsUp className="h-4 w-4 text-green-500" /></Button>
+                      <span className={cn("font-bold text-sm", score > 0 && "text-green-600", score < 0 && "text-red-600")}>{score}</span>
+                      <Button variant="ghost" size="icon" onClick={() => handleVote(fare.id, 'down')} disabled={!db}><ThumbsDown className="h-4 w-4 text-red-500" /></Button>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {isMapsEnabled && fare.lat && fare.lng && (
+                        <Dialog>
+                          <DialogTrigger asChild>
+                            <Button variant="ghost" size="icon" className="text-primary hover:text-primary/80"><MapPin className="h-5 w-5" /></Button>
+                          </DialogTrigger>
+                          <DialogContent>
+                            <DialogHeader>
+                              <DialogTitle>Fare Location</DialogTitle>
+                              <DialogDescription>{fare.from} to {fare.to}</DialogDescription>
+                            </DialogHeader>
+                            <GoogleLocationViewer lat={fare.lat} lng={fare.lng} />
+                          </DialogContent>
+                        </Dialog>
+                      )}
+                      <Button variant="ghost" size="icon" onClick={() => isSubscribed ? handleUnsubscribe(fare.from, fare.to) : handleSubscribe(fare.from, fare.to)} disabled={!db || !currentUserId} title={isSubscribed ? 'Unsubscribe' : 'Subscribe'}>
+                        {isSubscribed ? <BellOff className="h-5 w-5 text-primary" /> : <Bell className="h-5 w-5 text-muted-foreground" />}
+                      </Button>
+                      {currentUserId && fare.ownerId === currentUserId && (
+                        <>
+                          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleEditClick(fare)} title="Edit"><Pencil className="h-4 w-4" /></Button>
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                <AlertDialogDescription>This will permanently delete your fare submission.</AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction className={buttonVariants({ variant: "destructive" })} onClick={() => handleDelete(fare.id)}>Delete</AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        </>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              )
+            })
+          )}
+        </div>
       </div>
       
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
@@ -735,3 +821,5 @@ const CommunityFares = () => {
 };
 
 export default CommunityFares;
+
+    

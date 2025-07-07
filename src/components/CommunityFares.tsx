@@ -9,6 +9,7 @@ import dynamic from 'next/dynamic';
 import { db, getAuthenticatedUser, getFcmToken } from '@/lib/firebase';
 import { collection, addDoc, query, orderBy, onSnapshot, doc, updateDoc, serverTimestamp, deleteDoc, runTransaction, where } from "firebase/firestore";
 import { useSettings } from '@/context/SettingsContext';
+import { formatDistanceToNow } from 'date-fns';
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
@@ -508,8 +509,9 @@ const CommunityFares = () => {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-[35%]">Route</TableHead>
+                <TableHead className="w-[30%]">Route</TableHead>
                 <TableHead>Rank Name</TableHead>
+                <TableHead>Submitted</TableHead>
                 <TableHead className="text-right">Est. Fare</TableHead>
                 <TableHead className="text-center">Location</TableHead>
                 <TableHead className="text-center">Subscribe</TableHead>
@@ -519,16 +521,16 @@ const CommunityFares = () => {
             </TableHeader>
             <TableBody>
               {isLoading ? (
-                <TableRow><TableCell colSpan={7} className="text-center"><Loader2 className="mx-auto my-4 h-6 w-6 animate-spin" /></TableCell></TableRow>
+                <TableRow><TableCell colSpan={8} className="text-center"><Loader2 className="mx-auto my-4 h-6 w-6 animate-spin" /></TableCell></TableRow>
               ) : !db ? (
                 <TableRow>
-                    <TableCell colSpan={7} className="text-center text-muted-foreground h-24">
+                    <TableCell colSpan={8} className="text-center text-muted-foreground h-24">
                        Community Fares are unavailable. Please configure Firebase.
                     </TableCell>
                 </TableRow>
               ) : filteredFares.length === 0 ? (
                  <TableRow>
-                    <TableCell colSpan={7} className="text-center text-muted-foreground h-24">
+                    <TableCell colSpan={8} className="text-center text-muted-foreground h-24">
                       {searchTerm ? "No fares match your search." : "No community fares submitted yet. Be the first!"}
                     </TableCell>
                   </TableRow>
@@ -537,6 +539,7 @@ const CommunityFares = () => {
                   const score = fare.score || 0;
                   const routeKey = `${fare.from.toLowerCase()}_${fare.to.toLowerCase()}`;
                   const isSubscribed = subscriptions.has(routeKey);
+                  const submittedDate = fare.createdAt?.toDate ? formatDistanceToNow(fare.createdAt.toDate(), { addSuffix: true }) : 'N/A';
 
                   return (
                     <TableRow key={fare.id}>
@@ -548,6 +551,7 @@ const CommunityFares = () => {
                         </div>
                       </TableCell>
                       <TableCell className="text-muted-foreground">{fare.notes || '–'}</TableCell>
+                      <TableCell className="text-muted-foreground text-xs">{submittedDate}</TableCell>
                       <TableCell className="text-right font-mono text-foreground">{currencySymbol}{Number(fare.fare || 0).toFixed(2)}</TableCell>
                        <TableCell className="text-center">
                         {isMapsEnabled && fare.lat && fare.lng ? (

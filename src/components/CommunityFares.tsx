@@ -7,7 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import dynamic from 'next/dynamic';
 import { db, getAuthenticatedUser } from '@/lib/firebase';
-import { collection, addDoc, query, orderBy, onSnapshot, doc, updateDoc, serverTimestamp, deleteDoc, runTransaction } from "firebase/firestore";
+import { collection, addDoc, query, orderBy, onSnapshot, doc, updateDoc, serverTimestamp, deleteDoc, runTransaction, where } from "firebase/firestore";
 import { useSettings } from '@/context/SettingsContext';
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -16,7 +16,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from '@/hooks/use-toast';
-import { ThumbsUp, ThumbsDown, ArrowRight, ArrowUpRight, Loader2, Send, Search, MapPin, AlertTriangle, Trash2 } from "lucide-react";
+import { ThumbsUp, ThumbsDown, ArrowRight, ArrowUpRight, Loader2, Send, Search, MapPin, AlertTriangle, Trash2, Bell, BellOff } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -74,7 +74,7 @@ const CommunityFares = () => {
   const { currencySymbol } = useSettings();
   const [isMapsEnabled, setIsMapsEnabled] = useState<boolean | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
-
+  const [subscriptions, setSubscriptions] = useState<Map<string, string>>(new Map()); // routeKey -> subId
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -99,11 +99,10 @@ const CommunityFares = () => {
         return;
     }
     const q = query(collection(db, "communityFares"), orderBy("score", "desc"));
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+    const unsubscribeFares = onSnapshot(q, (querySnapshot) => {
       const faresData: Fare[] = [];
       querySnapshot.forEach((doc) => {
         const data = doc.data();
-        // Only include documents that are actual fares, not just rank submissions.
         if (data.to && data.to !== 'N/A' && data.fare > 0) {
             faresData.push({ 
               id: doc.id,
@@ -133,8 +132,32 @@ const CommunityFares = () => {
       setIsLoading(false);
     });
 
-    return () => unsubscribe();
+    return () => unsubscribeFares();
   }, [toast]);
+  
+  useEffect(() => {
+    if (!currentUserId || !db) return;
+
+    const q = query(collection(db, "subscriptions"), where("userId", "==", currentUserId));
+    const unsubscribeSubs = onSnapshot(q, (snapshot) => {
+      const newSubs = new Map<string, string>();
+      snapshot.forEach(doc => {
+        const data = doc.data();
+        const routeKey = `${data.from.toLowerCase()}_${data.to.toLowerCase()}`;
+        newSubs.set(routeKey, doc.id);
+      });
+      setSubscriptions(newSubs);
+    }, (error) => {
+        console.error("Error fetching subscriptions:", error);
+        toast({
+            title: "Subscription Error",
+            description: "Could not fetch your route subscriptions.",
+            variant: "destructive",
+        });
+    });
+
+    return () => unsubscribeSubs();
+  }, [currentUserId, toast]);
 
   const filteredFares = useMemo(() => {
     const lowercasedTerm = searchTerm.toLowerCase();
@@ -215,6 +238,47 @@ const CommunityFares = () => {
     } catch (error) {
       console.error("Error deleting fare:", error);
       toast({ title: "Error", description: "Could not delete your fare.", variant: "destructive" });
+    }
+  };
+
+  const handleSubscribe = async (from: string, to: string) => {
+    if (!currentUserId || !db) {
+        toast({ title: "Please sign in to subscribe.", variant: "destructive"});
+        return;
+    }
+    const fromLower = from.toLowerCase();
+    const toLower = to.toLowerCase();
+    const routeKey = `${fromLower}_${toLower}`;
+    if (subscriptions.has(routeKey)) return;
+
+    try {
+        await addDoc(collection(db, "subscriptions"), {
+            userId: currentUserId,
+            from: fromLower,
+            to: toLower,
+            createdAt: serverTimestamp()
+        });
+        toast({ variant: "success", title: "Subscribed!", description: `You'll be notified of new fares for this route.`});
+    } catch (error) {
+        console.error("Error subscribing:", error);
+        toast({ title: "Error", description: "Could not subscribe.", variant: "destructive"});
+    }
+  };
+
+  const handleUnsubscribe = async (from: string, to: string) => {
+    const fromLower = from.toLowerCase();
+    const toLower = to.toLowerCase();
+    const routeKey = `${fromLower}_${toLower}`;
+    const subId = subscriptions.get(routeKey);
+
+    if (!subId || !db) return;
+
+    try {
+        await deleteDoc(doc(db, "subscriptions", subId));
+        toast({ title: "Unsubscribed", description: "You will no longer receive alerts for this route."});
+    } catch (error) {
+        console.error("Error unsubscribing:", error);
+        toast({ title: "Error", description: "Could not unsubscribe.", variant: "destructive"});
     }
   };
 
@@ -396,28 +460,32 @@ const CommunityFares = () => {
                 <TableHead>Rank Name</TableHead>
                 <TableHead className="text-right">Est. Fare</TableHead>
                 <TableHead className="text-center">Location</TableHead>
+                <TableHead className="text-center">Subscribe</TableHead>
                 <TableHead className="text-center">Votes</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
-                <TableRow><TableCell colSpan={6} className="text-center"><Loader2 className="mx-auto my-4 h-6 w-6 animate-spin" /></TableCell></TableRow>
+                <TableRow><TableCell colSpan={7} className="text-center"><Loader2 className="mx-auto my-4 h-6 w-6 animate-spin" /></TableCell></TableRow>
               ) : !db ? (
                 <TableRow>
-                    <TableCell colSpan={6} className="text-center text-muted-foreground h-24">
+                    <TableCell colSpan={7} className="text-center text-muted-foreground h-24">
                        Community Fares are unavailable. Please configure Firebase.
                     </TableCell>
                 </TableRow>
               ) : filteredFares.length === 0 ? (
                  <TableRow>
-                    <TableCell colSpan={6} className="text-center text-muted-foreground h-24">
+                    <TableCell colSpan={7} className="text-center text-muted-foreground h-24">
                       {searchTerm ? "No fares match your search." : "No community fares submitted yet. Be the first!"}
                     </TableCell>
                   </TableRow>
               ) : (
                 filteredFares.map((fare) => {
                   const score = fare.score || 0;
+                  const routeKey = `${fare.from.toLowerCase()}_${fare.to.toLowerCase()}`;
+                  const isSubscribed = subscriptions.has(routeKey);
+
                   return (
                     <TableRow key={fare.id}>
                       <TableCell className="font-medium">
@@ -461,6 +529,11 @@ const CommunityFares = () => {
                         ) : (
                           <span className="text-muted-foreground"> – </span>
                         )}
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Button variant="ghost" size="icon" onClick={() => isSubscribed ? handleUnsubscribe(fare.from, fare.to) : handleSubscribe(fare.from, fare.to)} disabled={!db || !currentUserId} title={isSubscribed ? 'Unsubscribe' : 'Subscribe'}>
+                            {isSubscribed ? <BellOff className="h-5 w-5 text-primary" /> : <Bell className="h-5 w-5 text-muted-foreground" />}
+                        </Button>
                       </TableCell>
                       <TableCell className={cn("text-center font-bold", score > 0 && "text-green-600", score < 0 && "text-red-600")}>
                         {score}
@@ -514,7 +587,3 @@ const CommunityFares = () => {
 };
 
 export default CommunityFares;
-
-    
-
-    

@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { motion, AnimatePresence } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
-import { Minus, Plus, RefreshCcw } from "lucide-react";
+import { Minus, Plus, RefreshCcw, MessageSquare } from "lucide-react";
+import Link from 'next/link';
 
 const FareCalculator = () => {
   const [farePerPerson, setFarePerPerson] = useState('');
@@ -90,7 +91,7 @@ const FareCalculator = () => {
           </div>
 
           <div>
-            <label htmlFor="amountPaid" className="text-sm font-medium">Money You're Giving ({currencySymbol})</label>
+            <label htmlFor="amountPaid" className="text-sm font-medium">Money Given ({currencySymbol})</label>
             <Input 
               id="amountPaid" 
               type="number" 
@@ -146,7 +147,7 @@ const FareCalculator = () => {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: 10 }}
                   transition={{ duration: 0.3 }}
-                  className="flex-grow"
+                  className="flex-grow space-y-3"
                 >
                   <Card className="bg-gray-800 border-purple-500/50 h-full">
                     <CardContent className="p-4 space-y-3">
@@ -163,6 +164,22 @@ const FareCalculator = () => {
                       )}
                     </CardContent>
                   </Card>
+                   <div className="flex flex-col gap-2">
+                        {totalFare !== null && (
+                            <Button asChild variant="outline">
+                                <Link href={`/message?text=${encodeURIComponent(`Total Fare: ${currencySymbol}${totalFare.toFixed(2)}`)}`}>
+                                    <MessageSquare className="mr-2 h-4 w-4" /> Display Total Fare
+                                </Link>
+                            </Button>
+                        )}
+                        {change !== null && (
+                             <Button asChild variant="outline">
+                                <Link href={`/message?text=${encodeURIComponent(`Change Owed: ${currencySymbol}${change.toFixed(2)}`)}`}>
+                                   <MessageSquare className="mr-2 h-4 w-4" /> Display Change
+                                </Link>
+                            </Button>
+                        )}
+                    </div>
                 </motion.div>
               )}
             </AnimatePresence>

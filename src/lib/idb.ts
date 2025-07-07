@@ -134,6 +134,7 @@ export const clearAllUserPhrases = async (): Promise<void> => {
 export interface DisplayPhrase {
   id: string;
   text: string;
+  pinned?: boolean;
 }
 
 export const saveDisplayPhrase = async (phrase: DisplayPhrase): Promise<void> => {
@@ -142,7 +143,12 @@ export const saveDisplayPhrase = async (phrase: DisplayPhrase): Promise<void> =>
 
 export const getAllDisplayPhrases = async (): Promise<DisplayPhrase[]> => {
     const phrases = await performTransaction(DISPLAY_PHRASES_STORE_NAME, 'readonly', store => store.getAll()) as DisplayPhrase[];
-    return phrases.sort((a,b) => parseInt(b.id) - parseInt(a.id)); // Show newest first
+    // Sort by pinned status first (true comes first), then by creation date descending
+    return phrases.sort((a, b) => {
+        if (a.pinned && !b.pinned) return -1;
+        if (!a.pinned && b.pinned) return 1;
+        return parseInt(b.id) - parseInt(a.id);
+    });
 };
 
 export const deleteDisplayPhrase = async (id: string): Promise<void> => {

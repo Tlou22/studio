@@ -24,43 +24,9 @@ const commonPhrases = [
     "Short Left",
     "Short Right",
     "After Robot",
-    "Stop here, please.",
-    "Please take me to this address.",
-    "Thank you, have a good day!",
-    "I only have cash.",
-    "Can you take me to the airport?",
-    "Go straight.",
-    "Turn left at the next street.",
-    "Turn right at the next corner.",
-    "Is this taxi available?",
-    "How much to...",
-    "Please turn on the meter.",
-    "I am in a hurry.",
-    "Can you drive a bit slower, please?",
-    "Keep the change.",
-    "Do you have change for...",
-    "To the train station, please.",
-    "To the bus terminal, please.",
-    "Please drop me off here.",
-    "Just around the corner is fine.",
-    "Please wait for me.",
-    "I need a receipt, please.",
-    "Can you open the boot?",
-    "Is it okay to eat in the car?",
-    "Can we open a window?",
-    "Please turn the music down.",
-    "Please turn the music up.",
-    "I think we are lost.",
-    "My destination is on the left.",
-    "My destination is on the right.",
-    "Can you take a different route?",
-    "Avoid the highway, please.",
-    "I need to make one more stop.",
-    "Are you the driver I called?",
-    "I'll pay with card.",
-    "To the city center.",
-    "How long will the trip take?",
+    "Please drop me here.",
     "Please stop at the next traffic light.",
+    "Thank you, have a good day!",
 ];
 
 const DisplayMessage = () => {
@@ -150,9 +116,9 @@ const DisplayMessage = () => {
     return (
         <div className="space-y-8">
             {/* Input Section */}
-            <Card className="bg-gray-800/80 border-purple-500/40">
+            <Card>
                 <CardHeader>
-                    <CardTitle className="text-xl text-purple-300">Your Message</CardTitle>
+                    <CardTitle className="text-xl">Your Message</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <Textarea
@@ -165,14 +131,12 @@ const DisplayMessage = () => {
                         <Button
                             onClick={handleSaveCurrentPhrase}
                             disabled={!message.trim()}
-                            variant="secondary"
                         >
-                            <Save className="mr-2" /> Save as a Quick Phrase
+                            <Save className="mr-2 h-4 w-4" /> Save as a Quick Phrase
                         </Button>
                         <Button
                             onClick={() => setIsDisplaying(true)}
                             disabled={!message.trim()}
-                            className="bg-green-600 hover:bg-green-700"
                         >
                             Display on Screen
                         </Button>
@@ -182,13 +146,12 @@ const DisplayMessage = () => {
 
             {/* Common Phrases Section */}
             <div className="space-y-4">
-                <h3 className="text-xl font-semibold text-purple-400">Common Phrases</h3>
+                <h3 className="text-xl font-semibold">Common Phrases</h3>
                 <div className="flex flex-wrap gap-2">
                     {commonPhrases.map((phrase, index) => (
                         <Button
                             key={index}
                             variant="outline"
-                            className="bg-indigo-600 border-indigo-500 hover:bg-indigo-700"
                             onClick={() => setMessage(phrase)}
                         >
                             {phrase}
@@ -199,23 +162,23 @@ const DisplayMessage = () => {
 
             {/* Saved Phrases Section */}
             <div className="space-y-4">
-                <h3 className="text-xl font-semibold text-purple-400">Your Saved Phrases</h3>
+                <h3 className="text-xl font-semibold">Your Saved Phrases</h3>
                 {savedPhrases.length > 0 ? (
                     <div className="space-y-2">
                         {savedPhrases.map((phrase) => (
                             <div
                                 key={phrase.id}
-                                className="group flex items-center justify-between gap-2 rounded-lg bg-card p-3 transition-colors hover:bg-gray-800"
+                                className="group flex items-center justify-between gap-2 rounded-lg bg-card p-3 transition-colors hover:bg-accent"
                             >
                                 <p
-                                    className="flex-grow cursor-pointer text-gray-300 group-hover:text-white"
+                                    className="flex-grow cursor-pointer"
                                     onClick={() => setMessage(phrase.text)}
                                 >
                                     {phrase.text}
                                 </p>
                                 <AlertDialog>
                                     <AlertDialogTrigger asChild>
-                                        <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-red-400 opacity-50 group-hover:opacity-100">
+                                        <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-muted-foreground opacity-50 group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive">
                                             <Trash2 className="h-4 w-4" />
                                         </Button>
                                     </AlertDialogTrigger>
@@ -228,7 +191,7 @@ const DisplayMessage = () => {
                                         </AlertDialogHeader>
                                         <AlertDialogFooter>
                                             <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                            <AlertDialogAction className="bg-red-700 hover:bg-red-800" onClick={() => handleDeletePhrase(phrase.id, phrase.text)}>
+                                            <AlertDialogAction className="bg-destructive hover:bg-destructive/90" onClick={() => handleDeletePhrase(phrase.id, phrase.text)}>
                                                 Delete
                                             </AlertDialogAction>
                                         </AlertDialogFooter>

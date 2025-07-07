@@ -33,7 +33,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import *s idb from '@/lib/idb';
+import * as idb from '@/lib/idb';
 
 const phrases = [
   { id: "short-right", text: "Short Right", iconSrc: "/assets/short_right.png", audioSrc: "/audio/short_right.mp3" },
@@ -488,5 +488,3 @@ const VoiceSigns = () => {
 };
 
 export default VoiceSigns;
-
-    

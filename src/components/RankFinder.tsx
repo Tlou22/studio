@@ -161,7 +161,7 @@ const RankFinder = () => {
                     { name: "Cape Town Station Deck", lat: -33.9213, lng: 18.4255 },
                     { name: "Gugulethu Taxi Rank", lat: -33.9800, lng: 18.5710 },
                     { name: "Centurion Taxi Rank", lat: -25.8600, lng: 28.1870 },
-                    { name: "Kaalfontein Taxi Rank", lat: -25.9984, lng: 28.1969 },
+                    { name: "Kaalfontein Taxi Rank (Hatchet Fish St)", lat: -26.0028, lng: 28.1953 },
                 ];
 
                 const existingSeedsQuery = query(collection(db, "communityFares"), where("ownerId", "==", "system_seed"));
@@ -618,27 +618,4 @@ const RankFinder = () => {
                                                     <AlertDialogHeader>
                                                         <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                                                         <AlertDialogDescription>This will permanently delete your rank submission for "{rank.name}". This action cannot be undone.</AlertDialogDescription>
-                                                    </AlertDialogHeader>
-                                                    <AlertDialogFooter>
-                                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                        <AlertDialogAction className={buttonVariants({ variant: "destructive" })} onClick={() => handleDelete(rank.docIdToDelete)}>
-                                                            Delete
-                                                        </AlertDialogAction>
-                                                    </AlertDialogFooter>
-                                                </AlertDialogContent>
-                                            </AlertDialog>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        ) : (
-                            <p className="text-muted-foreground text-center py-4">You haven't submitted any ranks yet.</p>
-                        )}
-                    </CardContent>
-                </Card>
-            </div>
-        </div>
-    );
-};
-
-export default RankFinder;
+                                                    </Aler

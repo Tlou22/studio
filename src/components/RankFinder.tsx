@@ -471,7 +471,7 @@ const RankFinder = () => {
                                         </div>
                                     ) : <p className="text-sm text-muted-foreground mt-2">No specific routes submitted from this rank yet.</p>}
                                     <Button asChild size="sm" variant="outline" className="w-full">
-                                        <a href={`https://www.google.com/maps/search/?api=1&query=${selectedRank.lat},${selectedRank.lng}`} rel="noopener noreferrer">
+                                        <a href={`https://maps.google.com/?q=${selectedRank.lat},${selectedRank.lng}`} target="_blank" rel="noopener noreferrer">
                                             <ArrowUpRight className="mr-2 h-4 w-4" /> View in Maps
                                         </a>
                                     </Button>
@@ -618,4 +618,27 @@ const RankFinder = () => {
                                                     <AlertDialogHeader>
                                                         <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                                                         <AlertDialogDescription>This will permanently delete your rank submission for "{rank.name}". This action cannot be undone.</AlertDialogDescription>
-                                                    </Aler
+                                                    </AlertDialogHeader>
+                                                    <AlertDialogFooter>
+                                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                        <AlertDialogAction className={buttonVariants({ variant: "destructive" })} onClick={() => handleDelete(rank.docIdToDelete)}>
+                                                            Delete
+                                                        </AlertDialogAction>
+                                                    </AlertDialogFooter>
+                                                </AlertDialogContent>
+                                            </AlertDialog>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <p className="text-muted-foreground text-center py-4">You have not submitted any ranks yet.</p>
+                        )}
+                    </CardContent>
+                </Card>
+            </div>
+        </div>
+    );
+};
+
+export default RankFinder;

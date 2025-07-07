@@ -6,7 +6,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import dynamic from 'next/dynamic';
-import { db, getAuthenticatedUser } from '@/lib/firebase';
+import { db, getAuthenticatedUser, getFcmToken } from '@/lib/firebase';
 import { collection, addDoc, query, orderBy, onSnapshot, doc, updateDoc, serverTimestamp, deleteDoc, runTransaction, where } from "firebase/firestore";
 import { useSettings } from '@/context/SettingsContext';
 
@@ -252,11 +252,20 @@ const CommunityFares = () => {
     if (subscriptions.has(routeKey)) return;
 
     try {
+        const token = await getFcmToken();
+        if (!token) {
+            toast({
+                title: "Notifications Disabled",
+                description: "You've subscribed, but we couldn't enable push notifications. You can grant permission in your browser settings.",
+                duration: 7000
+            });
+        }
         await addDoc(collection(db, "subscriptions"), {
             userId: currentUserId,
             from: fromLower,
             to: toLower,
-            createdAt: serverTimestamp()
+            createdAt: serverTimestamp(),
+            fcmToken: token || null
         });
         toast({ variant: "success", title: "Subscribed!", description: `You'll be notified of new fares for this route.`});
     } catch (error) {

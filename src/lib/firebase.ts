@@ -81,11 +81,10 @@ export async function getFcmToken(): Promise<string | null> {
     try {
         const permission = await Notification.requestPermission();
         if (permission === 'granted') {
-            const token = await getToken(messaging, { 
-                // IMPORTANT: Replace this with your VAPID key from the Firebase Console
-                // Go to Project Settings -> Cloud Messaging -> Web configuration -> Web Push certificates
-                vapidKey: 'YOUR_VAPID_KEY_FROM_FIREBASE_CONSOLE' 
-            });
+            // For simplicity in this environment, we are not requiring a VAPID key.
+            // For a production deployment, you would generate a key in the
+            // Firebase Console (Project Settings > Cloud Messaging) and pass it here.
+            const token = await getToken(messaging);
             return token;
         } else {
             console.log('Notification permission was not granted.');

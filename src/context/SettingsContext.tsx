@@ -35,6 +35,8 @@ interface SettingsContextType {
   isAlerting: boolean;
   setIsAlerting: (isAlerting: boolean) => void;
   hasLocationPermission: boolean | null;
+  alertRadius: number;
+  setAlertRadius: (radius: number) => void;
 }
 
 const currencySymbols: { [key in Currency]: string } = {
@@ -89,8 +91,6 @@ const currencySymbols: { [key in Currency]: string } = {
 
 const SettingsContext = createContext<SettingsContextType | undefined>(undefined);
 
-const ALERT_DISTANCE_METERS = 400;
-
 export const SettingsProvider = ({ children }: { children: ReactNode }) => {
   const [currency, setCurrencyState] = useState<Currency>('ZAR');
   const [theme, setThemeState] = useState<Theme>('dark');
@@ -101,6 +101,7 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
   const [reminderDistance, setReminderDistance] = useState<number | null>(null);
   const [isAlerting, setIsAlerting] = useState(false);
   const [hasLocationPermission, setHasLocationPermission] = useState<boolean | null>(null);
+  const [alertRadius, setAlertRadiusState] = useState(400);
   const positionWatcher = useRef<number | null>(null);
   const { toast } = useToast();
 
@@ -125,24 +126,14 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
         const dist = getDistance(newPosition.lat, newPosition.lng, reminderDestination.lat, reminderDestination.lng);
         setReminderDistance(dist);
         
-        if (dist <= ALERT_DISTANCE_METERS && !isAlerting) {
+        if (dist <= alertRadius && !isAlerting) {
             setIsAlerting(true);
-
-            // Fire a system notification if permission has been granted.
-            // This is designed to work even if the app is minimized.
             if ('Notification' in window && Notification.permission === 'granted') {
-                // The `vibrate` and `requireInteraction` properties are key
-                // for making this feel like an alarm in the background.
-                // Looping audio is not reliably supported by browsers for notifications.
                 new Notification("Approaching Drop-Off!", {
                     body: `You're almost at ${reminderDestination.name}.`,
                     icon: '/assets/logo.png',
-                    // A more insistent vibration pattern
                     vibrate: [400, 200, 400, 200, 400],
-                    // Makes the notification sticky until the user interacts with it.
                     requireInteraction: true,
-                    // Give the notification a tag so it can be managed if needed,
-                    // and prevents multiple notifications from stacking up.
                     tag: 'dropoff-alert',
                 });
             }
@@ -162,10 +153,9 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
     );
 
     return () => stopWatching();
-  }, [reminderDestination, stopWatching, toast, hasLocationPermission, isAlerting]);
+  }, [reminderDestination, stopWatching, toast, hasLocationPermission, isAlerting, alertRadius]);
 
   const setReminderDestination = (destination: ReminderDestination | null) => {
-    // When destination is cleared, also reset alerting state
     if (destination === null) {
       setIsAlerting(false);
     }
@@ -187,6 +177,10 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
         } else {
             setThemeState('light');
         }
+      }
+      const storedRadius = localStorage.getItem('taxi_wav_alert_radius');
+      if (storedRadius) {
+        setAlertRadiusState(parseInt(storedRadius, 10));
       }
     } catch (error) {
       console.warn("Could not read settings from localStorage", error);
@@ -228,6 +222,15 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
   const toggleTheme = useCallback(() => {
     setThemeState((prevTheme) => (prevTheme === 'light' ? 'dark' : 'light'));
   }, []);
+
+  const setAlertRadius = useCallback((newRadius: number) => {
+    try {
+        setAlertRadiusState(newRadius);
+        localStorage.setItem('taxi_wav_alert_radius', String(newRadius));
+    } catch(error) {
+        console.warn("Could not save alert radius to localStorage", error);
+    }
+  }, []);
   
   const value = useMemo(() => ({ 
     currency, 
@@ -242,9 +245,12 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
     isAlerting,
     setIsAlerting,
     hasLocationPermission,
+    alertRadius,
+    setAlertRadius,
   }), [
     currency, currencySymbol, setCurrency, getCurrencySymbol, theme, toggleTheme,
-    reminderDestination, reminderDistance, isAlerting, hasLocationPermission
+    reminderDestination, reminderDistance, isAlerting, hasLocationPermission,
+    alertRadius, setAlertRadius
   ]);
 
   return (

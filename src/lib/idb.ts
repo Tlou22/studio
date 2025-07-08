@@ -6,7 +6,6 @@ const STORE_NAME = 'customRecordings';
 const USER_PHRASES_STORE_NAME = 'userPhrases';
 const DISPLAY_PHRASES_STORE_NAME = 'displayPhrases';
 const DISPLAY_CATEGORIES_STORE_NAME = 'displayCategories';
-const FAVORITE_LOCATIONS_STORE_NAME = 'favoriteLocations';
 const DB_VERSION = 6;
 
 let db: IDBDatabase | null = null;
@@ -58,9 +57,6 @@ const openDB = (): Promise<IDBDatabase> => {
       }
       if (!dbInstance.objectStoreNames.contains(DISPLAY_CATEGORIES_STORE_NAME)) {
         dbInstance.createObjectStore(DISPLAY_CATEGORIES_STORE_NAME, { keyPath: 'id' });
-      }
-      if (!dbInstance.objectStoreNames.contains(FAVORITE_LOCATIONS_STORE_NAME)) {
-        dbInstance.createObjectStore(FAVORITE_LOCATIONS_STORE_NAME, { keyPath: 'id' });
       }
 
       if (transaction) {
@@ -186,7 +182,7 @@ export const getAllDisplayCategories = async (): Promise<DisplayCategory[]> => {
     return categories.sort((a,b) => a.name.localeCompare(b.name));
 };
 
-export const deleteDisplayCategory = async (id: string): Promise<void> => {
+export const deleteDisplayCategory = async (id: string, name: string): Promise<void> => {
     const db = await openDB();
     const transaction = db.transaction([DISPLAY_PHRASES_STORE_NAME, DISPLAY_CATEGORIES_STORE_NAME], 'readwrite');
     
@@ -212,28 +208,6 @@ export const deleteDisplayCategory = async (id: string): Promise<void> => {
         transaction.oncomplete = () => resolve();
         transaction.onerror = () => reject(transaction.error);
     });
-};
-
-// --- Favorite Locations Functions ---
-
-export interface FavoriteLocation {
-  id: string;
-  name: string;
-  lat: number;
-  lng: number;
-}
-
-export const saveFavoriteLocation = async (location: FavoriteLocation): Promise<void> => {
-  await performTransaction(FAVORITE_LOCATIONS_STORE_NAME, 'readwrite', stores => stores[0].put(location));
-};
-
-export const getAllFavoriteLocations = async (): Promise<FavoriteLocation[]> => {
-    const locations = await performTransaction(FAVORITE_LOCATIONS_STORE_NAME, 'readonly', stores => stores[0].getAll()) as FavoriteLocation[];
-    return locations.sort((a,b) => a.name.localeCompare(b.name));
-};
-
-export const deleteFavoriteLocation = async (id: string): Promise<void> => {
-    await performTransaction(FAVORITE_LOCATIONS_STORE_NAME, 'readwrite', stores => stores[0].delete(id));
 };
 
 // --- Batch Operations ---

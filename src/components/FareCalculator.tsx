@@ -95,6 +95,8 @@ const FareCalculator = () => {
     }
   };
 
+  const denominations = [10, 20, 50, 100, 200];
+
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -130,6 +132,25 @@ const FareCalculator = () => {
               disabled={isCalculated}
               className={cn("mt-1", errors.paid && "ring-2 ring-offset-2 ring-destructive focus-visible:ring-destructive")}
             />
+            <div className="flex flex-wrap gap-2 mt-2">
+              {denominations.map((denom) => (
+                <Button
+                  key={denom}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isCalculated}
+                  onClick={() => {
+                      setAmountPaid(String(denom));
+                      if (errors.paid) setErrors(p => ({ ...p, paid: false }));
+                      if (navigator.vibrate) navigator.vibrate(50);
+                  }}
+                  className="flex-grow sm:flex-grow-0"
+                >
+                  {currencySymbol}{denom}
+                </Button>
+              ))}
+            </div>
           </div>
 
            <div>

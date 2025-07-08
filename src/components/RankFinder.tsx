@@ -97,36 +97,83 @@ const RankFinder = () => {
             const faresData: any[] = [];
             querySnapshot.forEach((doc) => faresData.push({ id: doc.id, ...doc.data() }));
 
-            const rankMap = new Map<string, Rank>();
-
+            // Group all submissions by their physical location
+            const locationGroups = new Map<string, any[]>();
             for (const fare of faresData) {
                 if (!fare.lat || !fare.lng || !fare.notes || !fare.ownerId) continue;
                 const rankIdentifier = `${fare.lat.toFixed(4)},${fare.lng.toFixed(4)}`;
-                
-                if (!rankMap.has(rankIdentifier)) {
-                    rankMap.set(rankIdentifier, {
-                        id: rankIdentifier,
-                        name: fare.notes,
-                        lat: fare.lat,
-                        lng: fare.lng,
-                        routes: [],
-                        sourceDocs: [],
-                    });
+                if (!locationGroups.has(rankIdentifier)) {
+                    locationGroups.set(rankIdentifier, []);
                 }
-                
-                const rank = rankMap.get(rankIdentifier)!;
-                
-                rank.sourceDocs.push({
-                    docId: fare.id,
-                    ownerId: fare.ownerId,
-                    isRankSubmission: fare.to === 'N/A',
-                    score: fare.score || 0,
-                    createdAt: fare.createdAt,
-                });
+                locationGroups.get(rankIdentifier)!.push(fare);
+            }
 
-                if(fare.to && fare.fare > 0 && fare.to !== 'N/A'){
-                    rank.routes.push({ to: fare.to, fare: fare.fare });
+            const rankMap = new Map<string, Rank>();
+            
+            // Process each location group to create a single, consolidated rank
+            for (const [rankIdentifier, docs] of locationGroups.entries()) {
+                // Determine the best name for this rank based on submissions
+                const nameCounts = new Map<string, { count: number, score: number }>();
+                for (const doc of docs) {
+                    if (!doc.notes) continue;
+                    if (!nameCounts.has(doc.notes)) {
+                        nameCounts.set(doc.notes, { count: 0, score: 0 });
+                    }
+                    const entry = nameCounts.get(doc.notes)!;
+                    entry.count++;
+                    entry.score += (doc.score || 0);
                 }
+
+                if (nameCounts.size === 0) continue; // No valid names for this group
+
+                let canonicalName = "";
+                let maxCount = 0;
+                let maxScore = -Infinity;
+
+                for (const [name, { count, score }] of nameCounts.entries()) {
+                    if (count > maxCount) {
+                        maxCount = count;
+                        maxScore = score;
+                        canonicalName = name;
+                    } else if (count === maxCount) {
+                        if (score > maxScore) {
+                            maxScore = score;
+                            canonicalName = name;
+                        }
+                    }
+                }
+                
+                // All docs in this group share the same lat/lng
+                const representativeDoc = docs[0];
+
+                const consolidatedRank: Rank = {
+                    id: rankIdentifier,
+                    name: canonicalName,
+                    lat: representativeDoc.lat,
+                    lng: representativeDoc.lng,
+                    routes: [],
+                    sourceDocs: [],
+                };
+
+                // Aggregate routes and source documents
+                for (const doc of docs) {
+                    consolidatedRank.sourceDocs.push({
+                        docId: doc.id,
+                        ownerId: doc.ownerId,
+                        isRankSubmission: doc.to === 'N/A',
+                        score: doc.score || 0,
+                        createdAt: doc.createdAt,
+                    });
+
+                    // Only add valid routes from community fares
+                    if (doc.to && doc.fare > 0 && doc.to !== 'N/A') {
+                        // Avoid duplicate routes
+                        if (!consolidatedRank.routes.some(r => r.to === doc.to && r.fare === doc.fare)) {
+                            consolidatedRank.routes.push({ to: doc.to, fare: doc.fare });
+                        }
+                    }
+                }
+                rankMap.set(rankIdentifier, consolidatedRank);
             }
             
             setRanks(Array.from(rankMap.values()));

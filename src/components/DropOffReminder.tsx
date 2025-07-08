@@ -21,7 +21,12 @@ import {
     DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from '@/components/ui/input';
-import * as idb from '@/lib/idb';
+import { 
+    type FavoriteLocation,
+    getAllFavoriteLocations,
+    saveFavoriteLocation,
+    deleteFavoriteLocation
+} from '@/lib/idb';
 
 
 const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffMapPicker'), {
@@ -43,13 +48,13 @@ const DropOffReminder = () => {
     const [isMapsEnabled, setIsMapsEnabled] = useState<boolean | null>(null);
     const [notificationPermission, setNotificationPermission] = useState<NotificationPermission | null>(null);
     const { toast } = useToast();
-    const [favorites, setFavorites] = useState<idb.FavoriteLocation[]>([]);
+    const [favorites, setFavorites] = useState<FavoriteLocation[]>([]);
     const [isSaveFavoriteOpen, setIsSaveFavoriteOpen] = useState(false);
     const [favoriteName, setFavoriteName] = useState("");
 
     const loadFavorites = useCallback(async () => {
         try {
-            const favs = await idb.getAllFavoriteLocations();
+            const favs = await getAllFavoriteLocations();
             setFavorites(favs);
         } catch (e) {
             console.error("Could not load favorites:", e);
@@ -82,7 +87,7 @@ const DropOffReminder = () => {
         });
     };
     
-    const handleSetDestinationFromFavorite = (fav: idb.FavoriteLocation) => {
+    const handleSetDestinationFromFavorite = (fav: FavoriteLocation) => {
         handleSetDestination({ lat: fav.lat, lng: fav.lng, name: fav.name });
     };
 
@@ -121,7 +126,7 @@ const DropOffReminder = () => {
             return;
         }
 
-        const newFavorite: idb.FavoriteLocation = {
+        const newFavorite: FavoriteLocation = {
             id: Date.now().toString(),
             name: favoriteName.trim(),
             lat: reminderDestination.lat,
@@ -129,7 +134,7 @@ const DropOffReminder = () => {
         };
 
         try {
-            await idb.saveFavoriteLocation(newFavorite);
+            await saveFavoriteLocation(newFavorite);
             toast({ variant: "success", title: "Favorite Saved!", description: `"${newFavorite.name}" has been added.` });
             setFavoriteName("");
             setIsSaveFavoriteOpen(false);
@@ -142,7 +147,7 @@ const DropOffReminder = () => {
     
     const handleDeleteFavorite = async (id: string) => {
         try {
-            await idb.deleteFavoriteLocation(id);
+            await deleteFavoriteLocation(id);
             toast({ title: "Favorite Removed" });
             loadFavorites();
         } catch(e) {

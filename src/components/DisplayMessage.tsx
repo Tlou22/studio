@@ -51,7 +51,7 @@ import {
     AccordionItem,
     AccordionTrigger,
 } from "@/components/ui/accordion";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { Label } from '@/components/ui/label';
@@ -346,12 +346,12 @@ function DisplayMessageContent() {
 
             <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="Search phrases..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-10" />
+                <Input placeholder="Search all phrases..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-10" />
             </div>
             
             {filteredCommonPhrases.length > 0 && !searchTerm && (
                 <div className="space-y-4">
-                    <h3 className="text-xl font-semibold">Common Phrases</h3>
+                    <h3 className="text-xl font-semibold">Quick Phrases</h3>
                     <div className="flex flex-wrap gap-2">{filteredCommonPhrases.map((phrase, index) => (<Button key={index} variant="outline" onClick={() => handlePhraseClick(phrase)}>{phrase}</Button>))}</div>
                 </div>
             )}
@@ -359,7 +359,7 @@ function DisplayMessageContent() {
             {/* SAVED PHRASES SECTION */}
             <div className="space-y-4">
                 <div className="flex justify-between items-center">
-                    <h3 className="text-xl font-semibold">Your Saved Phrases</h3>
+                    <h3 className="text-xl font-semibold">My Saved Phrases</h3>
                     <div className="flex gap-2">
                         <Button variant="outline" onClick={toggleSelectionMode}>{isSelectionMode ? 'Cancel' : 'Manage'}</Button>
                         <Button onClick={() => handleOpenPhraseModal(null)}><PlusCircle className="mr-2 h-4 w-4"/> Add Phrase</Button>
@@ -474,3 +474,5 @@ const DisplayMessage = () => (
 );
 
 export default DisplayMessage;
+
+    

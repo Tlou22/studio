@@ -196,10 +196,11 @@ const RankFinder = () => {
         fetchRanks();
     }, [fetchRanks]);
     
-    useEffect(() => {
+     useEffect(() => {
         const seedDatabase = async () => {
             if (!db) return;
             try {
+                // The canonical list of seed ranks.
                 const seedRanks = [
                     { name: "Bree Street Taxi Rank", lat: -26.2045, lng: 28.0353 },
                     { name: "Noord Street Taxi Rank", lat: -26.1996, lng: 28.0468 },
@@ -208,36 +209,58 @@ const RankFinder = () => {
                     { name: "Cape Town Station Deck", lat: -33.9213, lng: 18.4255 },
                     { name: "Gugulethu Taxi Rank", lat: -33.9800, lng: 18.5710 },
                     { name: "Centurion Taxi Rank", lat: -25.8600, lng: 28.1870 },
-                    { name: "Kaalfontein Taxi Rank (Hatchet Fish St)", lat: -26.0028, lng: 28.1953 },
+                    { name: "Kaalfontein Taxi Rank (Angelfish Dr)", lat: -26.0028, lng: 28.1953 },
                 ];
 
                 const existingSeedsQuery = query(collection(db, "communityFares"), where("ownerId", "==", "system_seed"));
                 const existingSeedsSnapshot = await getDocs(existingSeedsQuery);
-                const existingRankNames = new Set(existingSeedsSnapshot.docs.map(doc => doc.data().notes));
+                const existingDocsMap = new Map(existingSeedsSnapshot.docs.map(doc => [doc.data().notes, doc]));
+                const seedRanksMap = new Map(seedRanks.map(rank => [rank.name, rank]));
+                
+                const batch = writeBatch(db);
+                let changesMade = false;
 
-                const newRanksToAdd = seedRanks.filter(rank => !existingRankNames.has(rank.name));
-
-                if (newRanksToAdd.length > 0) {
-                    toast({
-                        variant: "success",
-                        title: "Updating Map",
-                        description: `Adding ${newRanksToAdd.length} new taxi rank(s) to the map.`
-                    });
-
-                    const batch = writeBatch(db);
-                    newRanksToAdd.forEach(rank => {
+                // 1. Update existing or add new ranks
+                for (const rank of seedRanks) {
+                    const existingDoc = existingDocsMap.get(rank.name);
+                    if (existingDoc) {
+                        const data = existingDoc.data();
+                        // Check if location is different and update if needed
+                        if (data.lat.toFixed(4) !== rank.lat.toFixed(4) || data.lng.toFixed(4) !== rank.lng.toFixed(4)) {
+                            batch.update(existingDoc.ref, { lat: rank.lat, lng: rank.lng });
+                            changesMade = true;
+                        }
+                    } else {
+                        // Add new rank
                         const docRef = doc(collection(db, "communityFares"));
                         batch.set(docRef, {
                             from: rank.name, notes: rank.name, to: 'N/A', fare: 0,
                             lat: rank.lat, lng: rank.lng, ownerId: 'system_seed',
                             createdAt: serverTimestamp(), upvotes: 1, downvotes: 0, score: 1,
                         });
-                    });
+                        changesMade = true;
+                    }
+                }
+                
+                // 2. Delete old ranks that are no longer in our canonical seed list
+                for (const [name, doc] of existingDocsMap.entries()) {
+                    if (!seedRanksMap.has(name)) {
+                        batch.delete(doc.ref);
+                        changesMade = true;
+                    }
+                }
+
+                if (changesMade) {
                     await batch.commit();
-                    fetchRanks();
+                    toast({
+                        variant: "success",
+                        title: "Map Synced",
+                        description: "The rank data has been updated."
+                    });
+                    fetchRanks(); // Refresh the ranks list after changes
                 }
             } catch (error) {
-                console.error("Error during database seed check:", error);
+                console.error("Error during database seed sync:", error);
             }
         };
         seedDatabase();
@@ -662,8 +685,7 @@ const RankFinder = () => {
                                                     </Button>
                                                 </AlertDialogTrigger>
                                                 <AlertDialogContent>
-                                                    <AlertDialogHeader>
-                                                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                    <AlertDialogHeader><AlertDialogTitle>Are you sure?</AlertDialogTitle>
                                                         <AlertDialogDescription>This will permanently delete your rank submission for "{rank.name}". This action cannot be undone.</AlertDialogDescription>
                                                     </AlertDialogHeader>
                                                     <AlertDialogFooter>

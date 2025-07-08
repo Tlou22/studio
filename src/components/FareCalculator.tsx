@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useSettings } from '@/context/SettingsContext';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
 import { Minus, Plus, RefreshCcw, MessageSquare } from "lucide-react";
 import Link from 'next/link';
+import { cn } from '@/lib/utils';
 
 const FareCalculator = () => {
   const [farePerPerson, setFarePerPerson] = useState('');
@@ -20,20 +21,33 @@ const FareCalculator = () => {
   const [change, setChange] = useState<number | null>(null);
 
   const [isCalculated, setIsCalculated] = useState(false);
+  const [errors, setErrors] = useState<{ fare?: boolean; paid?: boolean }>({});
 
   const { currencySymbol } = useSettings();
   const { toast } = useToast();
+  const successSoundRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+        successSoundRef.current = new Audio('/audio/cash.mp3');
+        // Preload the audio
+        successSoundRef.current.load();
+    }
+  }, []);
 
   const handleCalculate = () => {
+    setErrors({});
     const fare = parseFloat(farePerPerson);
     const paid = parseFloat(amountPaid);
 
     if (isNaN(fare) || fare <= 0) {
       toast({ title: "Invalid Fare", description: "Please enter a positive fare per person.", variant: "destructive" });
+      setErrors({ fare: true });
       return;
     }
     if (isNaN(paid) || paid <= 0) {
       toast({ title: "Invalid Amount", description: "Please enter a positive amount paid.", variant: "destructive" });
+      setErrors({ paid: true });
       return;
     }
 
@@ -45,6 +59,7 @@ const FareCalculator = () => {
         description: `The amount paid (${currencySymbol}${paid.toFixed(2)}) is less than the total fare (${currencySymbol}${calculatedTotal.toFixed(2)}).`,
         variant: "destructive"
       });
+      setErrors({ paid: true });
       setTotalFare(calculatedTotal);
       setChange(null);
       setIsCalculated(false);
@@ -55,6 +70,10 @@ const FareCalculator = () => {
     setTotalFare(calculatedTotal);
     setChange(calculatedChange);
     setIsCalculated(true);
+    
+    if (successSoundRef.current) {
+        successSoundRef.current.play().catch(e => console.error("Could not play sound:", e));
+    }
     if (navigator.vibrate) {
       navigator.vibrate(200);
     }
@@ -66,10 +85,14 @@ const FareCalculator = () => {
     setNumPeople(1);
     setTotalFare(null);
     setChange(null);
+    setErrors({});
   };
   
   const handlePeopleChange = (amount: number) => {
     setNumPeople(prev => Math.max(1, prev + amount));
+    if (navigator.vibrate) {
+      navigator.vibrate(50);
+    }
   };
 
   return (
@@ -84,9 +107,12 @@ const FareCalculator = () => {
               type="number" 
               placeholder="e.g., 15.50"
               value={farePerPerson}
-              onChange={(e) => setFarePerPerson(e.target.value)}
+              onChange={(e) => {
+                setFarePerPerson(e.target.value);
+                if (errors.fare) setErrors(p => ({ ...p, fare: false }));
+              }}
               disabled={isCalculated}
-              className="mt-1"
+              className={cn("mt-1", errors.fare && "ring-2 ring-offset-2 ring-destructive focus-visible:ring-destructive")}
             />
           </div>
 
@@ -97,9 +123,12 @@ const FareCalculator = () => {
               type="number" 
               placeholder="e.g., 50.00"
               value={amountPaid}
-              onChange={(e) => setAmountPaid(e.target.value)}
+              onChange={(e) => {
+                setAmountPaid(e.target.value);
+                if (errors.paid) setErrors(p => ({ ...p, paid: false }));
+              }}
               disabled={isCalculated}
-              className="mt-1"
+              className={cn("mt-1", errors.paid && "ring-2 ring-offset-2 ring-destructive focus-visible:ring-destructive")}
             />
           </div>
 
@@ -153,13 +182,27 @@ const FareCalculator = () => {
                     <CardContent className="p-4 space-y-3">
                       <div className="flex justify-between items-center text-lg">
                         <span className="font-medium text-gray-300">Total Fare:</span>
-                        <span className="font-bold text-xl text-purple-400">{currencySymbol}{totalFare?.toFixed(2) ?? '0.00'}</span>
+                        <motion.div
+                            key={`total-${totalFare}`}
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.3 }}
+                        >
+                            <span className="font-bold text-xl text-purple-400">{currencySymbol}{totalFare?.toFixed(2) ?? '0.00'}</span>
+                        </motion.div>
                       </div>
                       
                       {change !== null && (
                         <div className="flex justify-between items-center text-lg border-t border-gray-700 pt-3">
                           <span className="font-medium text-gray-300">Change Owed:</span>
-                          <span className="font-bold text-xl text-green-400">{currencySymbol}{change.toFixed(2)}</span>
+                           <motion.div
+                              key={`change-${change}`}
+                              initial={{ opacity: 0, y: 10 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              transition={{ duration: 0.3, delay: 0.1 }}
+                          >
+                            <span className="font-bold text-xl text-green-400">{currencySymbol}{change.toFixed(2)}</span>
+                          </motion.div>
                         </div>
                       )}
                     </CardContent>

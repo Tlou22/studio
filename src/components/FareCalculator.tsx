@@ -119,7 +119,7 @@ const FareCalculator = () => {
           </div>
 
           <div>
-            <label htmlFor="amountPaid" className="text-sm font-medium">Money Given ({currencySymbol})</label>
+            <label htmlFor="amountPaid" className="text-sm font-medium">Amount Paid by Passenger ({currencySymbol})</label>
             <Input 
               id="amountPaid" 
               type="number" 

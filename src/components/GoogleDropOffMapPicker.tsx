@@ -1,10 +1,10 @@
 
 'use client';
 
-import { GoogleMap, Marker, Autocomplete, TrafficLayer } from '@react-google-maps/api';
+import { GoogleMap, Marker, Autocomplete } from '@react-google-maps/api';
 import { useState, useCallback, useRef } from 'react';
 import { Button } from './ui/button';
-import { MapPin, Loader2, Satellite, TrafficCone, Map as MapIcon } from 'lucide-react';
+import { MapPin, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from './ui/input';
 import { useGoogleMapsApi } from '@/context/GoogleMapsApiContext';
@@ -32,8 +32,6 @@ const GoogleDropOffMapPicker = ({ onLocationSelect }: GoogleDropOffMapPickerProp
   const [markerName, setMarkerName] = useState('Selected Location');
   const [center, setCenter] = useState(defaultCenter);
   const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(null);
-  const [mapTypeId, setMapTypeId] = useState<google.maps.MapTypeId>(google.maps.MapTypeId.ROADMAP);
-  const [showTraffic, setShowTraffic] = useState(false);
 
   const onLoad = useCallback((mapInstance: google.maps.Map) => {
     setMap(mapInstance);
@@ -141,25 +139,6 @@ const GoogleDropOffMapPicker = ({ onLocationSelect }: GoogleDropOffMapPickerProp
             <Input type="text" placeholder="Search for an address..." className="w-full shadow-md"/>
         </Autocomplete>
       </div>
-      <div className="absolute top-3 right-3 z-10 flex flex-col gap-2">
-        <Button
-            variant="secondary"
-            size="icon"
-            onClick={() => setMapTypeId(prev => prev === google.maps.MapTypeId.ROADMAP ? google.maps.MapTypeId.HYBRID : google.maps.MapTypeId.ROADMAP)}
-            title={mapTypeId === google.maps.MapTypeId.ROADMAP ? 'Show Satellite View' : 'Show Map View'}
-        >
-            {mapTypeId === google.maps.MapTypeId.ROADMAP ? <Satellite /> : <MapIcon />}
-        </Button>
-        <Button
-            variant={showTraffic ? "default" : "secondary"}
-            size="icon"
-            onClick={() => setShowTraffic(prev => !prev)}
-            title={showTraffic ? 'Hide Traffic' : 'Show Traffic'}
-        >
-            <TrafficCone />
-        </Button>
-      </div>
-
       <GoogleMap
         mapContainerStyle={containerStyle}
         center={center}
@@ -171,10 +150,8 @@ const GoogleDropOffMapPicker = ({ onLocationSelect }: GoogleDropOffMapPickerProp
             streetViewControl: false,
             mapTypeControl: false,
         }}
-        mapTypeId={mapTypeId}
       >
         {marker && <Marker position={marker} />}
-        {showTraffic && <TrafficLayer />}
       </GoogleMap>
       <div className="flex justify-between items-center p-4 bg-background border-t">
         <p className="text-sm text-muted-foreground truncate flex-1 pr-4">

@@ -209,7 +209,6 @@ const RankFinder = () => {
                     { name: "Cape Town Station Deck", lat: -33.9213, lng: 18.4255 },
                     { name: "Gugulethu Taxi Rank", lat: -33.9800, lng: 18.5710 },
                     { name: "Centurion Taxi Rank", lat: -25.8600, lng: 28.1870 },
-                    { name: "Kaalfontein Taxi Rank (Angelfish Dr)", lat: -26.0028, lng: 28.1953 },
                 ];
 
                 const existingSeedsQuery = query(collection(db, "communityFares"), where("ownerId", "==", "system_seed"));
@@ -685,7 +684,8 @@ const RankFinder = () => {
                                                     </Button>
                                                 </AlertDialogTrigger>
                                                 <AlertDialogContent>
-                                                    <AlertDialogHeader><AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                    <AlertDialogHeader>
+                                                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                                                         <AlertDialogDescription>This will permanently delete your rank submission for "{rank.name}". This action cannot be undone.</AlertDialogDescription>
                                                     </AlertDialogHeader>
                                                     <AlertDialogFooter>

@@ -665,7 +665,7 @@ const RankFinder = () => {
                                                     <AlertDialogHeader>
                                                         <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                                                         <AlertDialogDescription>This will permanently delete your rank submission for "{rank.name}". This action cannot be undone.</AlertDialogDescription>
-                                                    </AbsertDialogHeader>
+                                                    </AlertDialogHeader>
                                                     <AlertDialogFooter>
                                                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                                                         <AlertDialogAction className={buttonVariants({ variant: "destructive" })} onClick={() => handleDelete(rank.docIdToDelete)}>

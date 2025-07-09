@@ -7,65 +7,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import Header from '@/components/Header';
 import { useAuth } from '@/context/AuthContext';
 import { Loader2, ShieldAlert, UserCheck } from 'lucide-react';
-import { useToast } from '@/hooks/use-toast';
-import { useState } from 'react';
 
 export default function AdminPage() {
-    const { user, isAdmin, isLoading, logOut } = useAuth();
-    const [isClaiming, setIsClaiming] = useState(false);
-    const { toast } = useToast();
-
-    const handleClaimAdmin = async () => {
-        if (!user) {
-            toast({ title: "Please sign in first.", variant: "destructive" });
-            return;
-        }
-        
-        const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-        if (!projectId) {
-            toast({ title: "Configuration Error", description: "Firebase Project ID is not configured.", variant: "destructive" });
-            return;
-        }
-
-        setIsClaiming(true);
-        try {
-            const token = await user.getIdToken();
-            const functionUrl = `https://us-central1-${projectId}.cloudfunctions.net/setupInitialAdmin`;
-            
-            const response = await fetch(functionUrl, {
-                method: 'POST',
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Content-Type': 'application/json'
-                }
-            });
-
-            const result = await response.json();
-
-            if (!response.ok) {
-                 // Use the error message from the backend if available
-                throw new Error(result.error?.message || `Request failed with status ${response.status}`);
-            }
-
-            toast({
-                variant: "success",
-                title: "Success!",
-                description: result.data.message,
-                duration: 9000
-            });
-            // Log out the user so they can sign back in to get the new custom claim.
-            await logOut();
-        } catch (error: any) {
-            console.error("Error claiming admin role:", error);
-            toast({
-                variant: "destructive",
-                title: "Error",
-                description: error.message || "Could not claim admin role. Make sure the function is deployed and has correct CORS settings.",
-            });
-        } finally {
-            setIsClaiming(false);
-        }
-    };
+    const { user, isAdmin, isLoading } = useAuth();
 
     if (isLoading) {
         return (
@@ -107,13 +51,9 @@ export default function AdminPage() {
                             <CardDescription>Your account does not have admin privileges.</CardDescription>
                         </CardHeader>
                          <CardContent>
-                            <p className="text-sm text-muted-foreground mb-4">
-                                If you are the first administrator for this project, you can claim your role here. This can only be done once.
+                            <p className="text-sm text-muted-foreground">
+                                Administrative access must be granted manually by a developer using the project's command-line interface.
                             </p>
-                            <Button onClick={handleClaimAdmin} disabled={isClaiming}>
-                                {isClaiming && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                Become First Admin
-                            </Button>
                          </CardContent>
                     </Card>
                 </main>

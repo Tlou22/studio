@@ -30,7 +30,7 @@ export default function LoginPage() {
     const handleSignIn = async () => {
         try {
             await signInWithGoogle();
-            router.push('/');
+            // The useEffect hook above will handle the redirect once the user state is updated.
         } catch (error) {
             console.error("Sign in failed", error);
         }

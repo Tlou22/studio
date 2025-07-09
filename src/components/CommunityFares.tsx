@@ -87,7 +87,7 @@ const CommunityFares = () => {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const { toast } = useToast();
   const { currencySymbol } = useSettings();
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const currentUserId = user?.uid;
   const [isMapsEnabled, setIsMapsEnabled] = useState<boolean | null>(null);
   const [subscriptions, setSubscriptions] = useState<Map<string, string>>(new Map()); // routeKey -> subId
@@ -226,7 +226,7 @@ const CommunityFares = () => {
 
         if (type === 'down') {
           const newDownvotes = currentDownvotes + 1;
-          if (newDownvotes >= 5) {
+          if (newDownvotes >= 5 && !isAdmin) { // Admins can't auto-delete
             transaction.delete(fareRef);
             return 'deleted';
           } else {
@@ -280,10 +280,10 @@ const CommunityFares = () => {
     }
     try {
       await deleteDoc(doc(db, "communityFares", id));
-      toast({ title: "Success", description: "Your fare submission has been deleted." });
+      toast({ title: "Success", description: "The fare submission has been deleted." });
     } catch (error) {
       console.error("Error deleting fare:", error);
-      toast({ title: "Error", description: "Could not delete your fare.", variant: "destructive" });
+      toast({ title: "Error", description: "Could not delete the fare.", variant: "destructive" });
     }
   };
 
@@ -346,7 +346,7 @@ const CommunityFares = () => {
       toast({
         variant: "success",
         title: "Success!",
-        description: "Your fare has been updated.",
+        description: "The fare has been updated.",
       });
       setIsEditDialogOpen(false);
       setFareToEdit(null);
@@ -355,7 +355,7 @@ const CommunityFares = () => {
       const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
       toast({
         title: "Update Error",
-        description: `Could not update your fare. Details: ${errorMessage}`,
+        description: `Could not update the fare. Details: ${errorMessage}`,
         variant: "destructive",
       });
     } finally {
@@ -654,7 +654,7 @@ const CommunityFares = () => {
                       </TableCell>
                       <TableCell className="text-right">
                         <div className='flex gap-1 justify-end items-center'>
-                           {currentUserId && fare.ownerId === currentUserId && (
+                           {(isAdmin || (currentUserId && fare.ownerId === currentUserId)) && (
                              <>
                                 <Button variant="ghost" size="icon" className="w-8 h-8 text-muted-foreground hover:text-primary" onClick={() => handleEditClick(fare)} title="Edit submission">
                                   <Pencil className="h-4 w-4" />
@@ -669,7 +669,7 @@ const CommunityFares = () => {
                                     <AlertDialogHeader>
                                       <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                                       <AlertDialogDescription>
-                                        This will permanently delete your fare submission. This action cannot be undone.
+                                        This will permanently delete this fare submission. This action cannot be undone.
                                       </AlertDialogDescription>
                                     </AlertDialogHeader>
                                     <AlertDialogFooter>
@@ -759,7 +759,7 @@ const CommunityFares = () => {
                       <Button variant="ghost" size="icon" onClick={() => isSubscribed ? handleUnsubscribe(fare.from, fare.to) : handleSubscribe(fare.from, fare.to)} disabled={!db || !currentUserId} title={isSubscribed ? 'Unsubscribe' : 'Subscribe'}>
                         {isSubscribed ? <BellOff className="h-5 w-5 text-primary" /> : <Bell className="h-5 w-5 text-muted-foreground" />}
                       </Button>
-                      {currentUserId && fare.ownerId === currentUserId && (
+                      {(isAdmin || (currentUserId && fare.ownerId === currentUserId)) && (
                         <>
                           <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleEditClick(fare)} title="Edit"><Pencil className="h-4 w-4" /></Button>
                           <AlertDialog>
@@ -767,7 +767,7 @@ const CommunityFares = () => {
                             <AlertDialogContent>
                               <AlertDialogHeader>
                                 <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                <AlertDialogDescription>This will permanently delete your fare submission.</AlertDialogDescription>
+                                <AlertDialogDescription>This will permanently delete this fare submission.</AlertDialogDescription>
                               </AlertDialogHeader>
                               <AlertDialogFooter>
                                 <AlertDialogCancel>Cancel</AlertDialogCancel>
@@ -791,7 +791,7 @@ const CommunityFares = () => {
             <DialogHeader>
                 <DialogTitle>Edit Fare</DialogTitle>
                 <DialogDescription>
-                    Make changes to your submitted fare. Click save when you're done.
+                    Make changes to this fare submission. Click save when you're done.
                 </DialogDescription>
             </DialogHeader>
             <Form {...editForm}>

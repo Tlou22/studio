@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import Header from '@/components/Header';
 import { useAuth } from '@/context/AuthContext';
 import { Loader2, ShieldAlert, UserCheck } from 'lucide-react';
+import CommunityFares from '@/components/CommunityFares';
 
 export default function AdminPage() {
     const { user, isAdmin, isLoading } = useAuth();
@@ -69,10 +70,10 @@ export default function AdminPage() {
                      <Card className="bg-card">
                         <CardHeader>
                             <CardTitle className="text-primary flex items-center gap-2"><UserCheck />Admin Panel</CardTitle>
-                            <CardDescription>Welcome, Admin! This is where you will manage the app's content.</CardDescription>
+                            <CardDescription>Manage community fare submissions. As an admin, you can edit or delete any fare.</CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <p>Admin tools will be built here.</p>
+                            <CommunityFares />
                         </CardContent>
                     </Card>
                 </div>

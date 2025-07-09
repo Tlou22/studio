@@ -65,7 +65,7 @@ export default function Home() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {features.map((feature) => (
               <Link href={feature.href} key={feature.title} className="group rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
-                <Card className="bg-card h-full border-2 border-transparent hover:border-primary/80 dark:border-primary/50 dark:hover:border-primary/80 hover:bg-card/90 transition-all duration-300 transform hover:-translate-y-1">
+                <Card className="bg-card h-full border-2 border-border hover:border-primary/80 dark:hover:border-primary/80 hover:bg-card/90 transition-all duration-300 transform hover:-translate-y-1">
                   <CardHeader>
                     <div className="flex items-start gap-4">
                       {feature.icon}

@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
-import { getAuth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut, type User, type Auth } from 'firebase/auth';
+import { initializeAuth, indexedDBLocalPersistence, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut, type User, type Auth } from 'firebase/auth';
 import { app } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 
@@ -24,7 +24,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     if (app) {
-        const authInstance = getAuth(app);
+        const authInstance = initializeAuth(app, { persistence: indexedDBLocalPersistence });
         setAuth(authInstance);
         const unsubscribe = onAuthStateChanged(authInstance, async (user) => {
           setIsLoading(true);
@@ -54,7 +54,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const provider = new GoogleAuthProvider();
     try {
       await signInWithPopup(auth, provider);
-    } catch (error) {
+    } catch (error) => {
       console.error("Error during sign in with Google:", error);
       throw error;
     }

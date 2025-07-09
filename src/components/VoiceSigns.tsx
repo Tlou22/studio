@@ -52,6 +52,7 @@ const VoiceSigns = () => {
   // State for predefined phrases
   const [customRecordings, setCustomRecordings] = useState<Record<string, Blob>>({});
   const [isRecordingId, setIsRecordingId] = useState<string | null>(null);
+  const [isPlayingId, setIsPlayingId] = useState<string | null>(null);
   const [pendingReview, setPendingReview] = useState<{ id: string; url: string; blob: Blob } | null>(null);
   
   // State for custom user phrases
@@ -95,10 +96,18 @@ const VoiceSigns = () => {
     });
   }, [toast]);
   
-  const playAudioSrc = (src: string) => {
+  const playAudioSrc = (id: string, src: string) => {
     try {
       const audio = new Audio(src);
+      audio.onplay = () => setIsPlayingId(id);
+      audio.onended = () => {
+        setIsPlayingId(null);
+        if (navigator.vibrate) {
+            navigator.vibrate(150);
+        }
+      };
       audio.play().catch(error => {
+        setIsPlayingId(null);
         console.error(`Error playing audio from src: ${src}`, error);
         toast({
           variant: 'destructive',
@@ -106,27 +115,27 @@ const VoiceSigns = () => {
           description: `Could not play the audio file. Please check that it exists at ${src} inside the public folder.`
         });
       });
-      audio.onended = () => {
-        if (navigator.vibrate) {
-            navigator.vibrate(150);
-        }
-      };
     } catch (error) {
         console.error("Error creating audio object:", error);
     }
   };
 
-  const playBlob = (blob: Blob) => {
+  const playBlob = (id: string, blob: Blob) => {
     try {
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
-      audio.play().catch(e => console.error("Error playing blob:", e));
+      audio.onplay = () => setIsPlayingId(id);
       audio.onended = () => {
+          setIsPlayingId(null);
           if (navigator.vibrate) {
             navigator.vibrate(150);
           }
           URL.revokeObjectURL(url);
       };
+      audio.play().catch(e => {
+          setIsPlayingId(null);
+          console.error("Error playing blob:", e)
+      });
     } catch (error) {
       console.error("Error creating audio object from blob:", error);
     }
@@ -135,9 +144,9 @@ const VoiceSigns = () => {
   const playPredefinedSound = (id: string, audioSrc: string) => {
     const customAudio = customRecordings[id];
     if (customAudio) {
-      playBlob(customAudio);
+      playBlob(id, customAudio);
     } else {
-      playAudioSrc(audioSrc);
+      playAudioSrc(id, audioSrc);
     }
   };
   
@@ -368,13 +377,20 @@ const VoiceSigns = () => {
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
             {phrases.map((phrase) => {
             const isCurrentlyRecording = isRecordingId === phrase.id;
+            const isCurrentlyPlaying = isPlayingId === phrase.id;
             const isPending = pendingReview?.id === phrase.id;
             const hasCustom = !!customRecordings[phrase.id];
 
             return (
                 <Card
                 key={phrase.id}
-                className={cn("relative transition-all duration-300 group", hasCustom && !isPending && "bg-teal-900/50 border-teal-500/50", isCurrentlyRecording && "animate-pulse border-red-500 ring-2 ring-red-500 ring-offset-2 ring-offset-background", isPending && "border-purple-500")}
+                className={cn(
+                    "relative transition-all duration-300 group",
+                    hasCustom && !isPending && "bg-teal-900/50 border-teal-500/50",
+                    isCurrentlyRecording && "animate-pulse border-red-500 ring-2 ring-red-500 ring-offset-2 ring-offset-background",
+                    isCurrentlyPlaying && "animate-pulse border-green-500 ring-2 ring-green-500 ring-offset-2 ring-offset-background",
+                    isPending && "border-purple-500"
+                )}
                 >
                 <CardContent className="p-4 flex flex-col items-center justify-center h-32 gap-3 text-center">
                     {!isPending ? (
@@ -404,7 +420,7 @@ const VoiceSigns = () => {
                         <div className="flex flex-col items-center justify-center gap-2">
                             <p className="font-semibold text-primary">Preview Recording</p>
                             <div className="flex items-center gap-2">
-                                <Button variant="outline" size="icon" className="h-9 w-9 text-green-500 border-green-500/50 hover:bg-green-500/10" onClick={() => playBlob(pendingReview!.blob)}><Play className="h-5 w-5" /></Button>
+                                <Button variant="outline" size="icon" className="h-9 w-9 text-green-500 border-green-500/50 hover:bg-green-500/10" onClick={() => playBlob(pendingReview!.id, pendingReview!.blob)}><Play className="h-5 w-5" /></Button>
                                 <Button variant="outline" size="icon" className="h-9 w-9" onClick={savePredefinedRecording}><Save className="h-5 w-5" /></Button>
                                 <Button variant="destructive" size="icon" className="h-9 w-9" onClick={discardPredefinedRecording}><X className="h-5 w-5" /></Button>
                             </div>
@@ -425,26 +441,35 @@ const VoiceSigns = () => {
             <Button onClick={() => handleOpenModal(null)}><PlusCircle className="mr-2 h-4 w-4"/> Add Phrase</Button>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {userPhrases.map((phrase) => (
-                <Card key={phrase.id} className="bg-card flex flex-col h-32">
-                    <CardContent 
-                        className="p-4 flex-grow flex items-center justify-center text-center cursor-pointer"
-                        onClick={() => playBlob(phrase.blob)}
+            {userPhrases.map((phrase) => {
+                const isCurrentlyPlaying = isPlayingId === phrase.id;
+                return (
+                    <Card
+                        key={phrase.id}
+                        className={cn(
+                            "bg-card flex flex-col h-32 transition-all",
+                            isCurrentlyPlaying && "animate-pulse border-green-500 ring-2 ring-green-500 ring-offset-2 ring-offset-background"
+                        )}
                     >
-                        <p className="font-semibold text-lg">{phrase.text}</p>
-                    </CardContent>
-                    <div className="p-2 border-t flex justify-end items-center gap-1">
-                       <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={() => handleOpenModal(phrase)}><Pencil className="h-4 w-4" /></Button>
-                        <AlertDialog>
-                            <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"><Trash2 className="h-5 w-5" /></Button></AlertDialogTrigger>
-                            <AlertDialogContent>
-                                <AlertDialogHeader><AlertDialogTitle>Delete this phrase?</AlertDialogTitle><AlertDialogDescription>This will permanently delete your custom phrase "{phrase.text}".</AlertDialogDescription></AlertDialogHeader>
-                                <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction className="bg-destructive" onClick={() => handleDeleteUserPhrase(phrase.id, phrase.text)}>Delete</AlertDialogAction></AlertDialogFooter>
-                            </AlertDialogContent>
-                        </AlertDialog>
-                    </div>
-                </Card>
-            ))}
+                        <CardContent 
+                            className="p-4 flex-grow flex items-center justify-center text-center cursor-pointer"
+                            onClick={() => playBlob(phrase.id, phrase.blob)}
+                        >
+                            <p className="font-semibold text-lg">{phrase.text}</p>
+                        </CardContent>
+                        <div className="p-2 border-t flex justify-end items-center gap-1">
+                           <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={() => handleOpenModal(phrase)}><Pencil className="h-4 w-4" /></Button>
+                            <AlertDialog>
+                                <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"><Trash2 className="h-5 w-5" /></Button></AlertDialogTrigger>
+                                <AlertDialogContent>
+                                    <AlertDialogHeader><AlertDialogTitle>Delete this phrase?</AlertDialogTitle><AlertDialogDescription>This will permanently delete your custom phrase "{phrase.text}".</AlertDialogDescription></AlertDialogHeader>
+                                    <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction className="bg-destructive" onClick={() => handleDeleteUserPhrase(phrase.id, phrase.text)}>Delete</AlertDialogAction></AlertDialogFooter>
+                                </AlertDialogContent>
+                            </AlertDialog>
+                        </div>
+                    </Card>
+                )
+            })}
         </div>
         {userPhrases.length === 0 && <p className="text-center text-muted-foreground">You haven't added any custom phrases yet.</p>}
       </div>
@@ -470,7 +495,7 @@ const VoiceSigns = () => {
                  {modalRecordingState === 'recording' && <Button onClick={stopRecording} variant="destructive"><StopCircle className="mr-2 h-4 w-4"/>Stop</Button>}
                  {modalRecordingState === 'recorded' && modalAudio && (
                     <>
-                      <Button onClick={() => playBlob(modalAudio.blob)} variant="outline" size="icon"><Play className="h-4 w-4"/></Button>
+                      <Button onClick={() => playBlob('modal-preview', modalAudio.blob)} variant="outline" size="icon"><Play className="h-4 w-4"/></Button>
                       <Button onClick={startModalRecording} variant="outline" size="icon"><Mic className="h-4 w-4"/></Button>
                     </>
                  )}

@@ -47,12 +47,7 @@ const DropOffReminder = () => {
         toast({ 
             variant: "success",
             title: "Reminder Set!", 
-            description: (
-                <>
-                    <p>We'll alert you when you're near {location.name}.</p>
-                    <p className="font-semibold mt-2">For the reminder to work, please keep the app open.</p>
-                </>
-            ),
+            description: `We'll alert you when you're near ${location.name}.`,
             duration: 8000,
         });
     };
@@ -110,6 +105,14 @@ const DropOffReminder = () => {
         if (reminderDestination) {
             return (
                  <div className="text-center space-y-6 py-8">
+                    <Alert variant="destructive" className="text-left max-w-md mx-auto">
+                        <AlertTriangle className="h-4 w-4" />
+                        <AlertTitle>Important: Keep App Active</AlertTitle>
+                        <AlertDescription>
+                            Due to browser limitations, this reminder only works if the app remains open and your screen is on. Switching apps may prevent the alert from triggering.
+                        </AlertDescription>
+                    </Alert>
+
                     <div>
                         <p className="text-sm text-muted-foreground">Destination Set</p>
                         <h4 className="text-xl font-semibold text-primary break-words">{reminderDestination?.name}</h4>

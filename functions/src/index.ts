@@ -87,13 +87,13 @@ export const sendFareAlerts = onDocumentCreated("communityFares/{fareId}", async
 
 // V2 Callable Function to set the first admin user.
 export const setupInitialAdmin = onCall(
-  { 
+  {
     cors: [
-        'https://www.taxiwav.co.za', 
+        'https://www.taxiwav.co.za',
         'https://taxiwav.co.za', // non-www
-        'https://9003-firebase-studio-1751435922144.cluster-c23mj7ubf5fxwq6nrbev4ugaxa.cloudworkstations.dev' // Studio dev domain
-    ] 
-  }, 
+        'https://9003-firebase-studio-1751435922144.cluster-c23mj7ubf5fxwq6nrbev4gxa.cloudworkstations.dev' // Studio dev domain
+    ]
+  },
   async (request) => {
     // Check if user is authenticated
     if (!request.auth) {

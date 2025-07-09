@@ -29,12 +29,6 @@ export default function Home() {
       description: "Browse and submit taxi fares sourced from the community.",
       icon: <Users className="w-8 h-8 text-primary" />,
     },
-     {
-      href: "/reminder",
-      title: "Drop-Off Reminder",
-      description: "Get an alert just before you reach your destination.",
-      icon: <MapPin className="w-8 h-8 text-primary" />,
-    },
     {
       href: "/rank-finder",
       title: "Rank Finder",

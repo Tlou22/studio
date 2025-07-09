@@ -1,9 +1,7 @@
 
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback, useMemo, useRef } from 'react';
-import { getDistance } from '@/lib/utils';
-import { useToast } from '@/hooks/use-toast';
+import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback, useMemo } from 'react';
 
 export type Currency = 
   | 'ZAR' | 'USD' | 'EUR' | 'GBP' // International
@@ -15,12 +13,6 @@ export type Currency =
 
 export type Theme = 'light' | 'dark';
 
-interface ReminderDestination {
-  lat: number;
-  lng: number;
-  name: string;
-}
-
 interface SettingsContextType {
   currency: Currency;
   currencySymbol: string;
@@ -28,15 +20,6 @@ interface SettingsContextType {
   getCurrencySymbol: (currencyCode?: Currency) => string;
   theme: Theme;
   toggleTheme: () => void;
-  // Reminder props
-  reminderDestination: ReminderDestination | null;
-  setReminderDestination: (destination: ReminderDestination | null) => void;
-  reminderDistance: number | null;
-  isAlerting: boolean;
-  setIsAlerting: (isAlerting: boolean) => void;
-  hasLocationPermission: boolean | null;
-  alertRadius: number;
-  setAlertRadius: (radius: number) => void;
 }
 
 const currencySymbols: { [key in Currency]: string } = {
@@ -96,72 +79,6 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
   const [theme, setThemeState] = useState<Theme>('dark');
   const [isInitialized, setIsInitialized] = useState(false);
 
-  // Reminder state
-  const [reminderDestination, setReminderDestinationState] = useState<ReminderDestination | null>(null);
-  const [reminderDistance, setReminderDistance] = useState<number | null>(null);
-  const [isAlerting, setIsAlerting] = useState(false);
-  const [hasLocationPermission, setHasLocationPermission] = useState<boolean | null>(null);
-  const [alertRadius, setAlertRadiusState] = useState(400);
-  const positionWatcher = useRef<number | null>(null);
-  const { toast } = useToast();
-
-  const stopWatching = useCallback(() => {
-    if (positionWatcher.current !== null) {
-      navigator.geolocation.clearWatch(positionWatcher.current);
-      positionWatcher.current = null;
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!reminderDestination) {
-      stopWatching();
-      setReminderDistance(null);
-      return;
-    }
-
-    positionWatcher.current = navigator.geolocation.watchPosition(
-      (pos) => {
-        if (hasLocationPermission !== true) setHasLocationPermission(true);
-        const newPosition = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        const dist = getDistance(newPosition.lat, newPosition.lng, reminderDestination.lat, reminderDestination.lng);
-        setReminderDistance(dist);
-        
-        if (dist <= alertRadius && !isAlerting) {
-            setIsAlerting(true);
-            if ('Notification' in window && Notification.permission === 'granted') {
-                new Notification("Approaching Drop-Off!", {
-                    body: `You're almost at ${reminderDestination.name}.`,
-                    icon: '/assets/logo.png',
-                    vibrate: [400, 200, 400, 200, 400],
-                    requireInteraction: true,
-                    tag: 'dropoff-alert',
-                });
-            }
-        }
-      },
-      (error) => {
-        console.error("Geolocation Error:", error);
-        if (hasLocationPermission !== false) setHasLocationPermission(false);
-        setReminderDestinationState(null); // Cancel reminder on error
-        toast({
-            variant: 'destructive',
-            title: 'Location Tracking Error',
-            description: 'Could not track your location. Reminder cancelled.'
-        });
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
-    );
-
-    return () => stopWatching();
-  }, [reminderDestination, stopWatching, toast, hasLocationPermission, isAlerting, alertRadius]);
-
-  const setReminderDestination = (destination: ReminderDestination | null) => {
-    if (destination === null) {
-      setIsAlerting(false);
-    }
-    setReminderDestinationState(destination);
-  };
-
   useEffect(() => {
     try {
       const storedCurrency = localStorage.getItem('taxi_wav_currency') as Currency | null;
@@ -177,10 +94,6 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
         } else {
             setThemeState('light');
         }
-      }
-      const storedRadius = localStorage.getItem('taxi_wav_alert_radius');
-      if (storedRadius) {
-        setAlertRadiusState(parseInt(storedRadius, 10));
       }
     } catch (error) {
       console.warn("Could not read settings from localStorage", error);
@@ -222,15 +135,6 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
   const toggleTheme = useCallback(() => {
     setThemeState((prevTheme) => (prevTheme === 'light' ? 'dark' : 'light'));
   }, []);
-
-  const setAlertRadius = useCallback((newRadius: number) => {
-    try {
-        setAlertRadiusState(newRadius);
-        localStorage.setItem('taxi_wav_alert_radius', String(newRadius));
-    } catch(error) {
-        console.warn("Could not save alert radius to localStorage", error);
-    }
-  }, []);
   
   const value = useMemo(() => ({ 
     currency, 
@@ -239,18 +143,8 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
     getCurrencySymbol, 
     theme, 
     toggleTheme,
-    reminderDestination,
-    setReminderDestination,
-    reminderDistance,
-    isAlerting,
-    setIsAlerting,
-    hasLocationPermission,
-    alertRadius,
-    setAlertRadius,
   }), [
-    currency, currencySymbol, setCurrency, getCurrencySymbol, theme, toggleTheme,
-    reminderDestination, reminderDistance, isAlerting, hasLocationPermission,
-    alertRadius, setAlertRadius
+    currency, currencySymbol, setCurrency, getCurrencySymbol, theme, toggleTheme
   ]);
 
   return (

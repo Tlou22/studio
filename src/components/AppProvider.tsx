@@ -2,7 +2,6 @@
 
 import { SettingsProvider } from '@/context/SettingsContext';
 import { GoogleMapsApiProvider } from '@/context/GoogleMapsApiContext';
-import GlobalReminderAlert from '@/components/GlobalReminderAlert';
 import React from 'react';
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
@@ -10,7 +9,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         <GoogleMapsApiProvider>
             <SettingsProvider>
                 {children}
-                <GlobalReminderAlert />
             </SettingsProvider>
         </GoogleMapsApiProvider>
     );

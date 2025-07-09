@@ -91,6 +91,7 @@ const CommunityFares = () => {
   const currentUserId = user?.uid;
   const [isMapsEnabled, setIsMapsEnabled] = useState<boolean | null>(null);
   const [subscriptions, setSubscriptions] = useState<Map<string, string>>(new Map()); // routeKey -> subId
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -112,6 +113,7 @@ const CommunityFares = () => {
 
     if (!db) {
         setIsLoading(false);
+        setFetchError("This feature is unavailable. Please configure Firebase.");
         return;
     }
     const q = query(collection(db, "communityFares"), orderBy("createdAt", "desc"));
@@ -137,19 +139,16 @@ const CommunityFares = () => {
         }
       });
       setFares(faresData);
+      setFetchError(null);
       setIsLoading(false);
     }, (error) => {
       console.error("Error fetching community fares: ", error);
-      toast({
-        title: "Error",
-        description: "Could not fetch community fares. Please check your Firestore connection and rules.",
-        variant: "destructive",
-      });
+      setFetchError("Could not load community fares. The database may be configured to require sign-in to view this content.");
       setIsLoading(false);
     });
 
     return () => unsubscribeFares();
-  }, [toast]);
+  }, []);
   
   useEffect(() => {
     if (!currentUserId || !db) return;
@@ -440,6 +439,236 @@ const CommunityFares = () => {
     }
   }
 
+  const renderContent = () => {
+    if (isLoading) {
+      return (
+          <div className="flex justify-center items-center h-40">
+              <Loader2 className="h-8 w-8 animate-spin" />
+          </div>
+      );
+    }
+
+    if (fetchError) {
+      return (
+        <Alert variant="destructive" className="my-4">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertTitle>Data Error</AlertTitle>
+          <AlertDescription>{fetchError}</AlertDescription>
+        </Alert>
+      );
+    }
+    
+    return (
+      <>
+        {/* Desktop Table View */}
+        <div className="rounded-lg border hidden md:block">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-[30%]">Route</TableHead>
+                <TableHead>Rank Name</TableHead>
+                <TableHead>Submitted</TableHead>
+                <TableHead className="text-right">Est. Fare</TableHead>
+                <TableHead className="text-center">Location</TableHead>
+                <TableHead className="text-center">Subscribe</TableHead>
+                <TableHead className="text-center">Votes</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {processedFares.length === 0 ? (
+                 <TableRow>
+                    <TableCell colSpan={8} className="text-center text-muted-foreground h-24">
+                      {searchTerm ? "No fares match your search." : "No community fares submitted yet. Be the first!"}
+                    </TableCell>
+                  </TableRow>
+              ) : (
+                processedFares.map((fare) => {
+                  const score = fare.score || 0;
+                  const routeKey = `${fare.from.toLowerCase()}_${fare.to.toLowerCase()}`;
+                  const isSubscribed = subscriptions.has(routeKey);
+                  const submittedDate = fare.createdAt?.toDate ? formatDistanceToNow(fare.createdAt.toDate(), { addSuffix: true }) : 'N/A';
+
+                  return (
+                    <TableRow key={fare.id}>
+                      <TableCell className="font-medium">
+                        <div className="flex items-center gap-2">
+                          <span>{fare.from}</span>
+                          <ArrowRight className="h-4 w-4 text-primary" />
+                          <span>{fare.to}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{fare.notes || '–'}</TableCell>
+                      <TableCell className="text-muted-foreground text-xs">{submittedDate}</TableCell>
+                      <TableCell className="text-right font-mono text-foreground">{currencySymbol}{Number(fare.fare || 0).toFixed(2)}</TableCell>
+                       <TableCell className="text-center">
+                        {isMapsEnabled && fare.lat && fare.lng ? (
+                          <Dialog>
+                            <DialogTrigger asChild>
+                              <Button variant="ghost" size="icon" className="text-primary hover:text-primary/80">
+                                <MapPin className="h-5 w-5" />
+                              </Button>
+                            </DialogTrigger>
+                            <DialogContent>
+                              <DialogHeader>
+                                <DialogTitle>Fare Location</DialogTitle>
+                                <DialogDescription>
+                                  {fare.from} to {fare.to}
+                                </DialogDescription>
+                              </DialogHeader>
+                              <GoogleLocationViewer lat={fare.lat} lng={fare.lng} />
+                              <DialogFooter className="sm:justify-start">
+                                <Button asChild>
+                                  <a href={`https://www.google.com/maps/search/?api=1&query=${fare.lat},${fare.lng}`} rel="noopener noreferrer">
+                                      <ArrowUpRight className="mr-2 h-4 w-4" />
+                                      View in Maps
+                                  </a>
+                                </Button>
+                              </DialogFooter>
+                            </DialogContent>
+                          </Dialog>
+                        ) : (
+                          <span className="text-muted-foreground"> – </span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Button variant="ghost" size="icon" onClick={() => isSubscribed ? handleUnsubscribe(fare.from, fare.to) : handleSubscribe(fare.from, fare.to)} disabled={!db || !currentUserId} title={isSubscribed ? 'Unsubscribe' : 'Subscribe'}>
+                            {isSubscribed ? <BellOff className="h-5 w-5 text-primary" /> : <Bell className="h-5 w-5 text-muted-foreground" />}
+                        </Button>
+                      </TableCell>
+                      <TableCell className={cn("text-center font-bold", score > 0 && "text-green-600", score < 0 && "text-red-600")}>
+                        {score}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className='flex gap-1 justify-end items-center'>
+                           {(isAdmin || (currentUserId && fare.ownerId === currentUserId)) && (
+                             <>
+                                <Button variant="ghost" size="icon" className="w-8 h-8 text-muted-foreground hover:text-primary" onClick={() => handleEditClick(fare)} title="Edit submission">
+                                  <Pencil className="h-4 w-4" />
+                                </Button>
+                                <AlertDialog>
+                                  <AlertDialogTrigger asChild>
+                                    <Button variant="ghost" size="icon" className="w-8 h-8 text-destructive hover:bg-destructive/10 hover:text-destructive">
+                                      <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                  </AlertDialogTrigger>
+                                  <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                      <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                      <AlertDialogDescription>
+                                        This will permanently delete this fare submission. This action cannot be undone.
+                                      </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                      <AlertDialogAction
+                                        className={buttonVariants({ variant: "destructive" })}
+                                        onClick={() => handleDelete(fare.id)}
+                                      >
+                                        Delete
+                                      </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                  </AlertDialogContent>
+                                </AlertDialog>
+                              </>
+                           )}
+                          <Button variant="ghost" size="icon" className='w-8 h-8' onClick={() => handleVote(fare.id, 'up')} disabled={!db}>
+                            <ThumbsUp className="h-4 w-4 text-green-500" />
+                          </Button>
+                          <Button variant="ghost" size="icon" className='w-8 h-8' onClick={() => handleVote(fare.id, 'down')} disabled={!db}>
+                            <ThumbsDown className="h-4 w-4 text-red-500" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })
+              )}
+            </TableBody>
+          </Table>
+        </div>
+
+        {/* Mobile Card View */}
+        <div className="space-y-4 md:hidden">
+            {processedFares.length === 0 ? (
+            <div className="text-center text-muted-foreground h-24 flex items-center justify-center">
+              {searchTerm ? "No fares match your search." : "No community fares submitted yet."}
+            </div>
+          ) : (
+            processedFares.map((fare) => {
+              const score = fare.score || 0;
+              const routeKey = `${fare.from.toLowerCase()}_${fare.to.toLowerCase()}`;
+              const isSubscribed = subscriptions.has(routeKey);
+              const submittedDate = fare.createdAt?.toDate ? formatDistanceToNow(fare.createdAt.toDate(), { addSuffix: true }) : 'N/A';
+              
+              return (
+                <Card key={fare.id} className="bg-card">
+                  <CardHeader>
+                    <div className="flex justify-between items-start">
+                      <CardTitle className="flex flex-col gap-1 text-base">
+                        <span className="capitalize">{fare.from}</span>
+                        <ArrowRight className="h-4 w-4 text-primary" />
+                        <span className="capitalize">{fare.to}</span>
+                      </CardTitle>
+                      <span className="font-mono text-lg text-foreground">{currencySymbol}{Number(fare.fare || 0).toFixed(2)}</span>
+                    </div>
+                    <CardDescription>
+                      Rank: {fare.notes || '–'} &bull; Submitted {submittedDate}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="flex justify-between items-center">
+                    <div className="flex items-center gap-1">
+                      <Button variant="ghost" size="icon" onClick={() => handleVote(fare.id, 'up')} disabled={!db}><ThumbsUp className="h-4 w-4 text-green-500" /></Button>
+                      <span className={cn("font-bold text-sm", score > 0 && "text-green-600", score < 0 && "text-red-600")}>{score}</span>
+                      <Button variant="ghost" size="icon" onClick={() => handleVote(fare.id, 'down')} disabled={!db}><ThumbsDown className="h-4 w-4 text-red-500" /></Button>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {isMapsEnabled && fare.lat && fare.lng && (
+                        <Dialog>
+                          <DialogTrigger asChild>
+                            <Button variant="ghost" size="icon" className="text-primary hover:text-primary/80"><MapPin className="h-5 w-5" /></Button>
+                          </DialogTrigger>
+                          <DialogContent>
+                            <DialogHeader>
+                              <DialogTitle>Fare Location</DialogTitle>
+                              <DialogDescription>{fare.from} to {fare.to}</DialogDescription>
+                            </DialogHeader>
+                            <GoogleLocationViewer lat={fare.lat} lng={fare.lng} />
+                          </DialogContent>
+                        </Dialog>
+                      )}
+                      <Button variant="ghost" size="icon" onClick={() => isSubscribed ? handleUnsubscribe(fare.from, fare.to) : handleSubscribe(fare.from, fare.to)} disabled={!db || !currentUserId} title={isSubscribed ? 'Unsubscribe' : 'Subscribe'}>
+                        {isSubscribed ? <BellOff className="h-5 w-5 text-primary" /> : <Bell className="h-5 w-5 text-muted-foreground" />}
+                      </Button>
+                      {(isAdmin || (currentUserId && fare.ownerId === currentUserId)) && (
+                        <>
+                          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleEditClick(fare)} title="Edit"><Pencil className="h-4 w-4" /></Button>
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                <AlertDialogDescription>This will permanently delete this fare submission.</AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction className={buttonVariants({ variant: "destructive" })} onClick={() => handleDelete(fare.id)}>Delete</AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        </>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              )
+            })
+          )}
+        </div>
+      </>
+    );
+  }
+
   return (
     <div className="space-y-8">
       <Card>
@@ -565,225 +794,8 @@ const CommunityFares = () => {
             </div>
         </div>
 
-        {/* Desktop Table View */}
-        <div className="rounded-lg border hidden md:block">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-[30%]">Route</TableHead>
-                <TableHead>Rank Name</TableHead>
-                <TableHead>Submitted</TableHead>
-                <TableHead className="text-right">Est. Fare</TableHead>
-                <TableHead className="text-center">Location</TableHead>
-                <TableHead className="text-center">Subscribe</TableHead>
-                <TableHead className="text-center">Votes</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading ? (
-                <TableRow><TableCell colSpan={8} className="text-center"><Loader2 className="mx-auto my-4 h-6 w-6 animate-spin" /></TableCell></TableRow>
-              ) : !db ? (
-                <TableRow>
-                    <TableCell colSpan={8} className="text-center text-muted-foreground h-24">
-                       Community Fares are unavailable. Please configure Firebase.
-                    </TableCell>
-                </TableRow>
-              ) : processedFares.length === 0 ? (
-                 <TableRow>
-                    <TableCell colSpan={8} className="text-center text-muted-foreground h-24">
-                      {searchTerm ? "No fares match your search." : "No community fares submitted yet. Be the first!"}
-                    </TableCell>
-                  </TableRow>
-              ) : (
-                processedFares.map((fare) => {
-                  const score = fare.score || 0;
-                  const routeKey = `${fare.from.toLowerCase()}_${fare.to.toLowerCase()}`;
-                  const isSubscribed = subscriptions.has(routeKey);
-                  const submittedDate = fare.createdAt?.toDate ? formatDistanceToNow(fare.createdAt.toDate(), { addSuffix: true }) : 'N/A';
+        {renderContent()}
 
-                  return (
-                    <TableRow key={fare.id}>
-                      <TableCell className="font-medium">
-                        <div className="flex items-center gap-2">
-                          <span>{fare.from}</span>
-                          <ArrowRight className="h-4 w-4 text-primary" />
-                          <span>{fare.to}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">{fare.notes || '–'}</TableCell>
-                      <TableCell className="text-muted-foreground text-xs">{submittedDate}</TableCell>
-                      <TableCell className="text-right font-mono text-foreground">{currencySymbol}{Number(fare.fare || 0).toFixed(2)}</TableCell>
-                       <TableCell className="text-center">
-                        {isMapsEnabled && fare.lat && fare.lng ? (
-                          <Dialog>
-                            <DialogTrigger asChild>
-                              <Button variant="ghost" size="icon" className="text-primary hover:text-primary/80">
-                                <MapPin className="h-5 w-5" />
-                              </Button>
-                            </DialogTrigger>
-                            <DialogContent>
-                              <DialogHeader>
-                                <DialogTitle>Fare Location</DialogTitle>
-                                <DialogDescription>
-                                  {fare.from} to {fare.to}
-                                </DialogDescription>
-                              </DialogHeader>
-                              <GoogleLocationViewer lat={fare.lat} lng={fare.lng} />
-                              <DialogFooter className="sm:justify-start">
-                                <Button asChild>
-                                  <a href={`https://www.google.com/maps/search/?api=1&query=${fare.lat},${fare.lng}`} rel="noopener noreferrer">
-                                      <ArrowUpRight className="mr-2 h-4 w-4" />
-                                      View in Maps
-                                  </a>
-                                </Button>
-                              </DialogFooter>
-                            </DialogContent>
-                          </Dialog>
-                        ) : (
-                          <span className="text-muted-foreground"> – </span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <Button variant="ghost" size="icon" onClick={() => isSubscribed ? handleUnsubscribe(fare.from, fare.to) : handleSubscribe(fare.from, fare.to)} disabled={!db || !currentUserId} title={isSubscribed ? 'Unsubscribe' : 'Subscribe'}>
-                            {isSubscribed ? <BellOff className="h-5 w-5 text-primary" /> : <Bell className="h-5 w-5 text-muted-foreground" />}
-                        </Button>
-                      </TableCell>
-                      <TableCell className={cn("text-center font-bold", score > 0 && "text-green-600", score < 0 && "text-red-600")}>
-                        {score}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className='flex gap-1 justify-end items-center'>
-                           {(isAdmin || (currentUserId && fare.ownerId === currentUserId)) && (
-                             <>
-                                <Button variant="ghost" size="icon" className="w-8 h-8 text-muted-foreground hover:text-primary" onClick={() => handleEditClick(fare)} title="Edit submission">
-                                  <Pencil className="h-4 w-4" />
-                                </Button>
-                                <AlertDialog>
-                                  <AlertDialogTrigger asChild>
-                                    <Button variant="ghost" size="icon" className="w-8 h-8 text-destructive hover:bg-destructive/10 hover:text-destructive">
-                                      <Trash2 className="h-4 w-4" />
-                                    </Button>
-                                  </AlertDialogTrigger>
-                                  <AlertDialogContent>
-                                    <AlertDialogHeader>
-                                      <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                      <AlertDialogDescription>
-                                        This will permanently delete this fare submission. This action cannot be undone.
-                                      </AlertDialogDescription>
-                                    </AlertDialogHeader>
-                                    <AlertDialogFooter>
-                                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                      <AlertDialogAction
-                                        className={buttonVariants({ variant: "destructive" })}
-                                        onClick={() => handleDelete(fare.id)}
-                                      >
-                                        Delete
-                                      </AlertDialogAction>
-                                    </AlertDialogFooter>
-                                  </AlertDialogContent>
-                                </AlertDialog>
-                              </>
-                           )}
-                          <Button variant="ghost" size="icon" className='w-8 h-8' onClick={() => handleVote(fare.id, 'up')} disabled={!db}>
-                            <ThumbsUp className="h-4 w-4 text-green-500" />
-                          </Button>
-                          <Button variant="ghost" size="icon" className='w-8 h-8' onClick={() => handleVote(fare.id, 'down')} disabled={!db}>
-                            <ThumbsDown className="h-4 w-4 text-red-500" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  )
-                })
-              )}
-            </TableBody>
-          </Table>
-        </div>
-
-        {/* Mobile Card View */}
-        <div className="space-y-4 md:hidden">
-          {isLoading ? (
-            <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin" /></div>
-          ) : !db ? (
-            <div className="text-center text-muted-foreground h-24 flex items-center justify-center">
-              Community Fares are unavailable. Please configure Firebase.
-            </div>
-          ) : processedFares.length === 0 ? (
-            <div className="text-center text-muted-foreground h-24 flex items-center justify-center">
-              {searchTerm ? "No fares match your search." : "No community fares submitted yet."}
-            </div>
-          ) : (
-            processedFares.map((fare) => {
-              const score = fare.score || 0;
-              const routeKey = `${fare.from.toLowerCase()}_${fare.to.toLowerCase()}`;
-              const isSubscribed = subscriptions.has(routeKey);
-              const submittedDate = fare.createdAt?.toDate ? formatDistanceToNow(fare.createdAt.toDate(), { addSuffix: true }) : 'N/A';
-              
-              return (
-                <Card key={fare.id} className="bg-card">
-                  <CardHeader>
-                    <div className="flex justify-between items-start">
-                      <CardTitle className="flex flex-col gap-1 text-base">
-                        <span className="capitalize">{fare.from}</span>
-                        <ArrowRight className="h-4 w-4 text-primary" />
-                        <span className="capitalize">{fare.to}</span>
-                      </CardTitle>
-                      <span className="font-mono text-lg text-foreground">{currencySymbol}{Number(fare.fare || 0).toFixed(2)}</span>
-                    </div>
-                    <CardDescription>
-                      Rank: {fare.notes || '–'} &bull; Submitted {submittedDate}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="flex justify-between items-center">
-                    <div className="flex items-center gap-1">
-                      <Button variant="ghost" size="icon" onClick={() => handleVote(fare.id, 'up')} disabled={!db}><ThumbsUp className="h-4 w-4 text-green-500" /></Button>
-                      <span className={cn("font-bold text-sm", score > 0 && "text-green-600", score < 0 && "text-red-600")}>{score}</span>
-                      <Button variant="ghost" size="icon" onClick={() => handleVote(fare.id, 'down')} disabled={!db}><ThumbsDown className="h-4 w-4 text-red-500" /></Button>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      {isMapsEnabled && fare.lat && fare.lng && (
-                        <Dialog>
-                          <DialogTrigger asChild>
-                            <Button variant="ghost" size="icon" className="text-primary hover:text-primary/80"><MapPin className="h-5 w-5" /></Button>
-                          </DialogTrigger>
-                          <DialogContent>
-                            <DialogHeader>
-                              <DialogTitle>Fare Location</DialogTitle>
-                              <DialogDescription>{fare.from} to {fare.to}</DialogDescription>
-                            </DialogHeader>
-                            <GoogleLocationViewer lat={fare.lat} lng={fare.lng} />
-                          </DialogContent>
-                        </Dialog>
-                      )}
-                      <Button variant="ghost" size="icon" onClick={() => isSubscribed ? handleUnsubscribe(fare.from, fare.to) : handleSubscribe(fare.from, fare.to)} disabled={!db || !currentUserId} title={isSubscribed ? 'Unsubscribe' : 'Subscribe'}>
-                        {isSubscribed ? <BellOff className="h-5 w-5 text-primary" /> : <Bell className="h-5 w-5 text-muted-foreground" />}
-                      </Button>
-                      {(isAdmin || (currentUserId && fare.ownerId === currentUserId)) && (
-                        <>
-                          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleEditClick(fare)} title="Edit"><Pencil className="h-4 w-4" /></Button>
-                          <AlertDialog>
-                            <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
-                            <AlertDialogContent>
-                              <AlertDialogHeader>
-                                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                <AlertDialogDescription>This will permanently delete this fare submission.</AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                <AlertDialogAction className={buttonVariants({ variant: "destructive" })} onClick={() => handleDelete(fare.id)}>Delete</AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
-                        </>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-              )
-            })
-          )}
-        </div>
       </div>
       
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>

@@ -63,6 +63,7 @@ const formSchema = z.object({
 
 const RankFinder = () => {
     const { isLoaded, loadError } = useGoogleMapsApi();
+    const [isMounted, setIsMounted] = useState(false);
 
     const [ranks, setRanks] = useState<Rank[]>([]);
     const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
@@ -89,6 +90,12 @@ const RankFinder = () => {
         resolver: zodResolver(formSchema),
         defaultValues: { name: '', lat: undefined, lng: undefined },
     });
+
+    useEffect(() => {
+        // Set mounted to true after the component has had a chance to be painted.
+        const timeoutId = setTimeout(() => setIsMounted(true), 100);
+        return () => clearTimeout(timeoutId);
+    }, []);
 
     const fetchRanks = useCallback(async () => {
         if (!db) {
@@ -454,8 +461,8 @@ const RankFinder = () => {
          );
     }
 
-    if (!isLoaded || isLoading) {
-        return <div className="flex justify-center items-center h-full"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+    if (!isLoaded || isLoading || !isMounted) {
+        return <div className="flex justify-center items-center h-[65vh]"><Loader2 className="h-8 w-8 animate-spin" /></div>;
     }
 
     const userRankSubmission = selectedRank?.sourceDocs.find(doc => doc.ownerId === currentUserId && doc.isRankSubmission);

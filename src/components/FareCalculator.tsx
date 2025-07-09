@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useRef } from 'react';
@@ -5,7 +6,7 @@ import { useSettings } from '@/context/SettingsContext';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useMotionValue, useTransform, animate } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
 import { Minus, Plus, RefreshCcw, MessageSquare } from "lucide-react";
 import Link from 'next/link';
@@ -25,6 +26,22 @@ const FareCalculator = () => {
   const { currencySymbol } = useSettings();
   const { toast } = useToast();
   const successSoundRef = useRef<HTMLAudioElement | null>(null);
+
+  const animatedTotal = useMotionValue(0);
+  const displayTotal = useTransform(animatedTotal, (latest) => `${currencySymbol}${latest.toFixed(2)}`);
+  const animatedChange = useMotionValue(0);
+  const displayChange = useTransform(animatedChange, (latest) => `${currencySymbol}${latest.toFixed(2)}`);
+  
+  useEffect(() => {
+    if (totalFare !== null) {
+        animate(animatedTotal, totalFare, { duration: 0.5, ease: "easeOut" });
+    }
+    if (change !== null) {
+        setTimeout(() => {
+            animate(animatedChange, change, { duration: 0.7, ease: "easeOut" });
+        }, 100);
+    }
+  }, [totalFare, change, animatedTotal, animatedChange]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -62,6 +79,8 @@ const FareCalculator = () => {
       setTotalFare(calculatedTotal);
       setChange(null);
       setIsCalculated(false);
+      animatedTotal.set(0);
+      animatedChange.set(0);
       return;
     }
 
@@ -85,6 +104,8 @@ const FareCalculator = () => {
     setTotalFare(null);
     setChange(null);
     setErrors({});
+    animatedTotal.set(0);
+    animatedChange.set(0);
   };
   
   const handlePeopleChange = (amount: number) => {
@@ -202,27 +223,17 @@ const FareCalculator = () => {
                     <CardContent className="p-4 space-y-3">
                       <div className="flex justify-between items-center text-lg">
                         <span className="font-medium text-gray-300">Total Fare:</span>
-                        <motion.div
-                            key={`total-${totalFare}`}
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.3 }}
-                        >
-                            <span className="font-bold text-xl text-purple-400">{currencySymbol}{totalFare?.toFixed(2) ?? '0.00'}</span>
-                        </motion.div>
+                        <motion.span className="font-bold text-xl text-purple-400 tabular-nums">
+                            {displayTotal}
+                        </motion.span>
                       </div>
                       
                       {change !== null && (
                         <div className="flex justify-between items-center text-lg border-t border-gray-700 pt-3">
                           <span className="font-medium text-gray-300">Change Owed:</span>
-                           <motion.div
-                              key={`change-${change}`}
-                              initial={{ opacity: 0, y: 10 }}
-                              animate={{ opacity: 1, y: 0 }}
-                              transition={{ duration: 0.3, delay: 0.1 }}
-                          >
-                            <span className="font-bold text-xl text-green-400">{currencySymbol}{change.toFixed(2)}</span>
-                          </motion.div>
+                           <motion.span className="font-bold text-xl text-green-400 tabular-nums">
+                            {displayChange}
+                           </motion.span>
                         </div>
                       )}
                     </CardContent>

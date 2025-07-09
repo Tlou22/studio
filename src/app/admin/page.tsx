@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -8,8 +9,7 @@ import { useAuth } from '@/context/AuthContext';
 import { Loader2, ShieldAlert, UserCheck } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useState } from 'react';
-
-const functionUrl = "https://us-central1-taxiwav.cloudfunctions.net/setupInitialAdmin";
+import { claimAdminRole } from './actions';
 
 export default function AdminPage() {
     const { user, isAdmin, isLoading, logOut } = useAuth();
@@ -24,25 +24,16 @@ export default function AdminPage() {
 
         setIsClaiming(true);
         try {
-            const token = await user.getIdToken();
-            const response = await fetch(functionUrl, {
-                method: 'POST',
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Content-Type': 'application/json',
-                }
-            });
+            const result = await claimAdminRole(user.uid);
 
-            const body = await response.json();
-
-            if (!response.ok) {
-                throw new Error(body.error?.message || 'An unknown error occurred.');
+            if (!result.success) {
+                throw new Error(result.message);
             }
 
             toast({
                 variant: "success",
                 title: "Success!",
-                description: body.data.message,
+                description: result.message,
                 duration: 9000
             });
             await logOut();

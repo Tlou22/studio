@@ -42,6 +42,7 @@ export default function AdminPage() {
                 description: result.data.message,
                 duration: 9000
             });
+            // Log out the user so they can sign back in to get the new custom claim.
             await logOut();
         } catch (error: any) {
             console.error("Error claiming admin role:", error);

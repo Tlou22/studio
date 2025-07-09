@@ -6,9 +6,10 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import Header from '@/components/Header';
 import { useAuth } from '@/context/AuthContext';
-import { Loader2, ShieldAlert, UserCheck, Search, ListChecks } from 'lucide-react';
+import { Loader2, ShieldAlert, UserCheck, Search, ListChecks, Mic } from 'lucide-react';
 import CommunityFares from '@/components/CommunityFares';
 import RankFinder from '@/components/RankFinder';
+import VoiceSigns from '@/components/VoiceSigns';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 
@@ -73,13 +74,14 @@ export default function AdminPage() {
                      <Card className="bg-card">
                         <CardHeader>
                             <CardTitle className="text-primary flex items-center gap-2"><UserCheck />Admin Panel</CardTitle>
-                            <CardDescription>Moderate community-submitted content. Use the tabs below to switch between fares and ranks.</CardDescription>
+                            <CardDescription>Moderate community-submitted content and manage voice signs. Use the tabs below to switch between fares, ranks, and voice features.</CardDescription>
                         </CardHeader>
                         <CardContent>
                            <Tabs defaultValue="fares" className="w-full">
-                                <TabsList className="grid w-full grid-cols-2">
+                                <TabsList className="grid w-full grid-cols-3">
                                     <TabsTrigger value="fares"><ListChecks className="mr-2 h-4 w-4" />Community Fares</TabsTrigger>
                                     <TabsTrigger value="ranks"><Search className="mr-2 h-4 w-4" />Rank Finder</TabsTrigger>
+                                    <TabsTrigger value="voice"><Mic className="mr-2 h-4 w-4" />Voice Signs</TabsTrigger>
                                 </TabsList>
                                 <TabsContent value="fares" className="mt-4">
                                     <Card>
@@ -100,6 +102,17 @@ export default function AdminPage() {
                                         </CardHeader>
                                         <CardContent>
                                             <RankFinder />
+                                        </CardContent>
+                                    </Card>
+                                </TabsContent>
+                                <TabsContent value="voice" className="mt-4">
+                                     <Card>
+                                        <CardHeader>
+                                            <CardTitle>Manage Voice Signs</CardTitle>
+                                            <CardDescription>Manage all voice signs and custom audio phrases. You can re-record default signs or create, edit, and delete entirely new phrases.</CardDescription>
+                                        </CardHeader>
+                                        <CardContent>
+                                            <VoiceSigns />
                                         </CardContent>
                                     </Card>
                                 </TabsContent>

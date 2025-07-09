@@ -86,7 +86,7 @@ export const sendFareAlerts = onDocumentCreated("communityFares/{fareId}", async
 });
 
 // V2 Callable Function to set the first admin user.
-export const setupInitialAdmin = onCall(async (request) => {
+export const setupInitialAdmin = onCall({ cors: true }, async (request) => {
   // Check if user is authenticated
   if (!request.auth) {
     throw new HttpsError(

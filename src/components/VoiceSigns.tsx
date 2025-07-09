@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Mic, StopCircle, Play, Trash2, Save, X, AlertTriangle,
-  PlusCircle, Pencil, Volume2
+  PlusCircle, Pencil, Volume2, Upload
 } from "lucide-react";
 import {
     AlertDialog,
@@ -66,6 +66,7 @@ const VoiceSigns = () => {
   const [hasMicPermission, setHasMicPermission] = useState<boolean | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   
   const [showVolumeWarning, setShowVolumeWarning] = useState(true);
 
@@ -256,6 +257,7 @@ const VoiceSigns = () => {
   };
   
   const startModalRecording = async () => {
+    setModalAudio(null);
     const success = await startRecording('modal', (blob, url) => {
         setModalAudio({ url, blob });
         setModalRecordingState('recorded');
@@ -263,13 +265,34 @@ const VoiceSigns = () => {
     if (success) setModalRecordingState('recording');
   };
   
+  const handleUploadClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file && (file.type === 'audio/mpeg' || file.type === 'audio/mp3')) {
+        setModalAudio(null);
+        const audioBlob = new Blob([file], { type: file.type });
+        const audioUrl = URL.createObjectURL(audioBlob);
+        setModalAudio({ url: audioUrl, blob: audioBlob });
+        setModalRecordingState('recorded');
+        toast({ title: 'File selected', description: file.name });
+    } else if (file) {
+        toast({ variant: 'destructive', title: 'Invalid File', description: 'Please select an MP3 file.' });
+    }
+    if (event.target) {
+        event.target.value = '';
+    }
+  };
+
   const handleSaveCustomPhrase = async () => {
     if (!phraseName.trim()) {
         toast({ variant: "destructive", title: "Validation Error", description: "Phrase name cannot be empty."});
         return;
     }
     if (!modalAudio) {
-        toast({ variant: "destructive", title: "Validation Error", description: "Please record audio for the phrase."});
+        toast({ variant: "destructive", title: "Validation Error", description: "Please record or upload audio for the phrase."});
         return;
     }
     
@@ -480,7 +503,7 @@ const VoiceSigns = () => {
           <DialogHeader>
             <DialogTitle>{editingPhrase ? 'Edit' : 'Add'} Custom Phrase</DialogTitle>
             <DialogDescription>
-              {editingPhrase ? 'Rename your phrase or re-record the audio.' : 'Give your new phrase a name and record the audio.'}
+              {editingPhrase ? 'Rename your phrase, re-record, or upload new audio.' : 'Give your new phrase a name, then record audio or upload an MP3 file.'}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
@@ -491,17 +514,36 @@ const VoiceSigns = () => {
             <div className="grid grid-cols-4 items-center gap-4">
               <Label className="text-right">Audio</Label>
               <div className="col-span-3 flex items-center gap-2">
-                 {modalRecordingState === 'idle' && <Button onClick={startModalRecording} variant="outline"><Mic className="mr-2 h-4 w-4"/>Record</Button>}
-                 {modalRecordingState === 'recording' && <Button onClick={stopRecording} variant="destructive"><StopCircle className="mr-2 h-4 w-4"/>Stop</Button>}
-                 {modalRecordingState === 'recorded' && modalAudio && (
+                <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={handleFileChange}
+                    accept="audio/mpeg,audio/mp3"
+                    className="hidden"
+                />
+                {modalRecordingState === 'recording' ? (
+                    <Button onClick={stopRecording} variant="destructive" className="w-full">
+                        <StopCircle className="mr-2 h-4 w-4"/>Stop
+                    </Button>
+                ) : (
                     <>
-                      <Button onClick={() => playBlob('modal-preview', modalAudio.blob)} variant="outline" size="icon"><Play className="h-4 w-4"/></Button>
-                      <Button onClick={startModalRecording} variant="outline" size="icon"><Mic className="h-4 w-4"/></Button>
+                        <Button onClick={startModalRecording} variant="outline"><Mic className="mr-2 h-4 w-4"/>Record</Button>
+                        <Button onClick={handleUploadClick} variant="outline"><Upload className="mr-2 h-4 w-4"/>Upload</Button>
+                        {modalAudio && (
+                            <Button onClick={() => playBlob('modal-preview', modalAudio.blob)} variant="ghost" size="icon">
+                                <Play className="h-4 w-4 text-green-500"/>
+                            </Button>
+                        )}
                     </>
-                 )}
+                )}
               </div>
             </div>
-            {modalRecordingState === 'recording' && <p className="text-center col-span-4 text-red-400 animate-pulse">Recording...</p>}
+             {modalRecordingState === 'recording' && <p className="text-center col-span-4 text-red-400 animate-pulse">Recording...</p>}
+             {modalAudio && modalRecordingState !== 'recording' && (
+                <div className="col-start-2 col-span-3 text-sm text-muted-foreground">
+                    Audio is ready. Record or upload again to replace it.
+                </div>
+            )}
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setIsModalOpen(false)}>Cancel</Button>

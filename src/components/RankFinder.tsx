@@ -73,7 +73,7 @@ const RankFinder = () => {
     const [isSubmitMapOpen, setIsSubmitMapOpen] = useState(false);
     const [isSubmitDialogOpen, setIsSubmitDialogOpen] = useState(false);
     
-    const { user } = useAuth();
+    const { user, isAdmin } = useAuth();
     const currentUserId = user?.uid;
 
     const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
@@ -253,6 +253,38 @@ const RankFinder = () => {
         }
     };
     
+    const handleDeleteRank = async (rankToDelete: Rank) => {
+        if (!isAdmin) {
+            toast({ title: "Permission Denied", variant: "destructive" });
+            return;
+        }
+        if (!db) {
+            toast({ title: "Feature Unavailable", variant: "destructive" });
+            return;
+        }
+
+        const docIds = rankToDelete.sourceDocs.map(doc => doc.docId);
+        if (docIds.length === 0) return;
+
+        try {
+            const batch = writeBatch(db);
+            docIds.forEach(id => {
+                batch.delete(doc(db, "communityFares", id));
+            });
+            await batch.commit();
+
+            toast({ title: "Rank Deleted", description: `"${rankToDelete.name}" and its ${docIds.length} source document(s) have been deleted.` });
+            
+            if (selectedRank?.id === rankToDelete.id) {
+                setSelectedRank(null);
+            }
+            fetchRanks();
+        } catch (error) {
+            console.error("Error deleting rank:", error);
+            toast({ title: "Error", description: "Could not delete the rank.", variant: "destructive" });
+        }
+    };
+
     const handleVote = async (rank: Rank, type: 'up' | 'down') => {
         if (!db) {
           toast({ title: "Feature Unavailable", description: "Voting is disabled because Firebase is not configured.", variant: "destructive" });
@@ -286,7 +318,7 @@ const RankFinder = () => {
     
             if (type === 'down') {
               const newDownvotes = currentDownvotes + 1;
-              if (newDownvotes >= 5) {
+              if (newDownvotes >= 5 && !isAdmin) {
                 transaction.delete(rankRef);
                 return 'deleted';
               } else {
@@ -487,6 +519,32 @@ const RankFinder = () => {
                                             <ThumbsDown className="h-4 w-4 text-red-500" />
                                         </Button>
                                     </div>
+                                     {isAdmin && (
+                                        <AlertDialog>
+                                            <AlertDialogTrigger asChild>
+                                                <Button variant="destructive" size="sm" className="w-full mt-2 text-xs h-8">
+                                                    <Trash2 className="mr-2 h-4 w-4" /> Delete Rank (Admin)
+                                                </Button>
+                                            </AlertDialogTrigger>
+                                            <AlertDialogContent>
+                                                <AlertDialogHeader>
+                                                    <AlertDialogTitle>Admin: Delete Rank?</AlertDialogTitle>
+                                                    <AlertDialogDescription>
+                                                        This will permanently delete "{selectedRank.name}" and all {selectedRank.sourceDocs.length} of its source documents. This cannot be undone.
+                                                    </AlertDialogDescription>
+                                                </AlertDialogHeader>
+                                                <AlertDialogFooter>
+                                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                    <AlertDialogAction
+                                                        className={buttonVariants({ variant: "destructive" })}
+                                                        onClick={() => handleDeleteRank(selectedRank)}
+                                                    >
+                                                        Delete All
+                                                    </AlertDialogAction>
+                                                </AlertDialogFooter>
+                                            </AlertDialogContent>
+                                        </AlertDialog>
+                                    )}
                                 </div>
                             </InfoWindow>
                         )}
@@ -571,6 +629,32 @@ const RankFinder = () => {
                                         <Button variant="ghost" size="icon" className='h-8 w-8' onClick={() => handleVote(rank, 'down')} disabled={!db}>
                                             <ThumbsDown className="h-4 w-4 text-red-500" />
                                         </Button>
+                                        {isAdmin && (
+                                            <AlertDialog>
+                                                <AlertDialogTrigger asChild>
+                                                    <Button variant="destructive" size="icon" className="h-8 w-8">
+                                                        <Trash2 className="h-4 w-4" />
+                                                    </Button>
+                                                </AlertDialogTrigger>
+                                                <AlertDialogContent>
+                                                    <AlertDialogHeader>
+                                                        <AlertDialogTitle>Admin: Delete Rank?</AlertDialogTitle>
+                                                        <AlertDialogDescription>
+                                                            This will permanently delete "{rank.name}" and all of its source documents. This action cannot be undone.
+                                                        </AlertDialogDescription>
+                                                    </AlertDialogHeader>
+                                                    <AlertDialogFooter>
+                                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                        <AlertDialogAction
+                                                            className={buttonVariants({ variant: "destructive" })}
+                                                            onClick={() => handleDeleteRank(rank)}
+                                                        >
+                                                            Delete
+                                                        </AlertDialogAction>
+                                                    </AlertDialogFooter>
+                                                </AlertDialogContent>
+                                            </AlertDialog>
+                                        )}
                                     </div>
                                 </CardContent>
                             </Card>

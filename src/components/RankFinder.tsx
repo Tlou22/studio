@@ -33,6 +33,7 @@ import dynamic from 'next/dynamic';
 import { cn } from '@/lib/utils';
 import { getDistance } from '@/lib/utils';
 import { useGoogleMapsApi } from '@/context/GoogleMapsApiContext';
+import { Separator } from './ui/separator';
 
 const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffMapPicker'), {
     ssr: false,
@@ -56,6 +57,8 @@ interface Rank {
 
 const formSchema = z.object({
     name: z.string().min(2, 'Please enter a rank name.'),
+    lat: z.coerce.number().optional(),
+    lng: z.coerce.number().optional(),
 });
 
 const RankFinder = () => {
@@ -84,7 +87,7 @@ const RankFinder = () => {
 
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
-        defaultValues: { name: '' },
+        defaultValues: { name: '', lat: undefined, lng: undefined },
     });
 
     const fetchRanks = useCallback(async () => {
@@ -371,16 +374,28 @@ const RankFinder = () => {
             toast({ title: "Sign In Required", description: "You must be signed in to submit a rank.", variant: "destructive" });
             return;
         }
-        if (!pinnedLocation) {
-            toast({ title: "Location required", description: "Please pin the rank's location on the map.", variant: "destructive" });
+        
+        const hasManualCoords = typeof values.lat === 'number' && typeof values.lng === 'number';
+        const hasPinnedLocation = !!pinnedLocation;
+
+        if (!hasManualCoords && !hasPinnedLocation) {
+            toast({
+                title: "Location Required",
+                description: "Please pin the rank's location on the map or enter coordinates.",
+                variant: "destructive",
+            });
             return;
         }
+
+        const location = hasManualCoords 
+            ? { lat: values.lat!, lng: values.lng! } 
+            : pinnedLocation!;
 
         const DUPLICATE_RADIUS_METERS = 50;
         const trimmedName = values.name.trim();
 
         const isDuplicate = ranks.some(rank => 
-            getDistance(rank.lat, rank.lng, pinnedLocation!.lat, pinnedLocation!.lng) < DUPLICATE_RADIUS_METERS && 
+            getDistance(rank.lat, rank.lng, location.lat, location.lng) < DUPLICATE_RADIUS_METERS && 
             rank.name.toLowerCase() === trimmedName.toLowerCase()
         );
 
@@ -400,8 +415,8 @@ const RankFinder = () => {
                 notes: trimmedName,
                 to: 'N/A',
                 fare: 0,
-                lat: pinnedLocation.lat,
-                lng: pinnedLocation.lng,
+                lat: location.lat,
+                lng: location.lng,
                 ownerId: currentUserId,
                 createdAt: serverTimestamp(),
                 upvotes: 1,
@@ -411,7 +426,7 @@ const RankFinder = () => {
             await addDoc(collection(db, "communityFares"), rankData);
             toast({ variant: "success", title: "Rank Submitted!", description: "Thanks for helping the community." });
             fetchRanks();
-            form.reset({ name: '' });
+            form.reset({ name: '', lat: undefined, lng: undefined });
             setPinnedLocation(null);
             setIsSubmitDialogOpen(false);
         } catch (error) {
@@ -579,31 +594,75 @@ const RankFinder = () => {
                         <span className="sr-only">Center on my location</span>
                     </Button>
 
-                    <Dialog open={isSubmitDialogOpen} onOpenChange={setIsSubmitDialogOpen}>
+                    <Dialog open={isSubmitDialogOpen} onOpenChange={(isOpen) => {
+                        setIsSubmitDialogOpen(isOpen);
+                        if (!isOpen) {
+                            form.reset({ name: '', lat: undefined, lng: undefined });
+                            setPinnedLocation(null);
+                        }
+                    }}>
                         <DialogTrigger asChild>
                             <Button className="absolute bottom-4 right-4 z-10 shadow-lg" size="lg" disabled={!db || !currentUserId}>
                                 <MapPin className="mr-2 h-5 w-5" /> Submit New Rank
                             </Button>
                         </DialogTrigger>
                         <DialogContent>
-                            <DialogHeader><DialogTitle>Submit a New Taxi Rank</DialogTitle><DialogDescription>Help others by adding a new rank. You'll need to provide a name and pin its location on the map.</DialogDescription></DialogHeader>
+                            <DialogHeader>
+                                <DialogTitle>Submit a New Taxi Rank</DialogTitle>
+                                <DialogDescription>
+                                    {isAdmin 
+                                        ? "Help others by adding a new rank. Provide a name and either pin its location on the map or enter coordinates manually."
+                                        : "Help others by adding a new rank. You'll need to provide a name and pin its location on the map."
+                                    }
+                                </DialogDescription>
+                            </DialogHeader>
                             <Form {...form}>
                                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                                     <fieldset disabled={!db || isSubmitting} className="space-y-4">
                                         <FormField control={form.control} name="name" render={({ field }) => (
                                             <FormItem><FormLabel>Rank Name</FormLabel><FormControl><Input placeholder="e.g., Bree Street Rank" {...field} /></FormControl><FormMessage /></FormItem>
                                         )} />
+                                        
                                         <div className="flex items-center space-x-4">
                                             <Dialog open={isSubmitMapOpen} onOpenChange={setIsSubmitMapOpen}>
-                                                <DialogTrigger asChild><Button type="button" variant="outline"><MapPin className="mr-2 h-4 w-4" />{pinnedLocation ? "Location Pinned!" : "Pin Location on Map*"}</Button></DialogTrigger>
+                                                <DialogTrigger asChild><Button type="button" variant="outline"><MapPin className="mr-2 h-4 w-4" />{pinnedLocation ? "Location Pinned!" : "Pin Location on Map"}</Button></DialogTrigger>
                                                 <DialogContent className="max-w-4xl h-[80vh] p-0 flex flex-col">
                                                     <div className="flex-grow min-h-0">
                                                         <GoogleDropOffMapPicker onLocationSelect={(loc) => { setPinnedLocation({ lat: loc.lat, lng: loc.lng }); setIsSubmitMapOpen(false); toast({ variant: "success", title: "Location Pinned!", description: loc.name }); }} />
                                                     </div>
                                                 </DialogContent>
                                             </Dialog>
-                                            {pinnedLocation && <p className="text-sm text-muted-foreground">Location set!</p>}
+                                            {pinnedLocation && <p className="text-sm text-muted-foreground">Location set via map!</p>}
                                         </div>
+
+                                        {isAdmin && (
+                                            <>
+                                                <div className='flex items-center gap-4'>
+                                                    <Separator className="flex-1" />
+                                                    <span className="text-xs text-muted-foreground">OR</span>
+                                                    <Separator className="flex-1" />
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <Label className="text-sm font-medium">Admin: Enter Coordinates</Label>
+                                                    <div className="grid grid-cols-2 gap-4">
+                                                        <FormField control={form.control} name="lat" render={({ field }) => (
+                                                            <FormItem>
+                                                                <FormLabel className="text-xs">Latitude</FormLabel>
+                                                                <FormControl><Input type="number" step="any" placeholder="-25.747" {...field} /></FormControl>
+                                                                <FormMessage />
+                                                            </FormItem>
+                                                        )} />
+                                                        <FormField control={form.control} name="lng" render={({ field }) => (
+                                                            <FormItem>
+                                                                <FormLabel className="text-xs">Longitude</FormLabel>
+                                                                <FormControl><Input type="number" step="any" placeholder="28.229" {...field} /></FormControl>
+                                                                <FormMessage />
+                                                            </FormItem>
+                                                        )} />
+                                                    </div>
+                                                </div>
+                                            </>
+                                        )}
                                     </fieldset>
                                     <DialogFooter>
                                         <Button type="submit" disabled={isSubmitting || !db}>

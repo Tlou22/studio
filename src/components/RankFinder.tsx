@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Label } from '@/components/ui/label';
-import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight, Trash2, LocateFixed, Eye, ThumbsUp, ThumbsDown, Map as MapIcon, List } from 'lucide-react';
+import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight, Trash2, LocateFixed, Eye, ThumbsUp, ThumbsDown, Map as MapIcon, List, Search, Route } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useSettings } from '@/context/SettingsContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -56,6 +56,11 @@ interface Rank {
   }[];
 }
 
+interface RouteSearchResult {
+    rank: Rank;
+    route: { to: string; fare: number };
+}
+
 const formSchema = z.object({
     name: z.string().min(2, 'Please enter a rank name.'),
     lat: z.coerce.number().optional(),
@@ -77,6 +82,10 @@ const RankFinder = () => {
     const [pinnedLocation, setPinnedLocation] = useState<{ lat: number; lng: number } | null>(null);
     const [isSubmitMapOpen, setIsSubmitMapOpen] = useState(false);
     const [isSubmitDialogOpen, setIsSubmitDialogOpen] = useState(false);
+    
+    const [destination, setDestination] = useState('');
+    const [searchResult, setSearchResult] = useState<RouteSearchResult | 'not_found' | null>(null);
+    const [isSearching, setIsSearching] = useState(false);
     
     const { user, isAdmin } = useAuth();
     const currentUserId = user?.uid;
@@ -174,7 +183,7 @@ const RankFinder = () => {
                     });
 
                     if (doc.to && doc.fare > 0 && doc.to !== 'N/A') {
-                        if (!consolidatedRank.routes.some(r => r.to === doc.to && r.fare === doc.fare)) {
+                        if (!consolidatedRank.routes.some(r => r.to.toLowerCase() === doc.to.toLowerCase())) {
                             consolidatedRank.routes.push({ to: doc.to, fare: doc.fare });
                         }
                     }
@@ -212,6 +221,44 @@ const RankFinder = () => {
             () => { toast({ title: "Could not get your location.", description: "Map centered on default location.", variant: "destructive" }); }
         );
     }, [toast]);
+    
+    const handleFindRoute = () => {
+        if (!destination.trim() || !userLocation) {
+            toast({
+                title: "Information Missing",
+                description: "Please enter a destination and ensure location services are enabled.",
+                variant: "destructive"
+            });
+            return;
+        }
+
+        setIsSearching(true);
+        setSearchResult(null);
+        const lowerCaseDestination = destination.trim().toLowerCase();
+
+        let bestMatch: RouteSearchResult | null = null;
+        let minDistance = Infinity;
+
+        for (const rank of ranks) {
+            const matchingRoute = rank.routes.find(route => route.to.toLowerCase() === lowerCaseDestination);
+            if (matchingRoute) {
+                const distance = getDistance(userLocation.lat, userLocation.lng, rank.lat, rank.lng);
+                if (distance < minDistance) {
+                    minDistance = distance;
+                    bestMatch = { rank, route: matchingRoute };
+                }
+            }
+        }
+        
+        setTimeout(() => { // Simulate search time and allow UI to update
+            if (bestMatch) {
+                setSearchResult(bestMatch);
+            } else {
+                setSearchResult('not_found');
+            }
+            setIsSearching(false);
+        }, 500);
+    };
 
     const mapRanks = useMemo(() => {
         if (isAdmin) {
@@ -455,7 +502,72 @@ const RankFinder = () => {
     const userRankSubmission = selectedRank?.sourceDocs.find(doc => doc.ownerId === currentUserId && doc.isRankSubmission);
 
     return (
-        <div className="flex flex-col h-full w-full">
+        <div className="flex flex-col h-full w-full space-y-4">
+             <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><Route /> Find a Route</CardTitle>
+                    <CardDescription>Enter your destination to find the nearest rank and fare.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <div className="flex gap-2">
+                        <Input
+                            placeholder="e.g., Sandton"
+                            value={destination}
+                            onChange={(e) => setDestination(e.target.value)}
+                            onKeyDown={(e) => e.key === 'Enter' && handleFindRoute()}
+                            disabled={isSearching || !userLocation}
+                        />
+                        <Button onClick={handleFindRoute} disabled={isSearching || !destination.trim() || !userLocation}>
+                            {isSearching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                            <span className="hidden sm:inline ml-2">Find</span>
+                        </Button>
+                    </div>
+                    {!userLocation && <p className="text-xs text-destructive mt-2">Please enable location services to find a route.</p>}
+                </CardContent>
+            </Card>
+
+            {searchResult && (
+                <Card className="bg-primary/10 border-primary/50">
+                    <CardHeader>
+                        <CardTitle className="text-lg">Route Suggestion</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        {searchResult === 'not_found' ? (
+                            <p className="text-muted-foreground">No ranks found with a route to "{destination}". Try checking the spelling or submitting a new fare in the Community Fares section.</p>
+                        ) : (
+                            <div className="space-y-3">
+                                <div className="flex justify-between">
+                                    <span className="text-muted-foreground">Go to:</span>
+                                    <span className="font-bold">{searchResult.rank.name}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                    <span className="text-muted-foreground">Destination:</span>
+                                    <span className="font-bold">{searchResult.route.to}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                    <span className="text-muted-foreground">Est. Fare:</span>
+                                    <span className="font-bold">{currencySymbol}{searchResult.route.fare.toFixed(2)}</span>
+                                </div>
+                                <Button className="w-full mt-2" onClick={() => {
+                                    setViewMode('map');
+                                    setSelectedRank(searchResult.rank);
+                                    if(map) {
+                                        const newCenter = { lat: searchResult.rank.lat, lng: searchResult.rank.lng };
+                                        map.panTo(newCenter);
+                                        map.setZoom(16);
+                                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                                    }
+                                }}>
+                                    <MapIcon className="mr-2 h-4 w-4" /> Show on Map
+                                </Button>
+                            </div>
+                        )}
+                    </CardContent>
+                </Card>
+            )}
+
+            <Separator />
+            
              <div className="flex justify-end mb-4">
                 <div className="flex items-center gap-1 rounded-md bg-muted p-1">
                     <Button

@@ -1,6 +1,6 @@
 
 import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
-import { getAuth, type Auth, type User } from "firebase/auth";
+import { getAuth, type Auth, initializeAuth, indexedDBLocalPersistence } from "firebase/auth";
 import { getFirestore, type Firestore } from "firebase/firestore";
 import { getMessaging, getToken, isSupported, type Messaging } from "firebase/messaging";
 
@@ -23,20 +23,33 @@ let messaging: Messaging | null = null;
 
 // Initialize Firebase on both server and client, but guard client-only features.
 if (firebaseConfig.apiKey && firebaseConfig.projectId) {
+  app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
+  
+  // Auth is initialized here, once per application load.
+  // This prevents the "already-initialized" error from occurring in components.
   try {
-    app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
-    auth = getAuth(app);
-    db = getFirestore(app);
-    
-    if (typeof window !== 'undefined') {
-        isSupported().then(supported => {
-            if (supported) {
-                messaging = getMessaging(app!);
-            }
-        });
+    auth = initializeAuth(app, {
+      // This persistence is necessary for the APK/WebView environment.
+      persistence: indexedDBLocalPersistence
+    });
+  } catch (error) {
+    if ((error as any).code === 'auth/already-initialized') {
+      // If auth is already initialized, just get the instance.
+      // This can happen in environments with hot-reloading.
+      auth = getAuth(app);
+    } else {
+      console.error("Firebase Auth initialization error:", error);
     }
-  } catch (err) {
-    console.error("❌ Firebase init failed:", err);
+  }
+
+  db = getFirestore(app);
+  
+  if (typeof window !== 'undefined') {
+      isSupported().then(supported => {
+          if (supported) {
+              messaging = getMessaging(app!);
+          }
+      });
   }
 } else {
     console.warn("Firebase config is incomplete. Firebase features will be disabled.");

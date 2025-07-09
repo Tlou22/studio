@@ -1,8 +1,8 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
-import { initializeAuth, indexedDBLocalPersistence, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut, type User, type Auth } from 'firebase/auth';
-import { app } from '@/lib/firebase';
+import { onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut, type User } from 'firebase/auth';
+import { auth } from '@/lib/firebase'; // Import the initialized auth service
 import { useRouter } from 'next/navigation';
 
 interface AuthContextType {
@@ -19,14 +19,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const [auth, setAuth] = useState<Auth | null>(null);
   const router = useRouter();
 
   useEffect(() => {
-    if (app) {
-        const authInstance = initializeAuth(app, { persistence: indexedDBLocalPersistence });
-        setAuth(authInstance);
-        const unsubscribe = onAuthStateChanged(authInstance, async (user) => {
+    // Use the auth instance imported from firebase.ts
+    if (auth) {
+        const unsubscribe = onAuthStateChanged(auth, async (user) => {
           setIsLoading(true);
           if (user) {
             setUser(user);
@@ -58,7 +56,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       console.error("Error during sign in with Google:", error);
       throw error;
     }
-  }, [auth]);
+  }, []);
 
   const logOut = useCallback(async () => {
     if (!auth) {
@@ -71,7 +69,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     } catch (error) {
       console.error("Error signing out:", error);
     }
-  }, [auth, router]);
+  }, [router]);
 
   const value = {
     user,

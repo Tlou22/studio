@@ -86,52 +86,61 @@ export const sendFareAlerts = onDocumentCreated("communityFares/{fareId}", async
 });
 
 // V2 Callable Function to set the first admin user.
-export const setupInitialAdmin = onCall({ cors: true }, async (request) => {
-  // Check if user is authenticated
-  if (!request.auth) {
-    throw new HttpsError(
-      "unauthenticated",
-      "You must be logged in to call this function.",
-    );
-  }
+export const setupInitialAdmin = onCall(
+  { 
+    cors: [
+        'https://www.taxiwav.co.za', 
+        'https://taxiwav.co.za', // non-www
+        'https://9003-firebase-studio-1751435922144.cluster-c23mj7ubf5fxwq6nrbev4ugaxa.cloudworkstations.dev' // Studio dev domain
+    ] 
+  }, 
+  async (request) => {
+    // Check if user is authenticated
+    if (!request.auth) {
+      throw new HttpsError(
+        "unauthenticated",
+        "You must be logged in to call this function.",
+      );
+    }
 
-  const callingUid = request.auth.uid;
-  const auth = admin.auth();
+    const callingUid = request.auth.uid;
+    const auth = admin.auth();
 
-  try {
-    // Check if any admin user already exists.
-    const listUsersResult = await auth.listUsers(1000); // Check up to 1000 users
-    const existingAdmin = listUsersResult.users.find(
-      (user) => !!user.customClaims?.admin,
-    );
+    try {
+      // Check if any admin user already exists.
+      const listUsersResult = await auth.listUsers(1000); // Check up to 1000 users
+      const existingAdmin = listUsersResult.users.find(
+        (user) => !!user.customClaims?.admin,
+      );
 
-    if (existingAdmin) {
-      // An admin already exists. If it's not the caller, deny.
-      // Allow re-running for the same admin to be safe.
-      if (existingAdmin.uid !== callingUid) {
-        throw new HttpsError(
-          "permission-denied",
-          "An admin user already exists.",
-        );
-      } else {
-         return { message: "You are already an admin." };
+      if (existingAdmin) {
+        // An admin already exists. If it's not the caller, deny.
+        // Allow re-running for the same admin to be safe.
+        if (existingAdmin.uid !== callingUid) {
+          throw new HttpsError(
+            "permission-denied",
+            "An admin user already exists.",
+          );
+        } else {
+           return { message: "You are already an admin." };
+        }
       }
-    }
 
-    // No admin exists, so set the caller as the first admin.
-    await auth.setCustomUserClaims(callingUid, { admin: true });
-    
-    return {
-      message: "Success! You are now an admin. Please sign out and sign back in for the changes to take effect.",
-    };
-  } catch (error) {
-    console.error("Error setting up initial admin:", error);
-    if (error instanceof HttpsError) {
-      throw error;
+      // No admin exists, so set the caller as the first admin.
+      await auth.setCustomUserClaims(callingUid, { admin: true });
+      
+      return {
+        message: "Success! You are now an admin. Please sign out and sign back in for the changes to take effect.",
+      };
+    } catch (error) {
+      console.error("Error setting up initial admin:", error);
+      if (error instanceof HttpsError) {
+        throw error;
+      }
+      throw new HttpsError(
+        "internal",
+        "An unexpected error occurred.",
+      );
     }
-    throw new HttpsError(
-      "internal",
-      "An unexpected error occurred.",
-    );
   }
-});
+);

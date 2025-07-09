@@ -5,17 +5,7 @@ const db = admin.firestore();
 
 // V2 Imports for Firebase Functions
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
-import { HttpsError, onRequest } from "firebase-functions/v2/https";
-import * as cors from "cors";
-
-const corsHandler = cors({
-    origin: [
-        'https://www.taxiwav.co.za',
-        'https://taxiwav.co.za',
-        /https:\/\/9003-firebase-studio-[a-z0-9-]+\.cloudworkstations\.dev/ // Regex for dev domains
-    ]
-});
-
+import { onRequest } from "firebase-functions/v2/https";
 
 // This function triggers whenever a new document is created in the
 // communityFares collection.
@@ -97,55 +87,64 @@ export const sendFareAlerts = onDocumentCreated("communityFares/{fareId}", async
 
 // V2 HTTPS Request function to set the first admin user.
 export const setupInitialAdmin = onRequest(async (req, res) => {
-    corsHandler(req, res, async () => {
-        if (req.method !== 'POST') {
-            res.status(405).send('Method Not Allowed');
-            return;
-        }
+    // Manually set CORS headers for all responses from this function
+    res.set('Access-Control-Allow-Origin', '*');
+    res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
 
-        const authHeader = req.headers.authorization;
-        if (!authHeader || !authHeader.startsWith('Bearer ')) {
-            res.status(401).json({ error: { message: "Unauthenticated. No auth token provided." } });
-            return;
-        }
+    // Respond to preflight requests (OPTIONS method)
+    if (req.method === 'OPTIONS') {
+        res.status(204).send('');
+        return;
+    }
 
-        const idToken = authHeader.split('Bearer ')[1];
-        let decodedToken;
-        try {
-            decodedToken = await admin.auth().verifyIdToken(idToken);
-        } catch (error) {
-            console.error("Error verifying ID token:", error);
-            res.status(401).json({ error: { message: "Unauthenticated. Invalid token." } });
-            return;
-        }
+    if (req.method !== 'POST') {
+        res.status(405).send('Method Not Allowed');
+        return;
+    }
 
-        const callingUid = decodedToken.uid;
-        const auth = admin.auth();
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        res.status(401).json({ error: { message: "Unauthenticated. No auth token provided." } });
+        return;
+    }
 
-        try {
-            const listUsersResult = await auth.listUsers(1000);
-            const existingAdmin = listUsersResult.users.find(
-                (user) => !!user.customClaims?.admin,
-            );
+    const idToken = authHeader.split('Bearer ')[1];
+    let decodedToken;
+    try {
+        decodedToken = await admin.auth().verifyIdToken(idToken);
+    } catch (error) {
+        console.error("Error verifying ID token:", error);
+        res.status(401).json({ error: { message: "Unauthenticated. Invalid token." } });
+        return;
+    }
 
-            if (existingAdmin) {
-                if (existingAdmin.uid !== callingUid) {
-                     res.status(403).json({ error: { message: "An admin user already exists." } });
-                     return;
-                } else {
-                     res.status(200).json({ data: { message: "You are already an admin." } });
-                     return;
-                }
+    const callingUid = decodedToken.uid;
+    const auth = admin.auth();
+
+    try {
+        const listUsersResult = await auth.listUsers(1000);
+        const existingAdmin = listUsersResult.users.find(
+            (user) => !!user.customClaims?.admin,
+        );
+
+        if (existingAdmin) {
+            if (existingAdmin.uid !== callingUid) {
+                 res.status(403).json({ error: { message: "An admin user already exists." } });
+                 return;
+            } else {
+                 res.status(200).json({ data: { message: "You are already an admin." } });
+                 return;
             }
-            
-            await auth.setCustomUserClaims(callingUid, { admin: true });
-            
-            res.status(200).json({
-                data: { message: "Success! You are now an admin. Please sign out and sign back in for the changes to take effect." }
-            });
-        } catch (error) {
-            console.error("Error setting up initial admin:", error);
-            res.status(500).json({ error: { message: "An unexpected error occurred." } });
         }
-    });
+        
+        await auth.setCustomUserClaims(callingUid, { admin: true });
+        
+        res.status(200).json({
+            data: { message: "Success! You are now an admin. Please sign out and sign back in for the changes to take effect." }
+        });
+    } catch (error) {
+        console.error("Error setting up initial admin:", error);
+        res.status(500).json({ error: { message: "An unexpected error occurred." } });
+    }
 });

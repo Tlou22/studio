@@ -1,21 +1,25 @@
 
-import * as functions from "firebase-functions";
 import * as admin from "firebase-admin";
-
 admin.initializeApp();
-
 const db = admin.firestore();
+
+// V2 Imports for Firebase Functions
+import { onDocumentCreated } from "firebase-functions/v2/firestore";
+import { HttpsError, onCall } from "firebase-functions/v2/https";
 
 // This function triggers whenever a new document is created in the
 // communityFares collection.
-export const sendFareAlerts = functions.firestore
-  .document("communityFares/{fareId}")
-  .onCreate(async (snapshot) => {
+export const sendFareAlerts = onDocumentCreated("communityFares/{fareId}", async (event) => {
+    const snapshot = event.data;
+    if (!snapshot) {
+      console.log("No data associated with the event");
+      return;
+    }
     const newFare = snapshot.data();
 
     if (!newFare || !newFare.from || !newFare.to) {
       console.log("New fare document is missing data. Exiting.");
-      return null;
+      return;
     }
 
     const from = newFare.from.toLowerCase();
@@ -33,7 +37,7 @@ export const sendFareAlerts = functions.firestore
 
     if (subscriptionsSnapshot.empty) {
       console.log(`No subscribers found for route: ${from} to ${to}`);
-      return null;
+      return;
     }
 
     const tokens: string[] = [];
@@ -46,7 +50,7 @@ export const sendFareAlerts = functions.firestore
 
     if (tokens.length === 0) {
       console.log("Subscribers found, but they have no notification tokens.");
-      return null;
+      return;
     }
 
     // Construct the notification message.
@@ -79,6 +83,55 @@ export const sendFareAlerts = functions.firestore
         // Here you might want to remove the invalid token from your database.
       }
     });
+});
 
-    return null;
-  });
+// V2 Callable Function to set the first admin user.
+export const setupInitialAdmin = onCall(async (request) => {
+  // Check if user is authenticated
+  if (!request.auth) {
+    throw new HttpsError(
+      "unauthenticated",
+      "You must be logged in to call this function.",
+    );
+  }
+
+  const callingUid = request.auth.uid;
+  const auth = admin.auth();
+
+  try {
+    // Check if any admin user already exists.
+    const listUsersResult = await auth.listUsers(1000); // Check up to 1000 users
+    const existingAdmin = listUsersResult.users.find(
+      (user) => !!user.customClaims?.admin,
+    );
+
+    if (existingAdmin) {
+      // An admin already exists. If it's not the caller, deny.
+      // Allow re-running for the same admin to be safe.
+      if (existingAdmin.uid !== callingUid) {
+        throw new HttpsError(
+          "permission-denied",
+          "An admin user already exists.",
+        );
+      } else {
+         return { message: "You are already an admin." };
+      }
+    }
+
+    // No admin exists, so set the caller as the first admin.
+    await auth.setCustomUserClaims(callingUid, { admin: true });
+    
+    return {
+      message: "Success! You are now an admin. Please sign out and sign back in for the changes to take effect.",
+    };
+  } catch (error) {
+    console.error("Error setting up initial admin:", error);
+    if (error instanceof HttpsError) {
+      throw error;
+    }
+    throw new HttpsError(
+      "internal",
+      "An unexpected error occurred.",
+    );
+  }
+});

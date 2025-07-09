@@ -6,9 +6,51 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import Header from '@/components/Header';
 import { useAuth } from '@/context/AuthContext';
 import { Loader2, ShieldAlert, UserCheck } from 'lucide-react';
+import { getFunctions, httpsCallable } from 'firebase/functions';
+import { useToast } from '@/hooks/use-toast';
+import { app } from '@/lib/firebase';
+import { useState } from 'react';
 
 export default function AdminPage() {
-    const { user, isAdmin, isLoading } = useAuth();
+    const { user, isAdmin, isLoading, logOut } = useAuth();
+    const [isClaiming, setIsClaiming] = useState(false);
+    const { toast } = useToast();
+
+    const handleClaimAdmin = async () => {
+        if (!app) {
+            toast({ title: "Firebase not configured", variant: "destructive" });
+            return;
+        }
+        if (!user) {
+            toast({ title: "Please sign in first", variant: "destructive" });
+            return;
+        }
+
+        setIsClaiming(true);
+        try {
+            const functions = getFunctions(app);
+            const setupAdmin = httpsCallable(functions, 'setupInitialAdmin');
+            const result = await setupAdmin();
+            const data = result.data as { message: string };
+            toast({
+                variant: "success",
+                title: "Success!",
+                description: data.message,
+                duration: 9000
+            });
+            // Log out to force a refresh of the user's token with the new admin claim.
+            await logOut();
+        } catch (error: any) {
+            console.error("Error claiming admin role:", error);
+            toast({
+                variant: "destructive",
+                title: "Error",
+                description: error.message || "An unknown error occurred.",
+            });
+        } finally {
+            setIsClaiming(false);
+        }
+    };
 
     if (isLoading) {
         return (
@@ -50,7 +92,13 @@ export default function AdminPage() {
                             <CardDescription>Your account does not have admin privileges.</CardDescription>
                         </CardHeader>
                          <CardContent>
-                            <p className="text-sm text-muted-foreground">Please contact the system administrator to request access.</p>
+                            <p className="text-sm text-muted-foreground mb-4">
+                                If you are the first administrator for this project, you can claim your role here. This can only be done once.
+                            </p>
+                            <Button onClick={handleClaimAdmin} disabled={isClaiming}>
+                                {isClaiming && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Become First Admin
+                            </Button>
                          </CardContent>
                     </Card>
                 </main>

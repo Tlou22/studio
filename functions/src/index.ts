@@ -6,6 +6,8 @@ const db = admin.firestore();
 
 // V2 Imports for Firebase Functions
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
+import { onCall, HttpsError } from "firebase-functions/v2/https";
+
 
 // This function triggers whenever a new document is created in the
 // communityFares collection.
@@ -83,4 +85,43 @@ export const sendFareAlerts = onDocumentCreated("communityFares/{fareId}", async
         // Here you might want to remove the invalid token from your database.
       }
     });
+});
+
+// V2 onCall function to set the first admin user.
+export const setupInitialAdmin = onCall(async (request) => {
+    // Check if the user is authenticated.
+    if (!request.auth) {
+        throw new HttpsError('unauthenticated', 'You must be logged in to call this function.');
+    }
+
+    const callingUid = request.auth.uid;
+    const auth = admin.auth();
+
+    try {
+        const listUsersResult = await auth.listUsers(1000);
+        const existingAdmin = listUsersResult.users.find(
+            (user) => !!user.customClaims?.admin
+        );
+
+        if (existingAdmin) {
+            if (existingAdmin.uid !== callingUid) {
+                throw new HttpsError('permission-denied', 'An admin user already exists.');
+            } else {
+                return { success: true, message: 'You are already an admin.' };
+            }
+        }
+
+        await auth.setCustomUserClaims(callingUid, { admin: true });
+
+        return {
+            success: true,
+            message: 'Success! You are now an admin. Please sign out and sign back in for the changes to take effect.',
+        };
+    } catch (error) {
+        console.error("Error setting up initial admin:", error);
+        if (error instanceof HttpsError) {
+          throw error;
+        }
+        throw new HttpsError('internal', 'An unexpected error occurred while setting the admin role.');
+    }
 });

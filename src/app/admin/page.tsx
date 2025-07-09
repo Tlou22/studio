@@ -9,7 +9,9 @@ import { useAuth } from '@/context/AuthContext';
 import { Loader2, ShieldAlert, UserCheck } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useState } from 'react';
-import { claimAdminRole } from './actions';
+import { getFunctions, httpsCallable } from 'firebase/functions';
+import { app } from '@/lib/firebase';
+
 
 export default function AdminPage() {
     const { user, isAdmin, isLoading, logOut } = useAuth();
@@ -17,23 +19,27 @@ export default function AdminPage() {
     const { toast } = useToast();
 
     const handleClaimAdmin = async () => {
-        if (!user) {
-            toast({ title: "Please sign in first", variant: "destructive" });
+        if (!user || !app) {
+            toast({ title: "Please sign in first or ensure Firebase is configured.", variant: "destructive" });
             return;
         }
 
         setIsClaiming(true);
         try {
-            const result = await claimAdminRole(user.uid);
-
-            if (!result.success) {
-                throw new Error(result.message);
+            const functions = getFunctions(app, 'us-central1');
+            const setupAdminFunction = httpsCallable(functions, 'setupInitialAdmin');
+            
+            // The type assertion is needed because the Firebase SDK returns a generic HttpsCallableResult
+            const result = (await setupAdminFunction()) as { data: { success: boolean; message: string; } };
+            
+            if (!result.data.success) {
+                throw new Error(result.data.message);
             }
 
             toast({
                 variant: "success",
                 title: "Success!",
-                description: result.message,
+                description: result.data.message,
                 duration: 9000
             });
             await logOut();
@@ -42,7 +48,7 @@ export default function AdminPage() {
             toast({
                 variant: "destructive",
                 title: "Error",
-                description: error.message || "Could not claim admin role.",
+                description: error.message || "Could not claim admin role. Make sure the function is deployed.",
             });
         } finally {
             setIsClaiming(false);

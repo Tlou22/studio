@@ -13,6 +13,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Label } from '@/components/ui/label';
 import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight, Trash2, LocateFixed, Eye, ThumbsUp, ThumbsDown, Map as MapIcon, List } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useSettings } from '@/context/SettingsContext';
@@ -92,7 +93,6 @@ const RankFinder = () => {
     });
 
     useEffect(() => {
-        // Set mounted to true after the component has had a chance to be painted.
         const timeoutId = setTimeout(() => setIsMounted(true), 100);
         return () => clearTimeout(timeoutId);
     }, []);
@@ -110,7 +110,6 @@ const RankFinder = () => {
             const faresData: any[] = [];
             querySnapshot.forEach((doc) => faresData.push({ id: doc.id, ...doc.data() }));
 
-            // Group all submissions by their physical location
             const locationGroups = new Map<string, any[]>();
             for (const fare of faresData) {
                 if (!fare.lat || !fare.lng || !fare.notes || !fare.ownerId) continue;
@@ -123,9 +122,7 @@ const RankFinder = () => {
 
             const rankMap = new Map<string, Rank>();
             
-            // Process each location group to create a single, consolidated rank
             for (const [rankIdentifier, docs] of locationGroups.entries()) {
-                // Determine the best name for this rank based on submissions
                 const nameCounts = new Map<string, { count: number, score: number }>();
                 for (const doc of docs) {
                     if (!doc.notes) continue;
@@ -137,7 +134,7 @@ const RankFinder = () => {
                     entry.score += (doc.score || 0);
                 }
 
-                if (nameCounts.size === 0) continue; // No valid names for this group
+                if (nameCounts.size === 0) continue;
 
                 let canonicalName = "";
                 let maxCount = 0;
@@ -156,7 +153,6 @@ const RankFinder = () => {
                     }
                 }
                 
-                // All docs in this group share the same lat/lng
                 const representativeDoc = docs[0];
 
                 const consolidatedRank: Rank = {
@@ -168,7 +164,6 @@ const RankFinder = () => {
                     sourceDocs: [],
                 };
 
-                // Aggregate routes and source documents
                 for (const doc of docs) {
                     consolidatedRank.sourceDocs.push({
                         docId: doc.id,
@@ -178,9 +173,7 @@ const RankFinder = () => {
                         createdAt: doc.createdAt,
                     });
 
-                    // Only add valid routes from community fares
                     if (doc.to && doc.fare > 0 && doc.to !== 'N/A') {
-                        // Avoid duplicate routes
                         if (!consolidatedRank.routes.some(r => r.to === doc.to && r.fare === doc.fare)) {
                             consolidatedRank.routes.push({ to: doc.to, fare: doc.fare });
                         }
@@ -220,30 +213,24 @@ const RankFinder = () => {
         );
     }, [toast]);
 
-    // Ranks to display on the map
     const mapRanks = useMemo(() => {
         if (isAdmin) {
-            return ranks; // Admins see all ranks on the map
+            return ranks;
         }
         if (!userLocation) return [];
-        // Regular users only see ranks within 15km
         return ranks.filter(rank => getDistance(userLocation.lat, userLocation.lng, rank.lat, rank.lng) <= 15000);
     }, [isAdmin, ranks, userLocation]);
 
-    // Ranks to display in the list view
     const listRanks = useMemo(() => {
-        // First, calculate distance for all ranks if user location is available
         const ranksWithDistance = ranks.map(rank => ({
             ...rank,
             distance: userLocation ? getDistance(userLocation.lat, userLocation.lng, rank.lat, rank.lng) : null,
         }));
 
         if (isAdmin) {
-            // Admins see all ranks, sorted alphabetically
             return ranksWithDistance.sort((a, b) => a.name.localeCompare(b.name));
         }
 
-        // Regular users see nearby ranks, sorted by distance
         return ranksWithDistance
             .filter(rank => rank.distance !== null && rank.distance <= 15000)
             .sort((a, b) => a.distance! - b.distance!);

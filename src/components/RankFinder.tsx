@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight, Trash2, LocateFixed, Eye, ThumbsUp, ThumbsDown, Map as MapIcon, List } from 'lucide-react';
-import { getAuthenticatedUser } from '@/lib/firebase';
+import { useAuth } from '@/context/AuthContext';
 import { useSettings } from '@/context/SettingsContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -72,7 +72,10 @@ const RankFinder = () => {
     const [pinnedLocation, setPinnedLocation] = useState<{ lat: number; lng: number } | null>(null);
     const [isSubmitMapOpen, setIsSubmitMapOpen] = useState(false);
     const [isSubmitDialogOpen, setIsSubmitDialogOpen] = useState(false);
-    const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+    
+    const { user } = useAuth();
+    const currentUserId = user?.uid;
+
     const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
 
     const { toast } = useToast();
@@ -190,9 +193,6 @@ const RankFinder = () => {
     }, [toast]);
     
     useEffect(() => {
-        getAuthenticatedUser().then(user => {
-            if (user) setCurrentUserId(user.uid);
-        });
         fetchRanks();
     }, [fetchRanks]);
     
@@ -320,6 +320,10 @@ const RankFinder = () => {
       };
 
     async function onSubmit(values: z.infer<typeof formSchema>) {
+        if (!currentUserId) {
+            toast({ title: "Sign In Required", description: "You must be signed in to submit a rank.", variant: "destructive" });
+            return;
+        }
         if (!pinnedLocation) {
             toast({ title: "Location required", description: "Please pin the rank's location on the map.", variant: "destructive" });
             return;
@@ -344,7 +348,6 @@ const RankFinder = () => {
 
         setIsSubmitting(true);
         try {
-            const user = await getAuthenticatedUser();
             const rankData = {
                 from: trimmedName,
                 notes: trimmedName,
@@ -352,7 +355,7 @@ const RankFinder = () => {
                 fare: 0,
                 lat: pinnedLocation.lat,
                 lng: pinnedLocation.lng,
-                ownerId: user.uid,
+                ownerId: currentUserId,
                 createdAt: serverTimestamp(),
                 upvotes: 1,
                 downvotes: 0,
@@ -503,7 +506,7 @@ const RankFinder = () => {
 
                     <Dialog open={isSubmitDialogOpen} onOpenChange={setIsSubmitDialogOpen}>
                         <DialogTrigger asChild>
-                            <Button className="absolute bottom-4 right-4 z-10 shadow-lg" size="lg" disabled={!db}>
+                            <Button className="absolute bottom-4 right-4 z-10 shadow-lg" size="lg" disabled={!db || !currentUserId}>
                                 <MapPin className="mr-2 h-5 w-5" /> Submit New Rank
                             </Button>
                         </DialogTrigger>
@@ -610,7 +613,7 @@ const RankFinder = () => {
                                             </Button>
                                             <AlertDialog>
                                                 <AlertDialogTrigger asChild>
-                                                    <Button variant="destructive" size="sm">
+                                                    <Button variant="destructive" size="sm" disabled={!currentUserId}>
                                                         <Trash2 className="mr-2 h-4 w-4" /> Delete
                                                     </Button>
                                                 </AlertDialogTrigger>

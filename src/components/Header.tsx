@@ -1,9 +1,15 @@
+'use client';
+
 import Link from 'next/link';
 import Image from 'next/image';
-import { Cog } from 'lucide-react';
+import { Cog, LogIn, LogOut } from 'lucide-react';
 import { Button } from './ui/button';
+import { useAuth } from '@/context/AuthContext';
+
 
 const Header = () => {
+  const { user, logOut } = useAuth();
+
   return (
     <header className="bg-background border-b shadow-sm">
       <div className="max-w-7xl mx-auto py-4 px-4 sm:px-6 lg:px-8 flex items-center justify-between">
@@ -13,12 +19,27 @@ const Header = () => {
             TaxiWav
             </h1>
         </Link>
-        <Button asChild variant="ghost" size="icon">
-          <Link href="/settings">
-            <Cog className="h-6 w-6 text-muted-foreground hover:text-foreground" />
-            <span className="sr-only">Settings</span>
-          </Link>
-        </Button>
+        <div className="flex items-center gap-2">
+            <Button asChild variant="ghost" size="icon">
+              <Link href="/settings">
+                <Cog className="h-6 w-6 text-muted-foreground hover:text-foreground" />
+                <span className="sr-only">Settings</span>
+              </Link>
+            </Button>
+            {user ? (
+                <Button onClick={logOut} variant="ghost">
+                    <LogOut className="mr-2 h-4 w-4" />
+                    Logout
+                </Button>
+            ) : (
+                <Button asChild variant="ghost">
+                    <Link href="/login">
+                        <LogIn className="mr-2 h-4 w-4" />
+                        Sign In
+                    </Link>
+                </Button>
+            )}
+        </div>
       </div>
     </header>
   );

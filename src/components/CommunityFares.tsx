@@ -6,9 +6,10 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import dynamic from 'next/dynamic';
-import { db, getAuthenticatedUser, getFcmToken } from '@/lib/firebase';
+import { db, getFcmToken } from '@/lib/firebase';
 import { collection, addDoc, query, orderBy, onSnapshot, doc, updateDoc, serverTimestamp, deleteDoc, runTransaction, where } from "firebase/firestore";
 import { useSettings } from '@/context/SettingsContext';
+import { useAuth } from '@/context/AuthContext';
 import { formatDistanceToNow } from 'date-fns';
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -86,8 +87,9 @@ const CommunityFares = () => {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const { toast } = useToast();
   const { currencySymbol } = useSettings();
+  const { user } = useAuth();
+  const currentUserId = user?.uid;
   const [isMapsEnabled, setIsMapsEnabled] = useState<boolean | null>(null);
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [subscriptions, setSubscriptions] = useState<Map<string, string>>(new Map()); // routeKey -> subId
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -107,10 +109,6 @@ const CommunityFares = () => {
   useEffect(() => {
     const mapsKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
     setIsMapsEnabled(!!mapsKey);
-
-    getAuthenticatedUser().then(user => {
-      if (user) setCurrentUserId(user.uid);
-    });
 
     if (!db) {
         setIsLoading(false);
@@ -366,6 +364,15 @@ const CommunityFares = () => {
   }
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
+    if (!currentUserId) {
+        toast({
+            title: "Please Sign In",
+            description: "You must be signed in to submit a fare.",
+            variant: "destructive",
+        });
+        return;
+    }
+    
     const trimmedFrom = values.from.trim();
     const trimmedTo = values.to.trim();
     const trimmedNotes = values.notes?.trim() || '';
@@ -398,15 +405,13 @@ const CommunityFares = () => {
 
     setIsSubmitting(true);
     try {
-      const user = await getAuthenticatedUser();
-
       const fareData = {
         ...values,
         from: trimmedFrom,
         to: trimmedTo,
         notes: trimmedNotes,
         ...(pinnedLocation && { lat: pinnedLocation.lat, lng: pinnedLocation.lng }),
-        ownerId: user.uid,
+        ownerId: currentUserId,
         createdAt: serverTimestamp(),
         upvotes: 0,
         downvotes: 0,
@@ -443,12 +448,12 @@ const CommunityFares = () => {
           <CardDescription>Help the community by adding a fare you've paid. You can optionally pin the location on a map.</CardDescription>
         </CardHeader>
         <CardContent>
-           {!db && (
+           {!currentUserId && (
             <Alert variant="destructive" className="mb-4">
               <AlertTriangle className="h-4 w-4" />
-              <AlertTitle>Firebase Not Configured</AlertTitle>
+              <AlertTitle>Sign In Required</AlertTitle>
               <AlertDescription>
-                Community features are disabled. Please make sure you have created a Firestore database in your Firebase project console.
+                Please sign in to submit a fare and contribute to the community.
               </AlertDescription>
             </Alert>
           )}
@@ -463,7 +468,7 @@ const CommunityFares = () => {
           )}
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              <fieldset disabled={!db || isSubmitting} className="space-y-6">
+              <fieldset disabled={!db || isSubmitting || !currentUserId} className="space-y-6">
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <FormField control={form.control} name="from" render={({ field }) => (
@@ -512,7 +517,7 @@ const CommunityFares = () => {
                   )}
                 </div>
 
-                <Button type="submit" disabled={isSubmitting || !db}>
+                <Button type="submit" disabled={isSubmitting || !db || !currentUserId}>
                   {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
                   Submit Fare
                 </Button>

@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { db, getAuthenticatedUser } from '@/lib/firebase';
+import { db } from '@/lib/firebase';
 import { collection, query, where, onSnapshot, doc, deleteDoc } from "firebase/firestore";
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Loader2, AlertTriangle, BellOff, Trash2, ArrowRight } from "lucide-react";
@@ -18,14 +19,9 @@ interface Subscription {
 const SubscriptionsManager = () => {
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const { user } = useAuth();
+  const currentUserId = user?.uid;
   const { toast } = useToast();
-
-  useEffect(() => {
-    getAuthenticatedUser().then(user => {
-      if (user) setCurrentUserId(user.uid);
-    });
-  }, []);
 
   useEffect(() => {
     if (!db || !currentUserId) {
@@ -99,6 +95,16 @@ const SubscriptionsManager = () => {
 
   if (isLoading) {
     return <div className="flex justify-center items-center h-40"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+  }
+  
+  if (!currentUserId) {
+    return (
+      <div className="text-center text-muted-foreground py-10">
+        <AlertTriangle className="mx-auto h-12 w-12" />
+        <h3 className="mt-4 text-lg font-medium">Please Sign In</h3>
+        <p className="mt-1 text-sm">You need to be signed in to manage your subscriptions.</p>
+      </div>
+    )
   }
 
   return (

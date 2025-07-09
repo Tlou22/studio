@@ -96,7 +96,7 @@ export default function AdminPage() {
                                      <Card>
                                         <CardHeader>
                                             <CardTitle>Manage Ranks</CardTitle>
-                                            <CardDescription>A "Rank" is a collection of user submissions for the same location. Deleting a rank removes all associated submissions permanently.</CardDescription>
+                                            <CardDescription>A "Rank" is a collection of user submissions for the same location. Deleting a rank removes all associated submissions permanently. To edit a rank's details, modify its source submissions in the "Community Fares" tab.</CardDescription>
                                         </CardHeader>
                                         <CardContent>
                                             <RankFinder />

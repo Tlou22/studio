@@ -210,19 +210,34 @@ const RankFinder = () => {
         );
     }, [toast]);
 
-    const filteredRanks = useMemo(() => {
+    // Ranks to display on the map
+    const mapRanks = useMemo(() => {
+        if (isAdmin) {
+            return ranks; // Admins see all ranks on the map
+        }
         if (!userLocation) return [];
+        // Regular users only see ranks within 15km
         return ranks.filter(rank => getDistance(userLocation.lat, userLocation.lng, rank.lat, rank.lng) <= 15000);
-    }, [userLocation, ranks]);
-    
-    const sortedNearbyRanks = useMemo(() => {
-        if (!userLocation) return [];
-        const ranksWithDistance = filteredRanks.map(rank => {
-            const distance = getDistance(userLocation.lat, userLocation.lng, rank.lat, rank.lng);
-            return { ...rank, distance };
-        });
-        return ranksWithDistance.sort((a, b) => a.distance - b.distance);
-    }, [filteredRanks, userLocation]);
+    }, [isAdmin, ranks, userLocation]);
+
+    // Ranks to display in the list view
+    const listRanks = useMemo(() => {
+        // First, calculate distance for all ranks if user location is available
+        const ranksWithDistance = ranks.map(rank => ({
+            ...rank,
+            distance: userLocation ? getDistance(userLocation.lat, userLocation.lng, rank.lat, rank.lng) : null,
+        }));
+
+        if (isAdmin) {
+            // Admins see all ranks, sorted alphabetically
+            return ranksWithDistance.sort((a, b) => a.name.localeCompare(b.name));
+        }
+
+        // Regular users see nearby ranks, sorted by distance
+        return ranksWithDistance
+            .filter(rank => rank.distance !== null && rank.distance <= 15000)
+            .sort((a, b) => a.distance! - b.distance!);
+    }, [isAdmin, ranks, userLocation]);
 
     const mySubmissions = useMemo(() => {
         if (!currentUserId) return [];
@@ -460,13 +475,13 @@ const RankFinder = () => {
                     <GoogleMap
                         mapContainerStyle={{ width: '100%', height: '100%' }}
                         center={center}
-                        zoom={12}
+                        zoom={isAdmin ? 12 : 14}
                         onLoad={onMapLoad}
                         options={{ streetViewControl: false, mapTypeControl: false, fullscreenControl: false }}
                     >
                         {userLocation && <Marker position={userLocation} icon={{ url: '/assets/user_location_dot.svg', scaledSize: new window.google.maps.Size(30, 30) }} title="Your Location" />}
                         
-                        {filteredRanks.map((rank) => (
+                        {mapRanks.map((rank) => (
                             <Marker
                                 key={rank.id}
                                 position={{ lat: rank.lat, lng: rank.lng }}
@@ -550,9 +565,11 @@ const RankFinder = () => {
                         )}
                     </GoogleMap>
 
-                    {!isLoading && userLocation && filteredRanks.length === 0 && (
+                    {!isLoading && userLocation && mapRanks.length === 0 && (
                         <div className="absolute top-4 left-1/2 -translate-x-1/2 z-10 bg-background/80 backdrop-blur-sm p-3 rounded-lg shadow-md text-center">
-                            <p className="text-sm font-semibold">No ranks found within 15km.</p>
+                            <p className="text-sm font-semibold">
+                                {isAdmin ? 'No ranks have been submitted yet.' : 'No ranks found within 15km.'}
+                            </p>
                             <p className="text-xs text-muted-foreground">Try submitting one to help the community!</p>
                         </div>
                     )}
@@ -600,15 +617,17 @@ const RankFinder = () => {
                 </div>
             ) : (
                 <div className="space-y-3 max-h-[65vh] overflow-y-auto pr-3">
-                    {sortedNearbyRanks.length > 0 ? (
-                        sortedNearbyRanks.map(rank => (
+                    {listRanks.length > 0 ? (
+                        listRanks.map(rank => (
                             <Card key={rank.id}>
                                 <CardContent className="p-4 flex items-center justify-between">
                                     <div>
                                         <h4 className="font-bold">{rank.name}</h4>
-                                        <p className="text-sm text-muted-foreground">
-                                            Approx. {(rank.distance / 1000).toFixed(1)} km away
-                                        </p>
+                                        {rank.distance !== null && (
+                                            <p className="text-sm text-muted-foreground">
+                                                Approx. {(rank.distance / 1000).toFixed(1)} km away
+                                            </p>
+                                        )}
                                     </div>
                                     <div className="flex items-center gap-2">
                                         <Button size="sm" onClick={() => {
@@ -661,7 +680,7 @@ const RankFinder = () => {
                         ))
                     ) : (
                         <div className="text-center text-muted-foreground py-10">
-                            <p>No nearby ranks found within 15km.</p>
+                            <p>{isAdmin ? 'No ranks found.' : 'No nearby ranks found within 15km.'}</p>
                         </div>
                     )}
                 </div>

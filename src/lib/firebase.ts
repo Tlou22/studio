@@ -1,6 +1,5 @@
 
 import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
-import { getAuth, type Auth, initializeAuth, indexedDBLocalPersistence } from "firebase/auth";
 import { getFirestore, type Firestore } from "firebase/firestore";
 import { getMessaging, getToken, isSupported, type Messaging } from "firebase/messaging";
 
@@ -17,37 +16,18 @@ const firebaseConfig = {
 };
 
 let app: FirebaseApp | null = null;
-let auth: Auth | null = null;
 let db: Firestore | null = null;
 let messaging: Messaging | null = null;
 
 // Initialize Firebase on both server and client, but guard client-only features.
 if (firebaseConfig.apiKey && firebaseConfig.projectId) {
   app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
-  
-  // Auth is initialized here, once per application load.
-  // This prevents the "already-initialized" error from occurring in components.
-  try {
-    auth = initializeAuth(app, {
-      // This persistence is necessary for the APK/WebView environment.
-      persistence: indexedDBLocalPersistence
-    });
-  } catch (error) {
-    if ((error as any).code === 'auth/already-initialized') {
-      // If auth is already initialized, just get the instance.
-      // This can happen in environments with hot-reloading.
-      auth = getAuth(app);
-    } else {
-      console.error("Firebase Auth initialization error:", error);
-    }
-  }
-
   db = getFirestore(app);
   
   if (typeof window !== 'undefined') {
       isSupported().then(supported => {
-          if (supported) {
-              messaging = getMessaging(app!);
+          if (supported && app) {
+              messaging = getMessaging(app);
           }
       });
   }
@@ -61,9 +41,9 @@ export async function getFcmToken(): Promise<string | null> {
         return null;
     }
     
-    // Check for messaging support and user authentication.
-    if (!messaging || !auth?.currentUser) {
-        console.warn("Firebase Messaging is not supported, not initialized, or user is not authenticated.");
+    // Check for messaging support.
+    if (!messaging) {
+        console.warn("Firebase Messaging is not supported or not initialized.");
         return null;
     }
     
@@ -82,4 +62,4 @@ export async function getFcmToken(): Promise<string | null> {
     }
 }
 
-export { app, auth, db };
+export { app, db };

@@ -1,8 +1,9 @@
+
 'use client';
 
 import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
-import { onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut, type User } from 'firebase/auth';
-import { auth } from '@/lib/firebase'; // Import the initialized auth service
+import { onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut, type User, getAuth, initializeAuth, indexedDBLocalPersistence, type Auth } from 'firebase/auth';
+import { app } from '@/lib/firebase'; // Import the initialized app
 import { useRouter } from 'next/navigation';
 
 interface AuthContextType {
@@ -15,20 +16,39 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+// Keep a module-level reference to auth to prevent re-initialization during HMR
+let auth: Auth | null = null;
+
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
 
+  // This useEffect will run once on the client and initialize auth
   useEffect(() => {
-    // Use the auth instance imported from firebase.ts
+    if (app && !auth) {
+        try {
+            // initializeAuth is the correct function for setting persistence
+            auth = initializeAuth(app, {
+                persistence: indexedDBLocalPersistence
+            });
+        } catch (error) {
+            if ((error as any).code === 'auth/already-initialized') {
+                // If it's already initialized (e.g., due to HMR), get the existing instance
+                auth = getAuth(app);
+            } else {
+                console.error("Firebase Auth initialization error:", error);
+            }
+        }
+    }
+
     if (auth) {
-        const unsubscribe = onAuthStateChanged(auth, async (user) => {
+        const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
           setIsLoading(true);
-          if (user) {
-            setUser(user);
-            const tokenResult = await user.getIdTokenResult();
+          if (currentUser) {
+            setUser(currentUser);
+            const tokenResult = await currentUser.getIdTokenResult();
             setIsAdmin(!!tokenResult.claims.admin);
           } else {
             setUser(null);
@@ -39,14 +59,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
         return () => unsubscribe();
     } else {
-        // If firebase app is not initialized, we are not in a loading state.
+        // If Firebase app itself is not initialized.
         setIsLoading(false);
     }
   }, []);
 
   const signInWithGoogle = useCallback(async () => {
     if (!auth) {
-        console.error("Auth not initialized");
+        console.error("Auth not initialized, cannot sign in.");
         return;
     }
     const provider = new GoogleAuthProvider();
@@ -60,7 +80,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const logOut = useCallback(async () => {
     if (!auth) {
-        console.error("Auth not initialized");
+        console.error("Auth not initialized, cannot log out.");
         return;
     }
     try {

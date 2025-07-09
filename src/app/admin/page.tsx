@@ -9,9 +9,6 @@ import { useAuth } from '@/context/AuthContext';
 import { Loader2, ShieldAlert, UserCheck } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useState } from 'react';
-import { getFunctions, httpsCallable } from 'firebase/functions';
-import { app } from '@/lib/firebase';
-
 
 export default function AdminPage() {
     const { user, isAdmin, isLoading, logOut } = useAuth();
@@ -19,21 +16,35 @@ export default function AdminPage() {
     const { toast } = useToast();
 
     const handleClaimAdmin = async () => {
-        if (!user || !app) {
-            toast({ title: "Please sign in first or ensure Firebase is configured.", variant: "destructive" });
+        if (!user) {
+            toast({ title: "Please sign in first.", variant: "destructive" });
+            return;
+        }
+        
+        const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+        if (!projectId) {
+            toast({ title: "Configuration Error", description: "Firebase Project ID is not configured.", variant: "destructive" });
             return;
         }
 
         setIsClaiming(true);
         try {
-            const functions = getFunctions(app, 'us-central1');
-            const setupAdminFunction = httpsCallable(functions, 'setupInitialAdmin');
+            const token = await user.getIdToken();
+            const functionUrl = `https://us-central1-${projectId}.cloudfunctions.net/setupInitialAdmin`;
             
-            // The type assertion is needed because the Firebase SDK returns a generic HttpsCallableResult
-            const result = (await setupAdminFunction()) as { data: { success: boolean; message: string; } };
-            
-            if (!result.data.success) {
-                throw new Error(result.data.message);
+            const response = await fetch(functionUrl, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                }
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                 // Use the error message from the backend if available
+                throw new Error(result.error?.message || `Request failed with status ${response.status}`);
             }
 
             toast({
@@ -49,7 +60,7 @@ export default function AdminPage() {
             toast({
                 variant: "destructive",
                 title: "Error",
-                description: error.message || "Could not claim admin role. Make sure the function is deployed.",
+                description: error.message || "Could not claim admin role. Make sure the function is deployed and has correct CORS settings.",
             });
         } finally {
             setIsClaiming(false);

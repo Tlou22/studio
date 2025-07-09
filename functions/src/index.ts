@@ -1,11 +1,17 @@
 
 import * as admin from "firebase-admin";
+import * as functions from "firebase-functions";
+import * as cors from "cors";
+
 admin.initializeApp();
 const db = admin.firestore();
 
+// Use a simpler, more permissive CORS configuration that handles preflight requests.
+const corsHandler = cors({ origin: true });
+
 // V2 Imports for Firebase Functions
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onRequest } from "firebase-functions/v2/https";
 
 
 // This function triggers whenever a new document is created in the
@@ -86,41 +92,58 @@ export const sendFareAlerts = onDocumentCreated("communityFares/{fareId}", async
     });
 });
 
-// V2 onCall function to set the first admin user.
-export const setupInitialAdmin = onCall(async (request) => {
-    // Check if the user is authenticated.
-    if (!request.auth) {
-        throw new HttpsError('unauthenticated', 'You must be logged in to call this function.');
-    }
+// V2 HTTPS Request function to set the first admin user.
+export const setupInitialAdmin = onRequest(async (req, res) => {
+    // This will handle the CORS preflight request and send the appropriate headers.
+    corsHandler(req, res, async () => {
+        if (req.method !== 'POST') {
+            res.status(405).send('Method Not Allowed');
+            return;
+        }
 
-    const callingUid = request.auth.uid;
-    const auth = admin.auth();
+        const authHeader = req.headers.authorization;
+        if (!authHeader || !authHeader.startsWith('Bearer ')) {
+            res.status(401).json({ error: { message: "Unauthenticated. No auth token provided." } });
+            return;
+        }
 
-    try {
-        const listUsersResult = await auth.listUsers(1000);
-        const existingAdmin = listUsersResult.users.find(
-            (user) => !!user.customClaims?.admin
-        );
+        const idToken = authHeader.split('Bearer ')[1];
+        let decodedToken;
+        try {
+            decodedToken = await admin.auth().verifyIdToken(idToken);
+        } catch (error) {
+            console.error("Error verifying ID token:", error);
+            res.status(401).json({ error: { message: "Unauthenticated. Invalid token." } });
+            return;
+        }
 
-        if (existingAdmin) {
-            if (existingAdmin.uid !== callingUid) {
-                throw new HttpsError('permission-denied', 'An admin user already exists.');
-            } else {
-                return { success: true, message: 'You are already an admin.' };
+        const callingUid = decodedToken.uid;
+        const auth = admin.auth();
+
+        try {
+            const listUsersResult = await auth.listUsers(1000);
+            const existingAdmin = listUsersResult.users.find(
+                (user) => !!user.customClaims?.admin,
+            );
+
+            if (existingAdmin) {
+                if (existingAdmin.uid !== callingUid) {
+                     res.status(403).json({ error: { message: "An admin user already exists." } });
+                     return;
+                } else {
+                     res.status(200).json({ data: { success: true, message: "You are already an admin." } });
+                     return;
+                }
             }
+            
+            await auth.setCustomUserClaims(callingUid, { admin: true });
+            
+            res.status(200).json({
+                data: { success: true, message: "Success! You are now an admin. Please sign out and sign back in for the changes to take effect." }
+            });
+        } catch (error) {
+            console.error("Error setting up initial admin:", error);
+            res.status(500).json({ error: { message: "An unexpected error occurred." } });
         }
-
-        await auth.setCustomUserClaims(callingUid, { admin: true });
-
-        return {
-            success: true,
-            message: 'Success! You are now an admin. Please sign out and sign back in for the changes to take effect.',
-        };
-    } catch (error) {
-        console.error("Error setting up initial admin:", error);
-        if (error instanceof HttpsError) {
-          throw error;
-        }
-        throw new HttpsError('internal', 'An unexpected error occurred while setting the admin role.');
-    }
+    });
 });

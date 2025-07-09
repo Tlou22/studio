@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect, Suspense, useCallback, useMemo } from 'react';
@@ -6,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Save, Trash2, X, ArrowLeft, Contrast, Search, Pencil, PlusCircle, History, Smile, Pin, PinOff, FolderPlus, MoreVertical, Move, Languages, Loader2 } from "lucide-react";
+import { Save, Trash2, X, ArrowLeft, Contrast, Search, Pencil, PlusCircle, History, Smile, Pin, PinOff, FolderPlus, MoreVertical, Move } from "lucide-react";
 import * as idb from '@/lib/idb';
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -55,7 +54,6 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { Label } from '@/components/ui/label';
-import { translateText } from '@/ai/flows/translate-text-flow';
 
 const commonPhrases = [
     "Short Left",
@@ -79,8 +77,6 @@ function DisplayMessageContent() {
     const [isScreenInverted, setIsScreenInverted] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [history, setHistory] = useState<string[]>([]);
-    const [isTranslating, setIsTranslating] = useState(false);
-    const [targetLanguage, setTargetLanguage] = useState("Spanish");
 
     // Category & Batch Management state
     const [categories, setCategories] = useState<idb.DisplayCategory[]>([]);
@@ -143,37 +139,6 @@ function DisplayMessageContent() {
         if (isSelectionMode) return;
         if (navigator.vibrate) navigator.vibrate(50);
         setMessage(text);
-    };
-
-    const handleTranslate = async () => {
-        const textToTranslate = message.trim();
-        if (!textToTranslate) {
-            toast({ title: "No message to translate.", variant: "destructive"});
-            return;
-        }
-
-        setIsTranslating(true);
-        try {
-            const result = await translateText({
-                text: textToTranslate,
-                targetLanguage: targetLanguage,
-            });
-            setMessage(result.translatedText);
-            toast({
-                variant: "success",
-                title: `Translated to ${targetLanguage}`,
-                description: `"${textToTranslate}" → "${result.translatedText}"`
-            });
-        } catch (error) {
-            console.error("Translation error:", error);
-            toast({
-                title: "Translation Failed",
-                description: "Could not translate the message. Please try again.",
-                variant: "destructive",
-            });
-        } finally {
-            setIsTranslating(false);
-        }
     };
     
     // --- Phrase CRUD ---
@@ -367,28 +332,7 @@ function DisplayMessageContent() {
                 <CardContent className="space-y-4">
                     <Textarea placeholder="Type an address or message here..." value={message} onChange={(e) => setMessage(e.target.value)} className="min-h-[100px] text-lg" />
                     <div className="flex flex-wrap gap-2">{commonEmojis.map(emoji => (<Button key={emoji} variant="outline" size="icon" className="text-2xl" onClick={() => setMessage(p => p + emoji)}>{emoji}</Button>))}</div>
-                    <div className="flex flex-wrap items-center gap-4">
-                        <Button onClick={handleDisplay} disabled={!message.trim()}>Display on Screen</Button>
-                        <div className="flex items-center gap-2">
-                            <Select onValueChange={setTargetLanguage} defaultValue="Spanish">
-                                <SelectTrigger className="w-[180px]">
-                                    <SelectValue placeholder="Select language" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="Spanish">Spanish</SelectItem>
-                                    <SelectItem value="French">French</SelectItem>
-                                    <SelectItem value="Zulu">isiZulu</SelectItem>
-                                    <SelectItem value="Xhosa">isiXhosa</SelectItem>
-                                    <SelectItem value="Sotho">Sesotho</SelectItem>
-                                    <SelectItem value="Portuguese">Portuguese</SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <Button onClick={handleTranslate} variant="outline" disabled={!message.trim() || isTranslating}>
-                                {isTranslating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Languages className="mr-2 h-4 w-4" />}
-                                Translate
-                            </Button>
-                        </div>
-                    </div>
+                    <Button onClick={handleDisplay} disabled={!message.trim()}>Display on Screen</Button>
                 </CardContent>
             </Card>
 

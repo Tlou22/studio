@@ -6,10 +6,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import Header from '@/components/Header';
 import { useAuth } from '@/context/AuthContext';
 import { Loader2, ShieldAlert, UserCheck } from 'lucide-react';
-import { getFunctions, httpsCallable } from 'firebase/functions';
 import { useToast } from '@/hooks/use-toast';
-import { app } from '@/lib/firebase';
 import { useState } from 'react';
+
+const functionUrl = "https://us-central1-taxiwav.cloudfunctions.net/setupInitialAdmin";
 
 export default function AdminPage() {
     const { user, isAdmin, isLoading, logOut } = useAuth();
@@ -17,10 +17,6 @@ export default function AdminPage() {
     const { toast } = useToast();
 
     const handleClaimAdmin = async () => {
-        if (!app) {
-            toast({ title: "Firebase not configured", variant: "destructive" });
-            return;
-        }
         if (!user) {
             toast({ title: "Please sign in first", variant: "destructive" });
             return;
@@ -28,24 +24,34 @@ export default function AdminPage() {
 
         setIsClaiming(true);
         try {
-            const functions = getFunctions(app);
-            const setupAdmin = httpsCallable(functions, 'setupInitialAdmin');
-            const result = await setupAdmin();
-            const data = result.data as { message: string };
+            const token = await user.getIdToken();
+            const response = await fetch(functionUrl, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json',
+                }
+            });
+
+            const body = await response.json();
+
+            if (!response.ok) {
+                throw new Error(body.error?.message || 'An unknown error occurred.');
+            }
+
             toast({
                 variant: "success",
                 title: "Success!",
-                description: data.message,
+                description: body.data.message,
                 duration: 9000
             });
-            // Log out to force a refresh of the user's token with the new admin claim.
             await logOut();
         } catch (error: any) {
             console.error("Error claiming admin role:", error);
             toast({
                 variant: "destructive",
                 title: "Error",
-                description: error.message || "An unknown error occurred.",
+                description: error.message || "Could not claim admin role.",
             });
         } finally {
             setIsClaiming(false);

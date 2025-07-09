@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Mic, StopCircle, Play, Trash2, Save, X, AlertTriangle,
-  PlusCircle, Pencil, Volume2, Upload
+  PlusCircle, Pencil, Volume2
 } from "lucide-react";
 import {
     AlertDialog,
@@ -34,7 +34,6 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import * as idb from '@/lib/idb';
-import { useAuth } from '@/context/AuthContext';
 
 const phrases = [
   { id: "short-right", text: "Short Right", iconSrc: "/assets/short_right.png", audioSrc: "/audio/short_right.mp3" },
@@ -50,15 +49,12 @@ const phrases = [
 
 const VoiceSigns = () => {
   const { toast } = useToast();
-  const { isAdmin } = useAuth();
   
-  // State for predefined phrases
   const [customRecordings, setCustomRecordings] = useState<Record<string, Blob>>({});
   const [isRecordingId, setIsRecordingId] = useState<string | null>(null);
   const [isPlayingId, setIsPlayingId] = useState<string | null>(null);
   const [pendingReview, setPendingReview] = useState<{ id: string; url: string; blob: Blob } | null>(null);
   
-  // State for custom user phrases
   const [userPhrases, setUserPhrases] = useState<idb.UserPhrase[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingPhrase, setEditingPhrase] = useState<idb.UserPhrase | null>(null);
@@ -69,7 +65,6 @@ const VoiceSigns = () => {
   const [hasMicPermission, setHasMicPermission] = useState<boolean | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   
   const [showVolumeWarning, setShowVolumeWarning] = useState(true);
 
@@ -193,7 +188,6 @@ const VoiceSigns = () => {
     }
   };
 
-  // --- Predefined Phrases Logic ---
   const startPredefinedRecording = async (id: string) => {
     const success = await startRecording(id, (blob, url) => {
         setPendingReview({ id, url, blob });
@@ -245,7 +239,6 @@ const VoiceSigns = () => {
     }
   };
   
-  // --- Custom User Phrases Logic ---
   const handleOpenModal = (phrase: idb.UserPhrase | null) => {
     setEditingPhrase(phrase);
     setPhraseName(phrase ? phrase.text : "");
@@ -267,27 +260,6 @@ const VoiceSigns = () => {
     });
     if (success) setModalRecordingState('recording');
   };
-  
-  const handleUploadClick = () => {
-    fileInputRef.current?.click();
-  };
-
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file && (file.type === 'audio/mpeg' || file.type === 'audio/mp3')) {
-        setModalAudio(null);
-        const audioBlob = new Blob([file], { type: file.type });
-        const audioUrl = URL.createObjectURL(audioBlob);
-        setModalAudio({ url: audioUrl, blob: audioBlob });
-        setModalRecordingState('recorded');
-        toast({ title: 'File selected', description: file.name });
-    } else if (file) {
-        toast({ variant: 'destructive', title: 'Invalid File', description: 'Please select an MP3 file.' });
-    }
-    if (event.target) {
-        event.target.value = '';
-    }
-  };
 
   const handleSaveCustomPhrase = async () => {
     if (!phraseName.trim()) {
@@ -295,7 +267,7 @@ const VoiceSigns = () => {
         return;
     }
     if (!modalAudio) {
-        toast({ variant: "destructive", title: "Validation Error", description: "Please record or upload audio for the phrase."});
+        toast({ variant: "destructive", title: "Validation Error", description: "Please record audio for the phrase."});
         return;
     }
     
@@ -338,24 +310,6 @@ const VoiceSigns = () => {
         });
     }
   };
-  
-  const deleteAllData = async () => {
-    try {
-        await idb.clearAllRecordings();
-        await idb.clearAllUserPhrases();
-        setCustomRecordings({});
-        setUserPhrases([]);
-        toast({ title: 'All Data Deleted', description: 'All custom voice recordings and custom phrases have been removed.' });
-    } catch(error) {
-        console.error("Error deleting all data:", error);
-        const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
-        toast({
-            variant: 'destructive',
-            title: 'Error Deleting Data',
-            description: `Could not delete all data. ${errorMessage}`
-        });
-    }
-  };
 
   return (
     <div className="space-y-8">
@@ -378,30 +332,7 @@ const VoiceSigns = () => {
 
       {/* --- Predefined Phrases --- */}
       <div className="space-y-4">
-        <div className="flex justify-between items-center">
-            <h3 className="text-xl font-semibold">Voice Signs</h3>
-            {isAdmin && (
-                <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                        <Button variant="destructive" disabled={Object.keys(customRecordings).length === 0 && userPhrases.length === 0}>
-                            <Trash2 className="mr-2 h-4 w-4"/> Delete All
-                        </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                        <AlertDialogHeader>
-                            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                            <AlertDialogDescription>
-                                This action cannot be undone. This will permanently delete ALL your custom voice recordings and custom phrases.
-                            </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                            <AlertDialogAction className="bg-destructive" onClick={deleteAllData}>Continue</AlertDialogAction>
-                        </AlertDialogFooter>
-                    </AlertDialogContent>
-                </AlertDialog>
-            )}
-        </div>
+        <h3 className="text-xl font-semibold">Voice Signs</h3>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
             {phrases.map((phrase) => {
             const isCurrentlyRecording = isRecordingId === phrase.id;
@@ -427,24 +358,22 @@ const VoiceSigns = () => {
                                 <Image src={phrase.iconSrc} alt={phrase.text} width={32} height={32} className="h-8 w-8" />
                                 <p className="font-semibold">{phrase.text}</p>
                             </div>
-                            {isAdmin && (
-                                <div className="absolute bottom-2 right-2 flex items-center gap-1">
-                                    {isCurrentlyRecording ? (
-                                        <Button variant="destructive" size="icon" className="h-8 w-8" onClick={stopRecording}> <StopCircle className="h-5 w-5" /> </Button>
-                                    ) : (
-                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={() => startPredefinedRecording(phrase.id)}> <Mic className="h-5 w-5" /> </Button>
-                                    )}
-                                    {hasCustom && (
-                                        <AlertDialog>
-                                            <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"><Trash2 className="h-5 w-5" /></Button></AlertDialogTrigger>
-                                            <AlertDialogContent>
-                                                <AlertDialogHeader><AlertDialogTitle>Delete this recording?</AlertDialogTitle><AlertDialogDescription>This will permanently delete your custom recording for "{phrase.text}". The default voice will be used instead.</AlertDialogDescription></AlertDialogHeader>
-                                                <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction className="bg-destructive" onClick={() => deletePredefinedRecording(phrase.id)}>Delete</AlertDialogAction></AlertDialogFooter>
-                                            </AlertDialogContent>
-                                        </AlertDialog>
-                                    )}
-                                </div>
-                            )}
+                            <div className="absolute bottom-2 right-2 flex items-center gap-1">
+                                {isCurrentlyRecording ? (
+                                    <Button variant="destructive" size="icon" className="h-8 w-8" onClick={stopRecording}> <StopCircle className="h-5 w-5" /> </Button>
+                                ) : (
+                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={() => startPredefinedRecording(phrase.id)}> <Mic className="h-5 w-5" /> </Button>
+                                )}
+                                {hasCustom && (
+                                    <AlertDialog>
+                                        <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"><Trash2 className="h-5 w-5" /></Button></AlertDialogTrigger>
+                                        <AlertDialogContent>
+                                            <AlertDialogHeader><AlertDialogTitle>Delete this recording?</AlertDialogTitle><AlertDialogDescription>This will permanently delete your custom recording for "{phrase.text}". The default voice will be used instead.</AlertDialogDescription></AlertDialogHeader>
+                                            <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction className="bg-destructive" onClick={() => deletePredefinedRecording(phrase.id)}>Delete</AlertDialogAction></AlertDialogFooter>
+                                        </AlertDialogContent>
+                                    </AlertDialog>
+                                )}
+                            </div>
                         </>
                     ) : (
                         <div className="flex flex-col items-center justify-center gap-2">
@@ -462,13 +391,13 @@ const VoiceSigns = () => {
             })}
         </div>
       </div>
-      <p className="text-center text-sm text-muted-foreground">Tap a sign to play it. {isAdmin && 'Use the 🎤 icon to record your own voice for a sign.'}</p>
+      <p className="text-center text-sm text-muted-foreground">Tap a sign to play it. Use the 🎤 icon to record your own voice for a sign.</p>
 
       {/* --- Custom Phrases --- */}
       <div className="space-y-4">
         <div className="flex justify-between items-center">
-            <h3 className="text-xl font-semibold">Custom Phrases</h3>
-            {isAdmin && <Button onClick={() => handleOpenModal(null)}><PlusCircle className="mr-2 h-4 w-4"/> Add Phrase</Button>}
+            <h3 className="text-xl font-semibold">My Custom Phrases</h3>
+            <Button onClick={() => handleOpenModal(null)}><PlusCircle className="mr-2 h-4 w-4"/> Add Phrase</Button>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {userPhrases.map((phrase) => {
@@ -487,18 +416,16 @@ const VoiceSigns = () => {
                         >
                             <p className="font-semibold text-lg">{phrase.text}</p>
                         </CardContent>
-                        {isAdmin && (
-                            <div className="p-2 border-t flex justify-end items-center gap-1">
-                               <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={() => handleOpenModal(phrase)}><Pencil className="h-4 w-4" /></Button>
-                                <AlertDialog>
-                                    <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"><Trash2 className="h-5 w-5" /></Button></AlertDialogTrigger>
-                                    <AlertDialogContent>
-                                        <AlertDialogHeader><AlertDialogTitle>Delete this phrase?</AlertDialogTitle><AlertDialogDescription>This will permanently delete your custom phrase "{phrase.text}".</AlertDialogDescription></AlertDialogHeader>
-                                        <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction className="bg-destructive" onClick={() => handleDeleteUserPhrase(phrase.id, phrase.text)}>Delete</AlertDialogAction></AlertDialogFooter>
-                                    </AlertDialogContent>
-                                </AlertDialog>
-                            </div>
-                        )}
+                        <div className="p-2 border-t flex justify-end items-center gap-1">
+                           <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={() => handleOpenModal(phrase)}><Pencil className="h-4 w-4" /></Button>
+                            <AlertDialog>
+                                <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"><Trash2 className="h-5 w-5" /></Button></AlertDialogTrigger>
+                                <AlertDialogContent>
+                                    <AlertDialogHeader><AlertDialogTitle>Delete this phrase?</AlertDialogTitle><AlertDialogDescription>This will permanently delete your custom phrase "{phrase.text}".</AlertDialogDescription></AlertDialogHeader>
+                                    <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction className="bg-destructive" onClick={() => handleDeleteUserPhrase(phrase.id, phrase.text)}>Delete</AlertDialogAction></AlertDialogFooter>
+                                </AlertDialogContent>
+                            </AlertDialog>
+                        </div>
                     </Card>
                 )
             })}
@@ -512,7 +439,7 @@ const VoiceSigns = () => {
           <DialogHeader>
             <DialogTitle>{editingPhrase ? 'Edit' : 'Add'} Custom Phrase</DialogTitle>
             <DialogDescription>
-              {editingPhrase ? 'Rename your phrase, re-record, or upload new audio.' : 'Give your new phrase a name, then record audio or upload an MP3 file.'}
+              {editingPhrase ? 'Rename your phrase or re-record it.' : 'Give your new phrase a name, then record the audio.'}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
@@ -523,13 +450,6 @@ const VoiceSigns = () => {
             <div className="grid grid-cols-4 items-center gap-4">
               <Label className="text-right">Audio</Label>
               <div className="col-span-3 flex items-center gap-2">
-                <input
-                    type="file"
-                    ref={fileInputRef}
-                    onChange={handleFileChange}
-                    accept="audio/mpeg,audio/mp3"
-                    className="hidden"
-                />
                 {modalRecordingState === 'recording' ? (
                     <Button onClick={stopRecording} variant="destructive" className="w-full">
                         <StopCircle className="mr-2 h-4 w-4"/>Stop
@@ -537,7 +457,6 @@ const VoiceSigns = () => {
                 ) : (
                     <>
                         <Button onClick={startModalRecording} variant="outline"><Mic className="mr-2 h-4 w-4"/>Record</Button>
-                        <Button onClick={handleUploadClick} variant="outline"><Upload className="mr-2 h-4 w-4"/>Upload</Button>
                         {modalAudio && (
                             <Button onClick={() => playBlob('modal-preview', modalAudio.blob)} variant="ghost" size="icon">
                                 <Play className="h-4 w-4 text-green-500"/>
@@ -550,7 +469,7 @@ const VoiceSigns = () => {
              {modalRecordingState === 'recording' && <p className="text-center col-span-4 text-red-400 animate-pulse">Recording...</p>}
              {modalAudio && modalRecordingState !== 'recording' && (
                 <div className="col-start-2 col-span-3 text-sm text-muted-foreground">
-                    Audio is ready. Record or upload again to replace it.
+                    Audio is ready. Record again to replace it.
                 </div>
             )}
           </div>
@@ -565,4 +484,3 @@ const VoiceSigns = () => {
 };
 
 export default VoiceSigns;
-

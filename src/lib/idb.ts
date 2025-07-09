@@ -114,10 +114,6 @@ export const deleteRecording = async (id: string): Promise<void> => {
     await performTransaction(STORE_NAME, 'readwrite', stores => stores[0].delete(id));
 };
 
-export const clearAllRecordings = async (): Promise<void> => {
-    await performTransaction(STORE_NAME, 'readwrite', stores => stores[0].clear());
-};
-
 // --- User Phrases Functions (For Voice) ---
 
 export interface UserPhrase {
@@ -137,10 +133,6 @@ export const getAllUserPhrases = async (): Promise<UserPhrase[]> => {
 export const deleteUserPhrase = async (id: string): Promise<void> => {
     await performTransaction(USER_PHRASES_STORE_NAME, 'readwrite', stores => stores[0].delete(id));
 };
-
-export const clearAllUserPhrases = async (): Promise<void> => {
-    await performTransaction(USER_PHRASES_STORE_NAME, 'readwrite', stores => stores[0].clear());
-}
 
 // --- Display Phrases & Categories Functions (For Text) ---
 

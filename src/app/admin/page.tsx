@@ -6,8 +6,11 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import Header from '@/components/Header';
 import { useAuth } from '@/context/AuthContext';
-import { Loader2, ShieldAlert, UserCheck } from 'lucide-react';
+import { Loader2, ShieldAlert, UserCheck, Search, ListChecks } from 'lucide-react';
 import CommunityFares from '@/components/CommunityFares';
+import RankFinder from '@/components/RankFinder';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
 
 export default function AdminPage() {
     const { user, isAdmin, isLoading } = useAuth();
@@ -66,14 +69,41 @@ export default function AdminPage() {
         <div className="min-h-screen bg-background text-foreground flex flex-col">
             <Header />
             <main className="flex-grow p-4 md:p-8">
-                 <div className="max-w-5xl mx-auto">
+                 <div className="max-w-7xl mx-auto">
                      <Card className="bg-card">
                         <CardHeader>
                             <CardTitle className="text-primary flex items-center gap-2"><UserCheck />Admin Panel</CardTitle>
-                            <CardDescription>Manage community fare submissions. As an admin, you can edit or delete any fare.</CardDescription>
+                            <CardDescription>Moderate community-submitted content. Use the tabs below to switch between fares and ranks.</CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <CommunityFares />
+                           <Tabs defaultValue="fares" className="w-full">
+                                <TabsList className="grid w-full grid-cols-2">
+                                    <TabsTrigger value="fares"><ListChecks className="mr-2 h-4 w-4" />Community Fares</TabsTrigger>
+                                    <TabsTrigger value="ranks"><Search className="mr-2 h-4 w-4" />Rank Finder</TabsTrigger>
+                                </TabsList>
+                                <TabsContent value="fares" className="mt-4">
+                                    <Card>
+                                        <CardHeader>
+                                            <CardTitle>Manage Fares</CardTitle>
+                                            <CardDescription>Review, edit, or delete individual fare submissions. Your actions will affect fare calculations and rank data across the app.</CardDescription>
+                                        </CardHeader>
+                                        <CardContent>
+                                            <CommunityFares />
+                                        </CardContent>
+                                    </Card>
+                                </TabsContent>
+                                <TabsContent value="ranks" className="mt-4">
+                                     <Card>
+                                        <CardHeader>
+                                            <CardTitle>Manage Ranks</CardTitle>
+                                            <CardDescription>A "Rank" is a collection of user submissions for the same location. Deleting a rank removes all associated submissions permanently.</CardDescription>
+                                        </CardHeader>
+                                        <CardContent>
+                                            <RankFinder />
+                                        </CardContent>
+                                    </Card>
+                                </TabsContent>
+                            </Tabs>
                         </CardContent>
                     </Card>
                 </div>

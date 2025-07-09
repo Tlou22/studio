@@ -54,7 +54,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const provider = new GoogleAuthProvider();
     try {
       await signInWithPopup(auth, provider);
-    } catch (error) => {
+    } catch (error) {
       console.error("Error during sign in with Google:", error);
       throw error;
     }

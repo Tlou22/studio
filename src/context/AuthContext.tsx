@@ -16,15 +16,14 @@ import {
   signInWithPhoneNumber,
   type ConfirmationResult
 } from 'firebase/auth';
-import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
-import { firebaseConfig } from '@/lib/firebase';
+import { initializeApp, getApps, getApp } from 'firebase/app';
+import { firebaseConfig, getDb } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 
 // This custom hook centralizes Firebase auth logic.
 const useFirebaseAuth = () => {
   const [user, setUser] = useState<User | null>(null);
-  const [isAdmin, setIsAdmin] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [auth, setAuth] = useState<Auth | null>(null);
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
@@ -49,19 +48,7 @@ const useFirebaseAuth = () => {
 
     const unsubscribe = onAuthStateChanged(authInstance, async (currentUser) => {
       setIsLoading(true);
-      if (currentUser) {
-        setUser(currentUser);
-        try {
-            const tokenResult = await currentUser.getIdTokenResult();
-            setIsAdmin(!!tokenResult.claims.admin);
-        } catch (error) {
-            console.error("[Auth] Error getting user token:", error);
-            setIsAdmin(false);
-        }
-      } else {
-        setUser(null);
-        setIsAdmin(false);
-      }
+      setUser(currentUser);
       setIsLoading(false);
     });
 
@@ -106,7 +93,6 @@ const useFirebaseAuth = () => {
 
   return {
     user,
-    isAdmin,
     isLoading,
     auth,
     createUserWithEmail,
@@ -127,7 +113,6 @@ declare global {
 
 interface AuthContextType {
   user: User | null;
-  isAdmin: boolean;
   isLoading: boolean;
   auth: Auth | null;
   createUserWithEmail: (email: string, pass: string) => Promise<any>;
@@ -140,7 +125,6 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType>({
   user: null,
-  isAdmin: false,
   isLoading: true,
   auth: null,
   createUserWithEmail: async () => { throw new Error("Auth not initialized"); },

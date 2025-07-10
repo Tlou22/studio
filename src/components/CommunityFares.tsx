@@ -91,7 +91,7 @@ const CommunityFares = () => {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const { toast } = useToast();
   const { currencySymbol } = useSettings();
-  const { user, isAdmin } = useAuth();
+  const { user } = useAuth();
   const currentUserId = user?.uid;
   const [isMapsEnabled, setIsMapsEnabled] = useState<boolean | null>(null);
   const [subscriptions, setSubscriptions] = useState<Map<string, string>>(new Map()); // routeKey -> subId
@@ -229,14 +229,9 @@ const CommunityFares = () => {
 
         if (type === 'down') {
           const newDownvotes = currentDownvotes + 1;
-          if (newDownvotes >= 5 && !isAdmin) { // Admins can't auto-delete
-            transaction.delete(fareRef);
-            return 'deleted';
-          } else {
-            const newScore = currentUpvotes - newDownvotes;
-            transaction.update(fareRef, { downvotes: newDownvotes, score: newScore });
-            return 'updated';
-          }
+          const newScore = currentUpvotes - newDownvotes;
+          transaction.update(fareRef, { downvotes: newDownvotes, score: newScore });
+          return 'updated';
         } else { // type === 'up'
           const newUpvotes = currentUpvotes + 1;
           const newScore = newUpvotes - currentDownvotes;
@@ -245,13 +240,7 @@ const CommunityFares = () => {
         }
       });
       
-      if (result === 'deleted') {
-        toast({
-          title: "Fare Removed",
-          description: "This fare was removed due to multiple downvotes.",
-          duration: 5000,
-        });
-      } else if (result === 'not_found') {
+      if (result === 'not_found') {
         toast({
             title: "Fare Already Gone",
             description: "Looks like this fare was deleted by someone else.",
@@ -501,6 +490,7 @@ const CommunityFares = () => {
                   const routeKey = `${fare.from.toLowerCase()}_${fare.to.toLowerCase()}`;
                   const isSubscribed = subscriptions.has(routeKey);
                   const submittedDate = fare.createdAt?.toDate ? formatDistanceToNow(fare.createdAt.toDate(), { addSuffix: true }) : 'N/A';
+                  const isOwner = currentUserId && fare.ownerId === currentUserId;
 
                   return (
                     <TableRow key={fare.id}>
@@ -554,7 +544,7 @@ const CommunityFares = () => {
                       </TableCell>
                       <TableCell className="text-right">
                         <div className='flex gap-1 justify-end items-center'>
-                           {(isAdmin || (currentUserId && fare.ownerId === currentUserId)) && (
+                           {isOwner && (
                              <>
                                 <Button variant="ghost" size="icon" className="w-8 h-8 text-muted-foreground hover:text-primary" onClick={() => handleEditClick(fare)} title="Edit submission">
                                   <Pencil className="h-4 w-4" />
@@ -613,7 +603,8 @@ const CommunityFares = () => {
               const routeKey = `${fare.from.toLowerCase()}_${fare.to.toLowerCase()}`;
               const isSubscribed = subscriptions.has(routeKey);
               const submittedDate = fare.createdAt?.toDate ? formatDistanceToNow(fare.createdAt.toDate(), { addSuffix: true }) : 'N/A';
-              
+              const isOwner = currentUserId && fare.ownerId === currentUserId;
+
               return (
                 <Card key={fare.id} className="bg-card">
                   <CardHeader>
@@ -653,7 +644,7 @@ const CommunityFares = () => {
                       <Button variant="ghost" size="icon" onClick={() => isSubscribed ? handleUnsubscribe(fare.from, fare.to) : handleSubscribe(fare.from, fare.to)} disabled={!db || !currentUserId} title={isSubscribed ? 'Unsubscribe' : 'Subscribe'}>
                         {isSubscribed ? <BellOff className="h-5 w-5 text-primary" /> : <Bell className="h-5 w-5 text-muted-foreground" />}
                       </Button>
-                      {(isAdmin || (currentUserId && fare.ownerId === currentUserId)) && (
+                      {isOwner && (
                         <>
                           <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" onClick={() => handleEditClick(fare)} title="Edit"><Pencil className="h-4 w-4" /></Button>
                           <AlertDialog>

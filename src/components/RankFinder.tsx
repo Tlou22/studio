@@ -63,8 +63,6 @@ interface RouteSearchResult {
 
 const formSchema = z.object({
     name: z.string().min(2, 'Please enter a rank name.'),
-    lat: z.coerce.number().optional(),
-    lng: z.coerce.number().optional(),
 });
 
 const db = getDb();
@@ -89,7 +87,7 @@ const RankFinder = () => {
     const [searchResult, setSearchResult] = useState<RouteSearchResult | 'not_found' | null>(null);
     const [isSearching, setIsSearching] = useState(false);
     
-    const { user, isAdmin } = useAuth();
+    const { user } = useAuth();
     const currentUserId = user?.uid;
 
     const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
@@ -101,7 +99,7 @@ const RankFinder = () => {
 
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
-        defaultValues: { name: '', lat: undefined, lng: undefined },
+        defaultValues: { name: '' },
     });
 
     useEffect(() => {
@@ -262,12 +260,9 @@ const RankFinder = () => {
     };
 
     const mapRanks = useMemo(() => {
-        if (isAdmin) {
-            return ranks;
-        }
         if (!userLocation) return [];
         return ranks.filter(rank => getDistance(userLocation.lat, userLocation.lng, rank.lat, rank.lng) <= 15000);
-    }, [isAdmin, ranks, userLocation]);
+    }, [ranks, userLocation]);
 
     const listRanks = useMemo(() => {
         const ranksWithDistance = ranks.map(rank => ({
@@ -275,14 +270,10 @@ const RankFinder = () => {
             distance: userLocation ? getDistance(userLocation.lat, userLocation.lng, rank.lat, rank.lng) : null,
         }));
 
-        if (isAdmin) {
-            return ranksWithDistance.sort((a, b) => a.name.localeCompare(b.name));
-        }
-
         return ranksWithDistance
             .filter(rank => rank.distance !== null && rank.distance <= 15000)
             .sort((a, b) => a.distance! - b.distance!);
-    }, [isAdmin, ranks, userLocation]);
+    }, [ranks, userLocation]);
 
     const mySubmissions = useMemo(() => {
         if (!currentUserId) return [];
@@ -313,38 +304,6 @@ const RankFinder = () => {
         }
     };
     
-    const handleDeleteRank = async (rankToDelete: Rank) => {
-        if (!isAdmin) {
-            toast({ title: "Permission Denied", variant: "destructive" });
-            return;
-        }
-        if (!db) {
-            toast({ title: "Feature Unavailable", variant: "destructive" });
-            return;
-        }
-
-        const docIds = rankToDelete.sourceDocs.map(doc => doc.docId);
-        if (docIds.length === 0) return;
-
-        try {
-            const batch = writeBatch(db);
-            docIds.forEach(id => {
-                batch.delete(doc(db, "communityFares", id));
-            });
-            await batch.commit();
-
-            toast({ title: "Rank Deleted", description: `"${rankToDelete.name}" and its ${docIds.length} source document(s) have been deleted.` });
-            
-            if (selectedRank?.id === rankToDelete.id) {
-                setSelectedRank(null);
-            }
-            fetchRanks();
-        } catch (error) {
-            console.error("Error deleting rank:", error);
-            toast({ title: "Error", description: "Could not delete the rank.", variant: "destructive" });
-        }
-    };
-
     const handleVote = async (rank: Rank, type: 'up' | 'down') => {
         if (!db) {
           toast({ title: "Feature Unavailable", description: "Voting is disabled because Firebase is not configured.", variant: "destructive" });
@@ -376,35 +335,19 @@ const RankFinder = () => {
             const currentUpvotes = data.upvotes || 0;
             const currentDownvotes = data.downvotes || 0;
     
-            if (type === 'down') {
-              const newDownvotes = currentDownvotes + 1;
-              if (newDownvotes >= 5 && !isAdmin) {
-                transaction.delete(rankRef);
-                return 'deleted';
-              } else {
-                const newScore = currentUpvotes - newDownvotes;
-                transaction.update(rankRef, { downvotes: newDownvotes, score: newScore });
-                return 'updated';
-              }
-            } else { // type === 'up'
-              const newUpvotes = currentUpvotes + 1;
-              const newScore = newUpvotes - currentDownvotes;
-              transaction.update(rankRef, { upvotes: newUpvotes, score: newScore });
-              return 'updated';
-            }
+            const newScore = type === 'up' ? currentUpvotes + 1 - currentDownvotes : currentUpvotes - (currentDownvotes + 1);
+            const updateData = type === 'up' ? { upvotes: currentUpvotes + 1, score: newScore } : { downvotes: currentDownvotes + 1, score: newScore };
+
+            transaction.update(rankRef, updateData);
+            return 'updated';
           });
           
-          if (result === 'deleted') {
-            toast({ title: "Rank Removed", description: "This submission was removed due to multiple downvotes." });
-          } else if (result === 'not_found') {
+          if (result === 'not_found') {
             toast({ title: "Rank Already Gone", description: "This submission was already deleted.", variant: "destructive" });
           }
           
           fetchRanks();
-          if ((result === 'deleted' || result === 'not_found') && selectedRank?.id === rank.id) {
-              setSelectedRank(null);
-          }
-    
+
         } catch (error) {
           console.error("Error voting with transaction:", error);
           toast({ title: "Error", description: "Could not register your vote. Please try again.", variant: "destructive" });
@@ -422,27 +365,20 @@ const RankFinder = () => {
              return;
         }
         
-        const hasManualCoords = typeof values.lat === 'number' && typeof values.lng === 'number';
-        const hasPinnedLocation = !!pinnedLocation;
-
-        if (!hasManualCoords && !hasPinnedLocation) {
+        if (!pinnedLocation) {
             toast({
                 title: "Location Required",
-                description: "Please pin the rank's location on the map or enter coordinates.",
+                description: "Please pin the rank's location on the map.",
                 variant: "destructive",
             });
             return;
         }
 
-        const location = hasManualCoords 
-            ? { lat: values.lat!, lng: values.lng! } 
-            : pinnedLocation!;
-
         const DUPLICATE_RADIUS_METERS = 50;
         const trimmedName = values.name.trim();
 
         const isDuplicate = ranks.some(rank => 
-            getDistance(rank.lat, rank.lng, location.lat, location.lng) < DUPLICATE_RADIUS_METERS && 
+            getDistance(rank.lat, rank.lng, pinnedLocation.lat, pinnedLocation.lng) < DUPLICATE_RADIUS_METERS && 
             rank.name.toLowerCase() === trimmedName.toLowerCase()
         );
 
@@ -462,8 +398,8 @@ const RankFinder = () => {
                 notes: trimmedName,
                 to: 'N/A',
                 fare: 0,
-                lat: location.lat,
-                lng: location.lng,
+                lat: pinnedLocation.lat,
+                lng: pinnedLocation.lng,
                 ownerId: currentUserId,
                 createdAt: serverTimestamp(),
                 upvotes: 1,
@@ -473,7 +409,7 @@ const RankFinder = () => {
             await addDoc(collection(db, "communityFares"), rankData);
             toast({ variant: "success", title: "Rank Submitted!", description: "Thanks for helping the community." });
             fetchRanks();
-            form.reset({ name: '', lat: undefined, lng: undefined });
+            form.reset({ name: '' });
             setPinnedLocation(null);
             setIsSubmitDialogOpen(false);
         } catch (error) {
@@ -552,7 +488,7 @@ const RankFinder = () => {
                         <GoogleMap
                             mapContainerStyle={{ width: '100%', height: '100%' }}
                             center={center}
-                            zoom={isAdmin ? 12 : 14}
+                            zoom={14}
                             onLoad={onMapLoad}
                             options={{ streetViewControl: false, mapTypeControl: false, fullscreenControl: false }}
                         >
@@ -611,32 +547,6 @@ const RankFinder = () => {
                                                 <ThumbsDown className="h-4 w-4 text-red-500" />
                                             </Button>
                                         </div>
-                                         {isAdmin && (
-                                            <AlertDialog>
-                                                <AlertDialogTrigger asChild>
-                                                    <Button variant="destructive" size="sm" className="w-full mt-2 text-xs h-8">
-                                                        <Trash2 className="mr-2 h-4 w-4" /> Delete Rank (Admin)
-                                                    </Button>
-                                                </AlertDialogTrigger>
-                                                <AlertDialogContent>
-                                                    <AlertDialogHeader>
-                                                        <AlertDialogTitle>Admin: Delete Rank?</AlertDialogTitle>
-                                                        <AlertDialogDescription>
-                                                            This will permanently delete "{selectedRank.name}" and all {selectedRank.sourceDocs.length} of its source documents. This cannot be undone.
-                                                        </AlertDialogDescription>
-                                                    </AlertDialogHeader>
-                                                    <AlertDialogFooter>
-                                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                        <AlertDialogAction
-                                                            className={buttonVariants({ variant: "destructive" })}
-                                                            onClick={() => handleDeleteRank(selectedRank)}
-                                                        >
-                                                            Delete All
-                                                        </AlertDialogAction>
-                                                    </AlertDialogFooter>
-                                                </AlertDialogContent>
-                                            </AlertDialog>
-                                        )}
                                     </div>
                                 </InfoWindow>
                             )}
@@ -645,7 +555,7 @@ const RankFinder = () => {
                         {!isLoading && userLocation && mapRanks.length === 0 && (
                             <div className="absolute top-4 left-1/2 -translate-x-1/2 z-10 bg-background/80 backdrop-blur-sm p-3 rounded-lg shadow-md text-center">
                                 <p className="text-sm font-semibold">
-                                    {isAdmin ? 'No ranks have been submitted yet.' : 'No ranks found within 15km.'}
+                                    No ranks found within 15km.
                                 </p>
                                 <p className="text-xs text-muted-foreground">Try submitting one to help the community!</p>
                             </div>
@@ -659,7 +569,7 @@ const RankFinder = () => {
                         <Dialog open={isSubmitDialogOpen} onOpenChange={(isOpen) => {
                             setIsSubmitDialogOpen(isOpen);
                             if (!isOpen) {
-                                form.reset({ name: '', lat: undefined, lng: undefined });
+                                form.reset({ name: '' });
                                 setPinnedLocation(null);
                             }
                         }}>
@@ -672,10 +582,7 @@ const RankFinder = () => {
                                 <DialogHeader>
                                     <DialogTitle>Submit a New Taxi Rank</DialogTitle>
                                     <DialogDescription>
-                                        {isAdmin 
-                                            ? "Help others by adding a new rank. Provide a name and either pin its location on the map or enter coordinates manually."
-                                            : "Help others by adding a new rank. You'll need to provide a name and pin its location on the map."
-                                        }
+                                       Help others by adding a new rank. Provide a name and pin its location on the map.
                                     </DialogDescription>
                                 </DialogHeader>
                                 <Form {...form}>
@@ -696,35 +603,6 @@ const RankFinder = () => {
                                                 </Dialog>
                                                 {pinnedLocation && <p className="text-sm text-muted-foreground">Location set via map!</p>}
                                             </div>
-
-                                            {isAdmin && (
-                                                <>
-                                                    <div className='flex items-center gap-4'>
-                                                        <Separator className="flex-1" />
-                                                        <span className="text-xs text-muted-foreground">OR</span>
-                                                        <Separator className="flex-1" />
-                                                    </div>
-                                                    <div className="space-y-2">
-                                                        <Label className="text-sm font-medium">Admin: Enter Coordinates</Label>
-                                                        <div className="grid grid-cols-2 gap-4">
-                                                            <FormField control={form.control} name="lat" render={({ field }) => (
-                                                                <FormItem>
-                                                                    <FormLabel className="text-xs">Latitude</FormLabel>
-                                                                    <FormControl><Input type="number" step="any" placeholder="-25.747" {...field} /></FormControl>
-                                                                    <FormMessage />
-                                                                </FormItem>
-                                                            )} />
-                                                            <FormField control={form.control} name="lng" render={({ field }) => (
-                                                                <FormItem>
-                                                                    <FormLabel className="text-xs">Longitude</FormLabel>
-                                                                    <FormControl><Input type="number" step="any" placeholder="28.229" {...field} /></FormControl>
-                                                                    <FormMessage />
-                                                                </FormItem>
-                                                            )} />
-                                                        </div>
-                                                    </div>
-                                                </>
-                                            )}
                                         </fieldset>
                                         <DialogFooter>
                                             <Button type="submit" disabled={isSubmitting || !db}>
@@ -769,39 +647,13 @@ const RankFinder = () => {
                                             <Button variant="ghost" size="icon" className='h-8 w-8' onClick={() => handleVote(rank, 'down')} disabled={!db}>
                                                 <ThumbsDown className="h-4 w-4 text-red-500" />
                                             </Button>
-                                            {isAdmin && (
-                                                <AlertDialog>
-                                                    <AlertDialogTrigger asChild>
-                                                        <Button variant="destructive" size="icon" className="h-8 w-8">
-                                                            <Trash2 className="h-4 w-4" />
-                                                        </Button>
-                                                    </AlertDialogTrigger>
-                                                    <AlertDialogContent>
-                                                        <AlertDialogHeader>
-                                                            <AlertDialogTitle>Admin: Delete Rank?</AlertDialogTitle>
-                                                            <AlertDialogDescription>
-                                                                This will permanently delete "{rank.name}" and all of its source documents. This cannot be undone.
-                                                            </AlertDialogDescription>
-                                                        </AlertDialogHeader>
-                                                        <AlertDialogFooter>
-                                                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                            <AlertDialogAction
-                                                                className={buttonVariants({ variant: "destructive" })}
-                                                                onClick={() => handleDeleteRank(rank)}
-                                                            >
-                                                                Delete
-                                                            </AlertDialogAction>
-                                                        </AlertDialogFooter>
-                                                    </AlertDialogContent>
-                                                </AlertDialog>
-                                            )}
                                         </div>
                                     </CardContent>
                                 </Card>
                             ))
                         ) : (
                             <div className="text-center text-muted-foreground py-10">
-                                <p>{isAdmin ? 'No ranks found.' : 'No nearby ranks found within 15km.'}</p>
+                                <p>No nearby ranks found within 15km.</p>
                             </div>
                         )}
                     </div>

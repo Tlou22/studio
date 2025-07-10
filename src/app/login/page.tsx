@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useRouter } from 'next/navigation';
@@ -6,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useAuth } from '@/context/AuthContext';
 import { useEffect } from 'react';
 import Header from '@/components/Header';
+import { Loader2 } from 'lucide-react';
 
 const GoogleIcon = () => (
     <svg className="mr-2 h-4 w-4" version="1.1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
@@ -18,7 +20,7 @@ const GoogleIcon = () => (
 );
 
 export default function LoginPage() {
-    const { user, signInWithGoogle } = useAuth();
+    const { user, signInWithGoogle, isLoading } = useAuth();
     const router = useRouter();
 
     useEffect(() => {
@@ -46,9 +48,13 @@ export default function LoginPage() {
                         <CardDescription>Sign in to your account to continue.</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <Button onClick={handleSignIn} className="w-full">
-                            <GoogleIcon />
-                            Sign in with Google
+                        <Button onClick={handleSignIn} className="w-full" disabled={isLoading}>
+                            {isLoading ? (
+                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            ) : (
+                                <GoogleIcon />
+                            )}
+                            {isLoading ? 'Loading...' : 'Sign in with Google'}
                         </Button>
                     </CardContent>
                 </Card>

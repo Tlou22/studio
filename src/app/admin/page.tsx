@@ -18,7 +18,7 @@ export default function AdminPage() {
   useEffect(() => {
     if (!isLoading) {
       if (!user) {
-        router.push('/login');
+        router.push('/signin');
       } else if (!isAdmin) {
         router.push('/');
       }

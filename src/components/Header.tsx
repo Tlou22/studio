@@ -79,7 +79,7 @@ const Header = () => {
                 </DropdownMenu>
             ) : (
                 <Button asChild>
-                    <Link href="/login">
+                    <Link href="/signin">
                         <LogIn className="mr-2 h-4 w-4" /> Sign In
                     </Link>
                 </Button>

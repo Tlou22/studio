@@ -16,18 +16,18 @@ interface AuthContextType {
   user: User | null;
   isAdmin: boolean;
   isLoading: boolean;
-  createUserWithEmail: ((email: string, pass: string) => Promise<void>) | null;
-  signInWithEmail: ((email: string, pass: string) => Promise<void>) | null;
-  logOut: (() => Promise<void>) | null;
+  createUserWithEmail: (email: string, pass: string) => Promise<void>;
+  signInWithEmail: (email: string, pass: string) => Promise<void>;
+  logOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType>({
   user: null,
   isAdmin: false,
   isLoading: true,
-  createUserWithEmail: null,
-  signInWithEmail: null,
-  logOut: null,
+  createUserWithEmail: async () => { throw new Error("Auth not initialized"); },
+  signInWithEmail: async () => { throw new Error("Auth not initialized"); },
+  logOut: async () => { throw new Error("Auth not initialized"); },
 });
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
@@ -37,17 +37,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const router = useRouter();
 
   const createUserWithEmail = useCallback(async (email: string, pass: string) => {
-    if (!auth) throw new Error("Auth service is not available.");
+    if (!auth) throw new Error("Auth service is not configured.");
     await createUserWithEmailAndPassword(auth, email, pass);
   }, []);
 
   const signInWithEmail = useCallback(async (email: string, pass: string) => {
-    if (!auth) throw new Error("Auth service is not available.");
+    if (!auth) throw new Error("Auth service is not configured.");
     await signInWithEmailAndPassword(auth, email, pass);
   }, []);
 
   const logOut = useCallback(async () => {
-    if (!auth) return;
+    if (!auth) {
+        console.error("Auth service is not configured.");
+        return;
+    }
     try {
       await signOut(auth);
       router.push('/');
@@ -63,8 +66,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
 
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      // Keep loading until user and admin status are both resolved
-      setIsLoading(true); 
+      setIsLoading(true);
       if (currentUser) {
         setUser(currentUser);
         try {
@@ -78,7 +80,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setUser(null);
         setIsAdmin(false);
       }
-      // Only set loading to false after all checks are complete
       setIsLoading(false);
     });
 
@@ -89,9 +90,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     user,
     isAdmin,
     isLoading,
-    createUserWithEmail: auth ? createUserWithEmail : null,
-    signInWithEmail: auth ? signInWithEmail : null,
-    logOut: auth ? logOut : null,
+    createUserWithEmail,
+    signInWithEmail,
+    logOut,
   };
 
   return (

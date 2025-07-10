@@ -12,8 +12,10 @@ import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useAuth } from '@/context/AuthContext';
 import Header from '@/components/Header';
-import { Loader2 } from 'lucide-react';
+import { Loader2, AlertTriangle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { auth } from '@/lib/firebase';
 
 const formSchema = z.object({
   email: z.string().email({ message: "Please enter a valid email." }),
@@ -37,10 +39,8 @@ export default function LoginPage() {
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
       if (isLoginMode) {
-        if (!signInWithEmail) throw new Error("Sign in function not available.");
         await signInWithEmail(values.email, values.password);
       } else {
-        if (!createUserWithEmail) throw new Error("Create user function not available.");
         await createUserWithEmail(values.email, values.password);
       }
       toast({
@@ -59,6 +59,8 @@ export default function LoginPage() {
     }
   };
 
+  const isAuthDisabled = !auth;
+
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <Header />
@@ -66,58 +68,69 @@ export default function LoginPage() {
         <Card className="w-full max-w-sm">
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)}>
-              <CardHeader className="text-center">
-                <CardTitle>{isLoginMode ? 'Sign In' : 'Create Account'}</CardTitle>
-                <CardDescription>
-                  {isLoginMode ? 'Enter your credentials to access your account.' : 'Create an account to get started.'}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <FormField
-                  control={form.control}
-                  name="email"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Email</FormLabel>
-                      <FormControl>
-                        <Input placeholder="name@example.com" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
+              <fieldset disabled={isAuthDisabled || isLoading} className="space-y-4">
+                <CardHeader className="text-center">
+                  <CardTitle>{isLoginMode ? 'Sign In' : 'Create Account'}</CardTitle>
+                  <CardDescription>
+                    {isLoginMode ? 'Enter your credentials to access your account.' : 'Create an account to get started.'}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                   {isAuthDisabled && (
+                    <Alert variant="destructive">
+                      <AlertTriangle className="h-4 w-4" />
+                      <AlertTitle>Auth Unavailable</AlertTitle>
+                      <AlertDescription>
+                        Authentication is not configured. Please add your Firebase credentials.
+                      </AlertDescription>
+                    </Alert>
                   )}
-                />
-                <FormField
-                  control={form.control}
-                  name="password"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Password</FormLabel>
-                      <FormControl>
-                        <Input type="password" placeholder="••••••••" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </CardContent>
-              <CardFooter className="flex flex-col gap-4">
-                <Button type="submit" className="w-full" disabled={isLoading}>
-                  {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                  {isLoading ? 'Processing...' : (isLoginMode ? 'Sign In' : 'Create Account')}
-                </Button>
-                 <Button
-                    type="button"
-                    variant="link"
-                    className="text-sm"
-                    onClick={() => {
-                        setIsLoginMode(!isLoginMode);
-                        form.reset();
-                    }}
-                >
-                    {isLoginMode ? "Don't have an account? Sign up" : "Already have an account? Sign in"}
-                </Button>
-                <p>:)</p>
-              </CardFooter>
+                  <FormField
+                    control={form.control}
+                    name="email"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Email</FormLabel>
+                        <FormControl>
+                          <Input placeholder="name@example.com" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="password"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Password</FormLabel>
+                        <FormControl>
+                          <Input type="password" placeholder="••••••••" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </CardContent>
+                <CardFooter className="flex flex-col gap-4">
+                  <Button type="submit" className="w-full" disabled={isAuthDisabled || isLoading}>
+                    {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    {isLoading ? 'Processing...' : (isLoginMode ? 'Sign In' : 'Create Account')}
+                  </Button>
+                   <Button
+                      type="button"
+                      variant="link"
+                      className="text-sm"
+                      onClick={() => {
+                          setIsLoginMode(!isLoginMode);
+                          form.reset();
+                      }}
+                      disabled={isAuthDisabled || isLoading}
+                  >
+                      {isLoginMode ? "Don't have an account? Sign up" : "Already have an account? Sign in"}
+                  </Button>
+                </CardFooter>
+              </fieldset>
             </form>
           </Form>
         </Card>

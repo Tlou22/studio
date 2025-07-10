@@ -17,7 +17,7 @@ import {
   type ConfirmationResult
 } from 'firebase/auth';
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { firebaseConfig, getDb } from '@/lib/firebase';
+import { firebaseConfig } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 

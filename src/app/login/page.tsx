@@ -23,7 +23,7 @@ const formSchema = z.object({
 });
 
 export default function LoginPage() {
-  const { createUserWithEmail, signInWithEmail, isLoading } = useAuth();
+  const authContext = useAuth();
   const router = useRouter();
   const { toast } = useToast();
   const [isLoginMode, setIsLoginMode] = useState(true);
@@ -39,10 +39,9 @@ export default function LoginPage() {
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
       if (isLoginMode) {
-        await signInWithEmail(values.email, values.password);
+        await authContext.signInWithEmail(values.email, values.password);
       } else {
-        console.error("[DEBUG] Attempting to create user. Is `createUserWithEmail` a function?", typeof createUserWithEmail);
-        await createUserWithEmail(values.email, values.password);
+        await authContext.createUserWithEmail(values.email, values.password);
       }
       toast({
         variant: "success",
@@ -51,7 +50,7 @@ export default function LoginPage() {
       });
       router.push('/');
     } catch (error: any) {
-      console.error("[DEBUG] Authentication failed on LoginPage. Error:", error);
+      console.error("Authentication failed", error);
       toast({
         variant: "destructive",
         title: "Authentication Error",
@@ -69,7 +68,7 @@ export default function LoginPage() {
         <Card className="w-full max-w-sm">
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)}>
-              <fieldset disabled={isAuthDisabled || isLoading} className="space-y-4">
+              <fieldset disabled={isAuthDisabled || authContext.isLoading} className="space-y-4">
                 <CardHeader className="text-center">
                   <CardTitle>{isLoginMode ? 'Sign In' : 'Create Account'}</CardTitle>
                   <CardDescription>
@@ -114,9 +113,9 @@ export default function LoginPage() {
                   />
                 </CardContent>
                 <CardFooter className="flex flex-col gap-4">
-                  <Button type="submit" className="w-full" disabled={isAuthDisabled || isLoading}>
-                    {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                    {isLoading ? 'Processing...' : (isLoginMode ? 'Sign In' : 'Create Account')}
+                  <Button type="submit" className="w-full" disabled={isAuthDisabled || authContext.isLoading}>
+                    {authContext.isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    {authContext.isLoading ? 'Processing...' : (isLoginMode ? 'Sign In' : 'Create Account')}
                   </Button>
                    <Button
                       type="button"
@@ -126,7 +125,7 @@ export default function LoginPage() {
                           setIsLoginMode(!isLoginMode);
                           form.reset();
                       }}
-                      disabled={isAuthDisabled || isLoading}
+                      disabled={isAuthDisabled || authContext.isLoading}
                   >
                       {isLoginMode ? "Don't have an account? Sign up" : "Already have an account? Sign in"}
                   </Button>

@@ -28,8 +28,6 @@ if (firebaseConfig.apiKey && firebaseConfig.projectId) {
   db = getFirestore(app);
 
   if (typeof window !== 'undefined') {
-    // This is the key change: initialize auth with persistence,
-    // catching the error if it's already initialized.
     try {
         auth = initializeAuth(app, {
           persistence: indexedDBLocalPersistence
@@ -45,7 +43,6 @@ if (firebaseConfig.apiKey && firebaseConfig.projectId) {
     });
 
   } else {
-    // For server-side rendering, use getAuth without persistence.
     auth = getAuth(app);
   }
 
@@ -64,6 +61,7 @@ export async function getFcmToken(): Promise<string | null> {
     try {
         const permission = await Notification.requestPermission();
         if (permission === 'granted') {
+            const { getToken } = await import("firebase/messaging");
             const token = await getToken(messaging);
             return token;
         } else {

@@ -55,12 +55,6 @@ export async function getFcmToken(): Promise<string | null> {
     }
 }
 
-
-export function getDb() {
-    const app = getFirebaseApp();
-    if (!app) return null;
-    return getFirestore(app);
-}
-
-// Export auth instance for use in other parts of the app
-export const auth = getFirebaseApp() ? getAuth(getFirebaseApp()!) : null;
+const app = getFirebaseApp();
+export const db = app ? getFirestore(app) : null;
+export const auth = app ? getAuth(app) : null;

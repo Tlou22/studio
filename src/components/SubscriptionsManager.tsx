@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { getDb } from '@/lib/firebase';
+import { db } from '@/lib/firebase';
 import { collection, query, where, onSnapshot, doc, deleteDoc } from "firebase/firestore";
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/context/AuthContext';
@@ -16,8 +16,6 @@ interface Subscription {
   to: string;
   userId: string;
 }
-
-const db = getDb();
 
 const SubscriptionsManager = () => {
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);

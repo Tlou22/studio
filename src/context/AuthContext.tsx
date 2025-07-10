@@ -2,7 +2,13 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
-import { onAuthStateChanged, signInWithRedirect, getRedirectResult, GoogleAuthProvider, signOut, type User } from 'firebase/auth';
+import { 
+  onAuthStateChanged, 
+  signOut, 
+  type User,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword
+} from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 
@@ -10,7 +16,8 @@ interface AuthContextType {
   user: User | null;
   isAdmin: boolean;
   isLoading: boolean;
-  signInWithGoogle: (() => Promise<void>) | null;
+  createUserWithEmail: ((email: string, pass: string) => Promise<void>) | null;
+  signInWithEmail: ((email: string, pass: string) => Promise<void>) | null;
   logOut: (() => Promise<void>) | null;
 }
 
@@ -18,7 +25,8 @@ const AuthContext = createContext<AuthContextType>({
   user: null,
   isAdmin: false,
   isLoading: true,
-  signInWithGoogle: null,
+  createUserWithEmail: null,
+  signInWithEmail: null,
   logOut: null,
 });
 
@@ -28,14 +36,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
 
-  const signInWithGoogle = useCallback(async () => {
-    if (!auth) {
-      console.error("Auth service not available.");
-      return;
-    }
-    const provider = new GoogleAuthProvider();
-    // Use signInWithRedirect for WebView environments
-    await signInWithRedirect(auth, provider);
+  const createUserWithEmail = useCallback(async (email: string, pass: string) => {
+    if (!auth) throw new Error("Auth service is not available.");
+    await createUserWithEmailAndPassword(auth, email, pass);
+  }, []);
+
+  const signInWithEmail = useCallback(async (email: string, pass: string) => {
+    if (!auth) throw new Error("Auth service is not available.");
+    await signInWithEmailAndPassword(auth, email, pass);
   }, []);
 
   const logOut = useCallback(async () => {
@@ -53,22 +61,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setIsLoading(false);
       return;
     }
-
-    // Check for redirect result when the app loads
-    getRedirectResult(auth)
-      .then((result) => {
-        if (result) {
-          // User has successfully signed in.
-          // The onAuthStateChanged listener below will handle the user state update.
-          console.log("Redirect result processed.");
-        }
-      })
-      .catch((error) => {
-        console.error("Error getting redirect result:", error);
-      })
-      .finally(() => {
-         // The onAuthStateChanged listener handles the final loading state
-      });
 
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       if (currentUser) {
@@ -94,7 +86,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     user,
     isAdmin,
     isLoading,
-    signInWithGoogle: auth ? signInWithGoogle : null,
+    createUserWithEmail: auth ? createUserWithEmail : null,
+    signInWithEmail: auth ? signInWithEmail : null,
     logOut: auth ? logOut : null,
   };
 

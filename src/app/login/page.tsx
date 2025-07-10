@@ -87,7 +87,7 @@ export default function LoginPage() {
         <div id="recaptcha-container"></div>
         <Card className="w-full max-w-sm">
           <CardHeader className="text-center">
-            <CardTitle>{isOtpSent ? 'Enter Verification Code' : 'Sign In with Phone'}</CardTitle>
+            <CardTitle>{isOtpSent ? 'Enter Verification Code' : 'Sign In with Phone :)'}</CardTitle>
             <CardDescription>
               {isOtpSent ? 'We sent a code to your phone.' : 'Please enter your phone number to continue.'}
             </CardDescription>

@@ -12,15 +12,22 @@ import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useAuth } from '@/context/AuthContext';
 import Header from '@/components/Header';
-import { Loader2, AlertTriangle } from 'lucide-react';
+import { Loader2, AlertTriangle, Phone } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Separator } from '@/components/ui/separator';
 
-const formSchema = z.object({
+const emailSchema = z.object({
   email: z.string().email({ message: "Please enter a valid email." }),
   password: z.string().min(6, { message: "Password must be at least 6 characters." }),
 });
+
+const phoneSchema = z.object({
+    phoneNumber: z.string().min(10, { message: "Please enter a valid phone number with country code." }),
+    otp: z.string().optional(),
+});
+
+const formSchema = z.union([emailSchema, phoneSchema]);
 
 const GoogleIcon = (props: React.SVGProps<SVGSVGElement>) => (
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="24px" height="24px" {...props}>
@@ -36,36 +43,75 @@ export default function LoginPage() {
   const authContext = useAuth();
   const router = useRouter();
   const { toast } = useToast();
+  const [authMethod, setAuthMethod] = useState<'email' | 'phone'>('email');
   const [isLoginMode, setIsLoginMode] = useState(true);
+  const [isOtpSent, setIsOtpSent] = useState(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
+    resolver: zodResolver(authMethod === 'email' ? emailSchema : phoneSchema),
     defaultValues: {
       email: '',
       password: '',
+      phoneNumber: '',
+      otp: '',
     },
   });
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
-    try {
-      if (isLoginMode) {
-        await authContext.signInWithEmail(values.email, values.password);
-      } else {
-        await authContext.createUserWithEmail(values.email, values.password);
+    if (authMethod === 'email' && 'email' in values) {
+      try {
+        if (isLoginMode) {
+          await authContext.signInWithEmail(values.email!, values.password!);
+        } else {
+          await authContext.createUserWithEmail(values.email!, values.password!);
+        }
+        toast({
+          variant: "success",
+          title: isLoginMode ? "Login Successful" : "Account Created",
+          description: "Redirecting you to the homepage...",
+        });
+        router.push('/');
+      } catch (error: any) {
+        toast({
+          variant: "destructive",
+          title: "Authentication Error",
+          description: error.message || "An unknown error occurred. Please try again.",
+        });
       }
-      toast({
-        variant: "success",
-        title: isLoginMode ? "Login Successful" : "Account Created",
-        description: "Redirecting you to the homepage...",
-      });
-      router.push('/');
-    } catch (error: any) {
-      console.error("Authentication failed", error);
-      toast({
-        variant: "destructive",
-        title: "Authentication Error",
-        description: error.message || "An unknown error occurred. Please try again.",
-      });
+    } else if (authMethod === 'phone' && 'phoneNumber' in values) {
+        if (!isOtpSent) {
+            try {
+                await authContext.signInWithPhone(values.phoneNumber!);
+                setIsOtpSent(true);
+                toast({
+                    variant: "success",
+                    title: "OTP Sent",
+                    description: "Check your phone for the verification code.",
+                });
+            } catch (error: any) {
+                toast({
+                    variant: "destructive",
+                    title: "Phone Sign-In Error",
+                    description: error.message || "Could not send OTP. Please try again.",
+                });
+            }
+        } else {
+             try {
+                await authContext.verifyOtp(values.otp!);
+                toast({
+                    variant: "success",
+                    title: "Login Successful",
+                    description: "Redirecting you to the homepage...",
+                });
+                router.push('/');
+            } catch (error: any) {
+                toast({
+                    variant: "destructive",
+                    title: "Verification Error",
+                    description: error.message || "Invalid OTP. Please try again.",
+                });
+            }
+        }
     }
   };
   
@@ -82,7 +128,12 @@ export default function LoginPage() {
     }
   }
 
-  // The form is disabled if Firebase Auth is not configured.
+  const switchAuthMethod = (method: 'email' | 'phone') => {
+    setAuthMethod(method);
+    setIsOtpSent(false);
+    form.reset();
+  }
+
   const isAuthDisabled = !authContext.auth;
 
   return (
@@ -107,64 +158,109 @@ export default function LoginPage() {
                   </AlertDescription>
                 </Alert>
               )}
-               <Button variant="outline" className="w-full" onClick={handleGoogleSignIn}>
-                    <GoogleIcon className="mr-2 h-5 w-5" />
-                    {isLoginMode ? 'Sign in with Google' : 'Sign up with Google'}
-                </Button>
-
-                <div className="flex items-center space-x-2">
+               <div className="flex justify-center gap-2">
+                    <Button variant={authMethod === 'email' ? 'secondary' : 'ghost'} onClick={() => switchAuthMethod('email')}>Email</Button>
+                    <Button variant={authMethod === 'phone' ? 'secondary' : 'ghost'} onClick={() => switchAuthMethod('phone')}>Phone</Button>
+                </div>
+              <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                  {authMethod === 'email' ? (
+                    <>
+                      <FormField
+                        control={form.control}
+                        name="email"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Email</FormLabel>
+                            <FormControl>
+                              <Input placeholder="name@example.com" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="password"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Password</FormLabel>
+                            <FormControl>
+                              <Input type="password" placeholder="••••••••" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                       <Button type="submit" className="w-full">
+                            {authContext.isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                            {authContext.isLoading ? 'Processing...' : (isLoginMode ? 'Sign In with Email' : 'Create Account with Email')}
+                        </Button>
+                    </>
+                  ) : (
+                    <>
+                        <FormField
+                            control={form.control}
+                            name="phoneNumber"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Phone Number</FormLabel>
+                                <FormControl>
+                                <Input type="tel" placeholder="+1 650-555-3434" {...field} disabled={isOtpSent} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                        {isOtpSent && (
+                             <FormField
+                                control={form.control}
+                                name="otp"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Verification Code</FormLabel>
+                                    <FormControl>
+                                    <Input type="text" placeholder="123456" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        )}
+                        <div id="recaptcha-container"></div>
+                        <Button type="submit" className="w-full">
+                            {authContext.isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Phone className="mr-2 h-4 w-4" />}
+                            {isOtpSent ? 'Verify Code' : 'Send Code'}
+                        </Button>
+                    </>
+                  )}
+                </form>
+              </Form>
+                 <div className="flex items-center space-x-2">
                     <Separator className="flex-1" />
                     <span className="text-xs text-muted-foreground">OR</span>
                     <Separator className="flex-1" />
                 </div>
-              <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                  <FormField
-                    control={form.control}
-                    name="email"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Email</FormLabel>
-                        <FormControl>
-                          <Input placeholder="name@example.com" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="password"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Password</FormLabel>
-                        <FormControl>
-                          <Input type="password" placeholder="••••••••" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                   <Button type="submit" className="w-full">
-                        {authContext.isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                        {authContext.isLoading ? 'Processing...' : (isLoginMode ? 'Sign In with Email' : 'Create Account with Email')}
-                    </Button>
-                </form>
-              </Form>
+                 <Button variant="outline" className="w-full" onClick={handleGoogleSignIn}>
+                    <GoogleIcon className="mr-2 h-5 w-5" />
+                    {isLoginMode ? 'Sign in with Google' : 'Sign up with Google'}
+                </Button>
             </CardContent>
             <CardFooter className="flex flex-col gap-4">
-               <Button
-                  type="button"
-                  variant="link"
-                  className="text-sm"
-                  onClick={() => {
-                      setIsLoginMode(!isLoginMode);
-                      form.reset();
-                  }}
-                  disabled={authContext.isLoading}
-              >
-                  {isLoginMode ? "Don't have an account? Sign up" : "Already have an account? Sign in"}
-              </Button>
+              {authMethod === 'email' && (
+                <Button
+                    type="button"
+                    variant="link"
+                    className="text-sm"
+                    onClick={() => {
+                        setIsLoginMode(!isLoginMode);
+                        form.reset();
+                    }}
+                    disabled={authContext.isLoading}
+                >
+                    {isLoginMode ? "Don't have an account? Sign up" : "Already have an account? Sign in"}
+                </Button>
+               )}
             </CardFooter>
           </fieldset>
         </Card>

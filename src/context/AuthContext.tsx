@@ -8,10 +8,13 @@ import {
   type User,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
-  signInWithRedirect, // Changed from signInWithPopup
+  signInWithRedirect,
   GoogleAuthProvider,
   getAuth,
-  type Auth
+  type Auth,
+  RecaptchaVerifier,
+  signInWithPhoneNumber,
+  type ConfirmationResult
 } from 'firebase/auth';
 import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
 import { firebaseConfig } from '@/lib/firebase';
@@ -24,6 +27,7 @@ const useFirebaseAuth = () => {
   const [isAdmin, setIsAdmin] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [auth, setAuth] = useState<Auth | null>(null);
+  const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const { toast } = useToast();
 
   // Initialize Firebase and Auth listener
@@ -42,6 +46,16 @@ const useFirebaseAuth = () => {
     const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
     const authInstance = getAuth(app);
     setAuth(authInstance);
+
+    // This is needed for the invisible reCAPTCHA
+    if (!window.recaptchaVerifier) {
+        window.recaptchaVerifier = new RecaptchaVerifier(authInstance, 'recaptcha-container', {
+          'size': 'invisible',
+          'callback': (response: any) => {
+            // reCAPTCHA solved, allow signInWithPhoneNumber.
+          }
+        });
+    }
 
     const unsubscribe = onAuthStateChanged(authInstance, async (currentUser) => {
       setIsLoading(true);
@@ -80,9 +94,20 @@ const useFirebaseAuth = () => {
         return;
     }
     const provider = new GoogleAuthProvider();
-    // Use signInWithRedirect which is more compatible with WebViews (APKs)
     await signInWithRedirect(auth, provider);
   }, [auth, toast]);
+
+  const signInWithPhone = useCallback(async (phoneNumber: string) => {
+      if (!auth || !window.recaptchaVerifier) throw new Error("Authentication service or reCAPTCHA not ready.");
+      const result = await signInWithPhoneNumber(auth, phoneNumber, window.recaptchaVerifier);
+      setConfirmationResult(result);
+  }, [auth]);
+
+  const verifyOtp = useCallback(async (otp: string) => {
+      if (!confirmationResult) throw new Error("Please request an OTP first.");
+      return await confirmationResult.confirm(otp);
+  }, [confirmationResult]);
+
 
   const logOut = useCallback(async () => {
     if (!auth) throw new Error("Authentication service is not ready.");
@@ -97,9 +122,18 @@ const useFirebaseAuth = () => {
     createUserWithEmail,
     signInWithEmail,
     signInWithGoogle,
+    signInWithPhone,
+    verifyOtp,
     logOut,
   };
 };
+
+// Extend Window interface for RecaptchaVerifier
+declare global {
+  interface Window {
+    recaptchaVerifier?: RecaptchaVerifier;
+  }
+}
 
 interface AuthContextType {
   user: User | null;
@@ -109,6 +143,8 @@ interface AuthContextType {
   createUserWithEmail: (email: string, pass: string) => Promise<any>;
   signInWithEmail: (email: string, pass: string) => Promise<any>;
   signInWithGoogle: () => Promise<void>;
+  signInWithPhone: (phoneNumber: string) => Promise<void>;
+  verifyOtp: (otp: string) => Promise<any>;
   logOut: () => Promise<void>;
 }
 
@@ -120,6 +156,8 @@ const AuthContext = createContext<AuthContextType>({
   createUserWithEmail: async () => { throw new Error("Auth not initialized"); },
   signInWithEmail: async () => { throw new Error("Auth not initialized"); },
   signInWithGoogle: async () => { throw new Error("Auth not initialized"); },
+  signInWithPhone: async () => { throw new Error("Auth not initialized"); },
+  verifyOtp: async () => { throw new Error("Auth not initialized"); },
   logOut: async () => { throw new Error("Auth not initialized"); },
 });
 

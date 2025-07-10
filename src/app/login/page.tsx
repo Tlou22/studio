@@ -4,9 +4,9 @@
 import { useEffect } from 'react';
 import { redirect } from 'next/navigation';
 
-export default function LoginPage() {
+export default function LoginRedirectPage() {
   useEffect(() => {
-    redirect('/signin');
+    redirect('/');
   }, []);
 
   return null;

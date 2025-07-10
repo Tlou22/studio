@@ -5,11 +5,10 @@ const db = admin.firestore();
 
 // V2 Imports for Firebase Functions
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
-import { HttpsError, onRequest } from "firebase-functions/v2/https";
+import { onRequest } from "firebase-functions/v2/https";
 import * as cors from "cors";
 
-// Use a simpler, more permissive CORS configuration for debugging.
-// This allows requests from any origin.
+// This will handle the CORS preflight request and send the appropriate headers.
 const corsHandler = cors({ origin: true });
 
 

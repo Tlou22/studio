@@ -44,7 +44,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-        // This effect runs only on the client side, ensuring Firebase is initialized in the browser.
         if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
             console.error("[DEBUG] Firebase config is missing, Auth features will be disabled.");
             setIsLoading(false);
@@ -78,18 +77,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const createUserWithEmail = useCallback(async (email: string, pass: string) => {
-    console.log("[DEBUG] Attempting to call createUserWithEmail. Is auth object valid?", auth);
+    console.log("[DEBUG] Attempting to create user. Auth object:", auth);
+    console.log("typeof auth:", typeof auth);
     if (!auth) {
-        console.error("[DEBUG] Auth service is not configured at time of call.");
         throw new Error("Auth service is not configured.");
     }
     await createUserWithEmailAndPassword(auth, email, pass);
   }, [auth]);
 
   const signInWithEmail = useCallback(async (email: string, pass: string) => {
-    console.log("[DEBUG] Attempting to call signInWithEmail. Is auth object valid?", auth);
+    console.log("[DEBUG] Attempting to sign in. Auth object:", auth);
+    console.log("typeof auth:", typeof auth);
     if (!auth) {
-        console.error("[DEBUG] Auth service is not configured at time of call.");
         throw new Error("Auth service is not configured.");
     }
     await signInWithEmailAndPassword(auth, email, pass);

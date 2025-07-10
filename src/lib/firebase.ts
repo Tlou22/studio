@@ -13,7 +13,6 @@ export const firebaseConfig: FirebaseOptions = {
 };
 
 // Helper function to get the Firebase app instance, initializing it if needed.
-// This is safe to call from different parts of the app.
 const getFirebaseApp = () => {
     // Check if all required config keys are present
     if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {

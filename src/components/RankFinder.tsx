@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight, LocateFixed, Map as MapIcon, List, Search, Route, ThumbsUp, ThumbsDown, Trash2 } from 'lucide-react';
+import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight, LocateFixed, Map as MapIcon, List, Search, Route, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { useSettings } from '@/context/SettingsContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -53,7 +53,7 @@ const formSchema = z.object({
 
 const RankFinder = () => {
     const { isLoaded, loadError } = useGoogleMapsApi();
-    const { isAdmin } = useAuth();
+    const { isAdmin } = useAuth(); // Now a no-op
     const [isMounted, setIsMounted] = useState(false);
 
     const [ranks, setRanks] = useState<Rank[]>([]);
@@ -271,32 +271,6 @@ const RankFinder = () => {
           toast({ title: "Error", description: "Could not register vote.", variant: "destructive" });
         }
     };
-    
-    const handleDelete = async (rank: Rank) => {
-        if (!db || !isAdmin) {
-          toast({ title: "Permission Denied", description: "You do not have permission to delete ranks.", variant: "destructive" });
-          return;
-        }
-        if (!rank.sourceDocs.length) {
-          toast({ title: "Error", description: "This rank has no source documents to delete.", variant: "destructive" });
-          return;
-        }
-
-        try {
-          const batch = writeBatch(db);
-          rank.sourceDocs.forEach(sourceDoc => {
-            const docRef = doc(db, 'communityFares', sourceDoc.docId);
-            batch.delete(docRef);
-          });
-          await batch.commit();
-          toast({ variant: 'success', title: 'Rank Deleted', description: `Successfully removed "${rank.name}" and all its routes.` });
-          fetchRanks();
-          setSelectedRank(null);
-        } catch (error) {
-          console.error("Error deleting rank:", error);
-          toast({ title: 'Error Deleting Rank', description: 'Could not remove the rank. Please try again.', variant: 'destructive' });
-        }
-    };
 
     async function onSubmit(values: z.infer<typeof formSchema>) {
         if (!db) {
@@ -412,7 +386,6 @@ const RankFinder = () => {
                                             <span className="text-xs text-muted-foreground mr-auto">Helpful?</span>
                                             <Button variant="ghost" size="icon" className='h-7 w-7' onClick={() => handleVote(selectedRank, 'up')}><ThumbsUp className="h-4 w-4 text-green-500" /></Button>
                                             <Button variant="ghost" size="icon" className='h-7 w-7' onClick={() => handleVote(selectedRank, 'down')}><ThumbsDown className="h-4 w-4 text-red-500" /></Button>
-                                            {isAdmin && <Button variant="ghost" size="icon" className='h-7 w-7' onClick={() => handleDelete(selectedRank)}><Trash2 className="h-4 w-4 text-destructive" /></Button>}
                                         </div>
                                     </div>
                                 </InfoWindow>
@@ -460,7 +433,6 @@ const RankFinder = () => {
                                         </div>
                                         <div className="flex items-center gap-2">
                                             <Button size="sm" onClick={() => { setViewMode('map'); setSelectedRank(rank); if(map) { map.panTo({ lat: rank.lat, lng: rank.lng }); map.setZoom(16); window.scrollTo({ top: 0, behavior: 'smooth' }); } }}><MapIcon className="mr-2 h-4 w-4" /> View</Button>
-                                            {isAdmin && <Button variant="ghost" size="icon" className='h-8 w-8' onClick={() => handleDelete(rank)}><Trash2 className="h-4 w-4 text-destructive" /></Button>}
                                         </div>
                                     </CardContent>
                                 </Card>

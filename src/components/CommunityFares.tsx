@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from '@/hooks/use-toast';
-import { ThumbsUp, ThumbsDown, ArrowRight, ArrowUpRight, Loader2, Send, Search, MapPin, AlertTriangle, ArrowUp, ArrowDown, Trash2 } from "lucide-react";
+import { ThumbsUp, ThumbsDown, ArrowRight, ArrowUpRight, Loader2, Send, Search, MapPin, AlertTriangle, ArrowUp, ArrowDown } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -74,7 +74,7 @@ const CommunityFares = () => {
   const [isMapOpen, setIsMapOpen] = useState(false);
   const { toast } = useToast();
   const { currencySymbol } = useSettings();
-  const { isAdmin } = useAuth();
+  const { isAdmin } = useAuth(); // Admin check is now a no-op but left for structure
   const [isMapsEnabled, setIsMapsEnabled] = useState<boolean | null>(null);
   const [fetchError, setFetchError] = useState<string | null>(null);
 
@@ -183,21 +183,6 @@ const CommunityFares = () => {
     } catch (error) {
       console.error("Error voting with transaction:", error);
       toast({ title: "Error", description: "Could not register your vote. Please try again.", variant: "destructive" });
-    }
-  };
-
-  const handleDelete = async (id: string) => {
-    if (!db || !isAdmin) {
-      toast({ title: "Permission Denied", description: "You do not have permission to delete fares.", variant: "destructive" });
-      return;
-    }
-    const fareRef = doc(db, "communityFares", id);
-    try {
-      await deleteDoc(fareRef);
-      toast({ variant: "success", title: "Fare Deleted", description: "The fare has been removed from the list." });
-    } catch (error) {
-      console.error("Error deleting fare:", error);
-      toast({ title: "Error", description: "Could not delete the fare. Please try again.", variant: "destructive" });
     }
   };
 
@@ -341,11 +326,6 @@ const CommunityFares = () => {
                           <Button variant="ghost" size="icon" className='w-8 h-8' onClick={() => handleVote(fare.id, 'down')} disabled={!db}>
                             <ThumbsDown className="h-4 w-4 text-red-500" />
                           </Button>
-                          {isAdmin && (
-                            <Button variant="ghost" size="icon" className='w-8 h-8' onClick={() => handleDelete(fare.id)}>
-                               <Trash2 className="h-4 w-4 text-destructive" />
-                            </Button>
-                          )}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -389,11 +369,6 @@ const CommunityFares = () => {
                       <Button variant="ghost" size="icon" onClick={() => handleVote(fare.id, 'down')} disabled={!db}><ThumbsDown className="h-4 w-4 text-red-500" /></Button>
                     </div>
                     <div className="flex items-center gap-1">
-                      {isAdmin && (
-                        <Button variant="ghost" size="icon" onClick={() => handleDelete(fare.id)}>
-                            <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
-                      )}
                       {isMapsEnabled && fare.lat && fare.lng && (
                         <Dialog>
                           <DialogTrigger asChild>

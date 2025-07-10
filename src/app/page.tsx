@@ -6,14 +6,10 @@ import Header from "@/components/Header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Mic, Calculator, MessageSquare, Users, ArrowRight, Search, Gamepad2, Shield } from "lucide-react";
 import { motion } from 'framer-motion';
-import { useAuth } from '@/context/AuthContext';
-import { useMemo } from 'react';
 
 export default function Home() {
-  const { isAdmin } = useAuth();
 
-  const features = useMemo(() => {
-    const baseFeatures = [
+  const features = [
       {
         href: "/voice",
         title: "Voice Signs",
@@ -51,18 +47,6 @@ export default function Home() {
         icon: <Gamepad2 className="w-8 h-8 text-primary" />,
       },
     ];
-
-    if (isAdmin) {
-      baseFeatures.push({
-        href: "/admin",
-        title: "Admin Panel",
-        description: "Manage application settings and user content.",
-        icon: <Shield className="w-8 h-8 text-primary" />,
-      });
-    }
-
-    return baseFeatures;
-  }, [isAdmin]);
 
   const containerVariants = {
     hidden: { opacity: 0 },

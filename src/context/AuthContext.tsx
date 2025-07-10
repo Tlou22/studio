@@ -2,9 +2,12 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut, type User } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
-import { useRouter } from 'next/navigation';
+import type { User } from 'firebase/auth';
+
+// This is a stub implementation of the AuthContext.
+// All user/admin functionality has been removed.
+// It provides default "logged out" values to prevent errors
+// in components that still use the useAuth hook.
 
 interface AuthContextType {
   user: User | null;
@@ -17,65 +20,12 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [user, setUser] = useState<User | null>(null);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const router = useRouter();
-
-  const signInWithGoogle = async () => {
-    if (!auth) throw new Error("Firebase Auth is not configured.");
-    const provider = new GoogleAuthProvider();
-    try {
-      await signInWithPopup(auth, provider);
-    } catch (error) {
-      console.error("Error during sign in with Google:", error);
-      throw error;
-    }
-  };
-
-  const logOut = async () => {
-    if (!auth) return;
-    try {
-      await signOut(auth);
-      router.push('/');
-    } catch (error) {
-      console.error("Error signing out:", error);
-    }
-  };
-
-  useEffect(() => {
-    if (!auth) {
-        setIsLoading(false);
-        return;
-    }
-
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      setIsLoading(true);
-      if (currentUser) {
-        setUser(currentUser);
-        try {
-            const tokenResult = await currentUser.getIdTokenResult();
-            setIsAdmin(!!tokenResult.claims.admin);
-        } catch (error) {
-            console.error("Error getting user token:", error);
-            setIsAdmin(false); // Default to not admin on error
-        }
-      } else {
-        setUser(null);
-        setIsAdmin(false);
-      }
-      setIsLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, [router]);
-
-  const value = {
-    user,
-    isAdmin,
-    isLoading,
-    signInWithGoogle,
-    logOut,
+  const value: AuthContextType = {
+    user: null,
+    isAdmin: false,
+    isLoading: false,
+    signInWithGoogle: async () => { console.warn("Auth functionality has been removed.") },
+    logOut: async () => { console.warn("Auth functionality has been removed.") },
   };
 
   return (

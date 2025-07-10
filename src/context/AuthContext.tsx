@@ -1,17 +1,17 @@
 
 'use client';
 
-import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
-import { onAuthStateChanged, signInWithRedirect, getRedirectResult, GoogleAuthProvider, signOut, type User, getAuth, initializeAuth, indexedDBLocalPersistence, type Auth } from 'firebase/auth';
-import { app } from '@/lib/firebase';
+import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { onAuthStateChanged, signInWithRedirect, getRedirectResult, GoogleAuthProvider, signOut, type User } from 'firebase/auth';
+import { auth } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 
 interface AuthContextType {
   user: User | null;
   isAdmin: boolean;
   isLoading: boolean;
-  signInWithGoogle: (() => Promise<void>) | null;
-  logOut: (() => Promise<void>) | null;
+  signInWithGoogle: () => Promise<void>;
+  logOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -20,66 +20,42 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const [auth, setAuth] = useState<Auth | null>(null);
-  const [signInWithGoogle, setSignInWithGoogle] = useState<(() => Promise<void>) | null>(null);
-  const [logOut, setLogOut] = useState<(() => Promise<void>) | null>(null);
   const router = useRouter();
 
-  useEffect(() => {
-    if (app) {
-      try {
-        const authInstance = initializeAuth(app, {
-          persistence: indexedDBLocalPersistence,
-        });
-        setAuth(authInstance);
-      } catch (error: any) {
-        if (error.code === 'auth/already-initialized') {
-          setAuth(getAuth(app));
-        } else {
-          console.error("Error initializing auth:", error);
-        }
-      }
-    } else {
-      console.warn("Firebase app not available. Auth features disabled.");
-      setIsLoading(false);
+  const signInWithGoogle = async () => {
+    const provider = new GoogleAuthProvider();
+    try {
+      // Use signInWithRedirect instead of signInWithPopup
+      await signInWithRedirect(auth, provider);
+    } catch (error) {
+      console.error("Error during sign in with redirect:", error);
+      throw error;
     }
-  }, []);
+  };
+
+  const logOut = async () => {
+    try {
+      await signOut(auth);
+      router.push('/');
+    } catch (error) {
+      console.error("Error signing out:", error);
+    }
+  };
 
   useEffect(() => {
-    if (!auth) {
-      return;
-    }
-    
-    setSignInWithGoogle(() => async () => {
-        const provider = new GoogleAuthProvider();
-        try {
-            await signInWithRedirect(auth, provider);
-        } catch (error) {
-            console.error("Error during sign in with redirect:", error);
-            throw error;
-        }
-    });
-
-    setLogOut(() => async () => {
-        try {
-            await signOut(auth);
-            router.push('/');
-        } catch (error) {
-            console.error("Error signing out:", error);
-        }
-    });
-
+    // Handle the result of the redirect after the user signs in and returns to the app.
     getRedirectResult(auth)
-      .then(async (result) => {
+      .then((result) => {
         if (result) {
-          // User signed in. onAuthStateChanged will handle the rest.
+          // This is the signed-in user. The onAuthStateChanged listener will handle the state update.
+          console.log("Successfully handled redirect result for user:", result.user.displayName);
         }
       })
       .catch((error) => {
         console.error("Error getting redirect result:", error);
       })
       .finally(() => {
-          // The onAuthStateChanged listener will handle the final loading state
+        // The onAuthStateChanged listener will set loading to false.
       });
 
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -91,7 +67,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             setIsAdmin(!!tokenResult.claims.admin);
         } catch (error) {
             console.error("Error getting user token:", error);
-            setIsAdmin(false);
+            setIsAdmin(false); // Default to not admin on error
         }
       } else {
         setUser(null);
@@ -101,7 +77,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     });
 
     return () => unsubscribe();
-  }, [auth, router]);
+  }, []);
 
   const value = {
     user,

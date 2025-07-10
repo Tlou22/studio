@@ -6,8 +6,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import dynamic from 'next/dynamic';
-import { db, getFcmToken } from '@/lib/firebase';
-import { collection, addDoc, query, orderBy, onSnapshot, doc, updateDoc, serverTimestamp, deleteDoc, runTransaction, where } from "firebase/firestore";
+import { getFirebaseServices } from '@/lib/firebase';
+import { collection, addDoc, query, orderBy, onSnapshot, doc, updateDoc, serverTimestamp, deleteDoc, runTransaction, where, getFirestore } from "firebase/firestore";
 import { useSettings } from '@/context/SettingsContext';
 import { useAuth } from '@/context/AuthContext';
 import { formatDistanceToNow } from 'date-fns';
@@ -40,6 +40,8 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { cn } from '@/lib/utils';
+import { getFcmToken } from '@/lib/firebase';
+
 
 const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffMapPicker'), {
     ssr: false,
@@ -73,6 +75,8 @@ const formSchema = z.object({
 });
 
 type SortKey = 'score' | 'createdAt' | 'fare';
+
+const { db } = getFirebaseServices();
 
 const CommunityFares = () => {
   const [fares, setFares] = useState<Fare[]>([]);
@@ -330,7 +334,7 @@ const CommunityFares = () => {
   };
 
   async function onUpdate(values: z.infer<typeof formSchema>) {
-    if (!fareToEdit) return;
+    if (!fareToEdit || !db) return;
 
     setIsSubmitting(true);
     try {
@@ -367,6 +371,15 @@ const CommunityFares = () => {
         toast({
             title: "Please Sign In",
             description: "You must be signed in to submit a fare.",
+            variant: "destructive",
+        });
+        return;
+    }
+    
+    if (!db) {
+        toast({
+            title: "Database Not Available",
+            description: "Cannot submit fare, Firebase is not configured.",
             variant: "destructive",
         });
         return;

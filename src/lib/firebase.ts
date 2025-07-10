@@ -1,10 +1,10 @@
 
-import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
-import { getAuth, type Auth } from "firebase/auth";
-import { getFirestore, type Firestore } from "firebase/firestore";
-import { getMessaging, isSupported, type Messaging } from "firebase/messaging";
+import { type FirebaseApp, getApps, initializeApp } from "firebase/app";
+import { type Auth, getAuth } from "firebase/auth";
+import { type Firestore, getFirestore } from "firebase/firestore";
+import { type Messaging, getMessaging, isSupported } from "firebase/messaging";
 
-const firebaseConfig = {
+export const firebaseConfig = {
     apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
     authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
     projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
@@ -13,37 +13,32 @@ const firebaseConfig = {
     appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID
 };
 
-let app: FirebaseApp;
-let auth: Auth;
-let db: Firestore | null = null;
-let messaging: Messaging | null = null;
+function initializeFirebaseServices() {
+    const isConfigValid = firebaseConfig.apiKey && firebaseConfig.projectId;
 
-if (firebaseConfig.apiKey && firebaseConfig.projectId) {
-  if (getApps().length === 0) {
-    app = initializeApp(firebaseConfig);
-  } else {
-    app = getApps()[0];
-  }
-  
-  auth = getAuth(app);
-  db = getFirestore(app);
+    if (!isConfigValid) {
+        console.warn("Firebase config is incomplete. Firebase features will be disabled.");
+        return { app: null, auth: null, db: null, messaging: null };
+    }
 
-  if (typeof window !== 'undefined') {
-    isSupported().then(supported => {
-      if (supported && app) {
-        messaging = getMessaging(app);
-      }
-    });
-  }
+    const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    let messaging: Messaging | null = null;
 
-} else {
-    console.warn("Firebase config is incomplete. Firebase features will be disabled.");
-    // @ts-ignore
-    auth = null;
-    db = null;
+    if (typeof window !== 'undefined') {
+        isSupported().then(supported => {
+            if (supported) {
+                messaging = getMessaging(app);
+            }
+        });
+    }
+
+    return { app, auth, db, messaging };
 }
 
 export async function getFcmToken(): Promise<string | null> {
+    const { messaging } = initializeFirebaseServices();
     if (typeof window === 'undefined' || !messaging) {
         console.warn("Firebase Messaging is not supported or not initialized.");
         return null;
@@ -65,4 +60,9 @@ export async function getFcmToken(): Promise<string | null> {
     }
 }
 
-export { app, db, auth };
+
+// Export a function that initializes services and returns them.
+// This ensures we can control when and where initialization happens.
+export const getFirebaseServices = () => {
+    return initializeFirebaseServices();
+};

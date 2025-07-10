@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { GoogleMap, Marker, InfoWindow } from '@react-google-maps/api';
-import { db, } from '@/lib/firebase';
+import { getFirebaseServices } from '@/lib/firebase';
 import { collection, query, where, getDocs, addDoc, serverTimestamp, deleteDoc, doc, limit, writeBatch, runTransaction } from "firebase/firestore";
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -66,6 +66,8 @@ const formSchema = z.object({
     lat: z.coerce.number().optional(),
     lng: z.coerce.number().optional(),
 });
+
+const { db } = getFirebaseServices();
 
 const RankFinder = () => {
     const { isLoaded, loadError } = useGoogleMapsApi();
@@ -413,6 +415,11 @@ const RankFinder = () => {
         if (!currentUserId) {
             toast({ title: "Sign In Required", description: "You must be signed in to submit a rank.", variant: "destructive" });
             return;
+        }
+        
+        if (!db) {
+             toast({ title: "Database Not Available", description: "Cannot submit rank, Firebase not configured.", variant: "destructive" });
+             return;
         }
         
         const hasManualCoords = typeof values.lat === 'number' && typeof values.lng === 'number';

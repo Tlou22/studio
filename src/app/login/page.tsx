@@ -15,7 +15,6 @@ import Header from '@/components/Header';
 import { Loader2, AlertTriangle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { auth } from '@/lib/firebase';
 
 const formSchema = z.object({
   email: z.string().email({ message: "Please enter a valid email." }),
@@ -59,7 +58,8 @@ export default function LoginPage() {
     }
   };
 
-  const isAuthDisabled = !auth;
+  // The form is disabled if Firebase Auth is not configured.
+  const isAuthDisabled = !authContext.auth;
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">

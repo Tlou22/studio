@@ -211,18 +211,6 @@ const CommunityFares = () => {
         return;
     }
 
-    const isDuplicate = fares.some(
-      (fare) =>
-        fare.from.toLowerCase() === trimmedFrom.toLowerCase() &&
-        fare.to.toLowerCase() === trimmedTo.toLowerCase() &&
-        fare.fare === values.fare
-    );
-
-    if (isDuplicate) {
-      toast({ title: "Duplicate Fare", description: "This exact fare has already been submitted.", variant: "destructive" });
-      return;
-    }
-
     setIsSubmitting(true);
     try {
       if (!db) throw new Error("Database not available.");
@@ -465,7 +453,7 @@ const CommunityFares = () => {
                       <FormItem><FormLabel>Fare Price ({currencySymbol})</FormLabel><FormControl><Input type="number" step="0.01" placeholder="e.g., 52.00" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
                     )} />
                     <FormField control={form.control} name="notes" render={({ field }) => (
-                      <FormItem><FormLabel>Rank Name</FormLabel><FormControl><Input placeholder="e.g., Bree St Taxi Rank" {...field} /></FormControl><FormMessage /></FormItem>
+                      <FormItem><FormLabel>Rank Name (Optional)</FormLabel><FormControl><Input placeholder="e.g., Bree St Taxi Rank" {...field} /></FormControl><FormMessage /></FormItem>
                     )} />
                   </div>
                 </div>

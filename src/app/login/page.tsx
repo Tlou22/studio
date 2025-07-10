@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect } from 'react';
@@ -23,9 +24,9 @@ export default function LoginPage() {
       toast({
         variant: "success",
         title: "Login Successful",
-        description: "Redirecting you to the homepage...",
+        description: "Redirecting you...",
       });
-      router.push('/');
+      router.push('/admin'); // Redirect to admin panel after login
     } catch (error: any) {
       console.error("Authentication failed", error);
       toast({

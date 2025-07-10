@@ -1,50 +1,68 @@
+
 'use client';
 
 import Link from 'next/link';
 import Header from "@/components/Header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Mic, Calculator, MessageSquare, Users, ArrowRight, MapPin, Gamepad2, Search } from "lucide-react";
+import { Mic, Calculator, MessageSquare, Users, ArrowRight, Search, Gamepad2, Shield } from "lucide-react";
 import { motion } from 'framer-motion';
+import { useAuth } from '@/context/AuthContext';
+import { useMemo } from 'react';
 
 export default function Home() {
-  const features = [
-    {
-      href: "/voice",
-      title: "Voice Signs",
-      description: "Play pre-recorded phrases or use your own custom voice recordings.",
-      icon: <Mic className="w-8 h-8 text-primary" />,
-    },
-    {
-      href: "/fare",
-      title: "Fare Calculator",
-      description: "Calculate total fare and the change owed to the passenger.",
-      icon: <Calculator className="w-8 h-8 text-primary" />,
-    },
-    {
-      href: "/message",
-      title: "Display Message",
-      description: "Show a large, high-contrast message.",
-      icon: <MessageSquare className="w-8 h-8 text-primary" />,
-    },
-    {
-      href: "/community",
-      title: "Community Fares",
-      description: "Browse and submit taxi fares sourced from the community.",
-      icon: <Users className="w-8 h-8 text-primary" />,
-    },
-    {
-      href: "/rank-finder",
-      title: "Rank Finder",
-      description: "Find nearby taxi ranks on an interactive map.",
-      icon: <Search className="w-8 h-8 text-primary" />,
-    },
-     {
-      href: "/games",
-      title: "Games",
-      description: "Play classic games like Tic-Tac-Toe, Mancala, and more.",
-      icon: <Gamepad2 className="w-8 h-8 text-primary" />,
-    },
-  ];
+  const { isAdmin } = useAuth();
+
+  const features = useMemo(() => {
+    const baseFeatures = [
+      {
+        href: "/voice",
+        title: "Voice Signs",
+        description: "Play pre-recorded phrases or use your own custom voice recordings.",
+        icon: <Mic className="w-8 h-8 text-primary" />,
+      },
+      {
+        href: "/fare",
+        title: "Fare Calculator",
+        description: "Calculate total fare and the change owed to the passenger.",
+        icon: <Calculator className="w-8 h-8 text-primary" />,
+      },
+      {
+        href: "/message",
+        title: "Display Message",
+        description: "Show a large, high-contrast message.",
+        icon: <MessageSquare className="w-8 h-8 text-primary" />,
+      },
+      {
+        href: "/community",
+        title: "Community Fares",
+        description: "Browse and submit taxi fares sourced from the community.",
+        icon: <Users className="w-8 h-8 text-primary" />,
+      },
+      {
+        href: "/rank-finder",
+        title: "Rank Finder",
+        description: "Find nearby taxi ranks on an interactive map.",
+        icon: <Search className="w-8 h-8 text-primary" />,
+      },
+       {
+        href: "/games",
+        title: "Games",
+        description: "Play classic games like Tic-Tac-Toe, Mancala, and more.",
+        icon: <Gamepad2 className="w-8 h-8 text-primary" />,
+      },
+    ];
+
+    if (isAdmin) {
+      baseFeatures.push({
+        href: "/admin",
+        title: "Admin Panel",
+        description: "Manage application settings and user content.",
+        icon: <Shield className="w-8 h-8 text-primary" />,
+      });
+    }
+
+    return baseFeatures;
+  }, [isAdmin]);
 
   const containerVariants = {
     hidden: { opacity: 0 },

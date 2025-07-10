@@ -57,9 +57,11 @@ const Header = () => {
                    {isAdmin && (
                     <>
                       <DropdownMenuSeparator />
-                        <DropdownMenuItem className="text-green-600 focus:text-green-700 cursor-default focus:bg-green-50">
-                           <ShieldCheck className="mr-2 h-4 w-4" />
-                           <span>Admin</span>
+                        <DropdownMenuItem asChild>
+                           <Link href="/admin">
+                             <ShieldCheck className="mr-2 h-4 w-4" />
+                             <span>Admin Panel</span>
+                           </Link>
                         </DropdownMenuItem>
                     </>
                    )}

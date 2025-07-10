@@ -2,9 +2,7 @@
 import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
 import { getFirestore, type Firestore } from "firebase/firestore";
 import { getMessaging, getToken, isSupported, type Messaging } from "firebase/messaging";
-
-// By removing 'use client', this file can be used on the server for SSR.
-// Firebase initialization is now safe for both server and client environments.
+import { getAuth, initializeAuth, indexedDBLocalPersistence, type Auth } from 'firebase/auth';
 
 const firebaseConfig = {
     apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -18,31 +16,35 @@ const firebaseConfig = {
 let app: FirebaseApp | null = null;
 let db: Firestore | null = null;
 let messaging: Messaging | null = null;
+let auth: Auth | null = null;
 
-// Initialize Firebase on both server and client, but guard client-only features.
 if (firebaseConfig.apiKey && firebaseConfig.projectId) {
   app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
   db = getFirestore(app);
   
   if (typeof window !== 'undefined') {
-      isSupported().then(supported => {
-          if (supported && app) {
-              messaging = getMessaging(app);
-          }
-      });
+    isSupported().then(supported => {
+        if (supported && app) {
+            messaging = getMessaging(app);
+        }
+    });
+    // Initialize auth on the client
+    try {
+      auth = getAuth(app);
+    } catch(e) {
+      if (app) {
+        auth = initializeAuth(app, {
+            persistence: indexedDBLocalPersistence
+        });
+      }
+    }
   }
 } else {
     console.warn("Firebase config is incomplete. Firebase features will be disabled.");
 }
 
 export async function getFcmToken(): Promise<string | null> {
-    // Guard against being called on the server where window is not defined.
-    if (typeof window === 'undefined') {
-        return null;
-    }
-    
-    // Check for messaging support.
-    if (!messaging) {
+    if (typeof window === 'undefined' || !messaging) {
         console.warn("Firebase Messaging is not supported or not initialized.");
         return null;
     }
@@ -62,5 +64,4 @@ export async function getFcmToken(): Promise<string | null> {
     }
 }
 
-// We only export app and db here. Auth will be handled in the context.
-export { app, db };
+export { app, db, auth };

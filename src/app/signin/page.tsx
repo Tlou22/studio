@@ -48,15 +48,20 @@ export default function SignInPage() {
     if (user) router.push('/'); // Redirect if already logged in
   }, [user, router]);
   
+  // This useEffect will run once, after the component has mounted on the client
   useEffect(() => {
     if (!auth) return;
-    const initializeRecaptcha = async () => {
-        // The container must be visible to be initialized
+
+    // We only want to initialize reCAPTCHA once
+    if (!appVerifier) {
+      const initializeRecaptcha = async () => {
         const verifier = await setupRecaptcha('recaptcha-container');
         setAppVerifier(verifier);
+      }
+      initializeRecaptcha();
     }
-    initializeRecaptcha();
-  }, [setupRecaptcha]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const onPhoneSubmit = async (values: z.infer<typeof phoneFormSchema>) => {
     if (!appVerifier) return;
@@ -84,7 +89,8 @@ export default function SignInPage() {
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <Header />
       <main className="flex-grow flex items-center justify-center p-4">
-        <div id="recaptcha-container" style={{ position: 'absolute', top: 0, left: 0 }}></div>
+        {/* The reCAPTCHA element must be in the DOM to be initialized */}
+        <div id="recaptcha-container"></div>
         <Card className="w-full max-w-sm">
           <CardHeader className="text-center">
             <CardTitle>{isOtpSent ? 'Enter Verification Code' : 'Sign In with Phone :)'}</CardTitle>

@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -9,6 +10,12 @@ import { useAuth } from '@/context/AuthContext';
 
 const Header = () => {
   const { user, logOut } = useAuth();
+
+  const handleLogout = () => {
+    if (logOut) {
+      logOut();
+    }
+  }
 
   return (
     <header className="bg-background border-b shadow-sm">
@@ -27,7 +34,7 @@ const Header = () => {
               </Link>
             </Button>
             {user ? (
-                <Button onClick={logOut} variant="ghost">
+                <Button onClick={handleLogout} variant="ghost" disabled={!logOut}>
                     <LogOut className="mr-2 h-4 w-4" />
                     Logout
                 </Button>

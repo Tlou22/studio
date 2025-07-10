@@ -10,8 +10,8 @@ interface AuthContextType {
   user: User | null;
   isAdmin: boolean;
   isLoading: boolean;
-  signInWithGoogle: () => Promise<void>;
-  logOut: () => Promise<void>;
+  signInWithGoogle: (() => Promise<void>) | null;
+  logOut: (() => Promise<void>) | null;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -21,6 +21,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [isAdmin, setIsAdmin] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [auth, setAuth] = useState<Auth | null>(null);
+  const [signInWithGoogle, setSignInWithGoogle] = useState<(() => Promise<void>) | null>(null);
+  const [logOut, setLogOut] = useState<(() => Promise<void>) | null>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -46,10 +48,27 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     if (!auth) {
-      // Keep loading until auth is initialized.
-      setIsLoading(true);
       return;
     }
+
+    setSignInWithGoogle(() => async () => {
+        const provider = new GoogleAuthProvider();
+        try {
+            await signInWithPopup(auth, provider);
+        } catch (error) {
+            console.error("Error during sign in with Google:", error);
+            throw error;
+        }
+    });
+
+    setLogOut(() => async () => {
+        try {
+            await signOut(auth);
+            router.push('/');
+        } catch (error) {
+            console.error("Error signing out:", error);
+        }
+    });
 
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setIsLoading(true);
@@ -69,33 +88,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setIsLoading(false);
     });
     return () => unsubscribe();
-  }, [auth]);
-
-  const signInWithGoogle = useCallback(async () => {
-    if (!auth) {
-      console.error("Auth not initialized, cannot sign in.");
-      throw new Error("Auth service is not available.");
-    }
-    const provider = new GoogleAuthProvider();
-    try {
-      await signInWithPopup(auth, provider);
-    } catch (error) {
-      console.error("Error during sign in with Google:", error);
-      throw error;
-    }
-  }, [auth]);
-
-  const logOut = useCallback(async () => {
-    if (!auth) {
-      console.error("Auth not initialized, cannot log out.");
-      return;
-    }
-    try {
-      await signOut(auth);
-      router.push('/');
-    } catch (error) {
-      console.error("Error signing out:", error);
-    }
   }, [auth, router]);
 
   const value = {

@@ -30,6 +30,10 @@ export default function LoginPage() {
     }, [user, router]);
 
     const handleSignIn = async () => {
+        if (!signInWithGoogle) {
+            console.error("Sign in function not available");
+            return;
+        }
         try {
             await signInWithGoogle();
             // The useEffect hook above will handle the redirect once the user state is updated.
@@ -48,7 +52,7 @@ export default function LoginPage() {
                         <CardDescription>Sign in to your account to continue.</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <Button onClick={handleSignIn} className="w-full" disabled={isLoading}>
+                        <Button onClick={handleSignIn} className="w-full" disabled={isLoading || !signInWithGoogle}>
                             {isLoading ? (
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                             ) : (

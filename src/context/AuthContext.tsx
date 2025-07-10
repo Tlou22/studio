@@ -37,17 +37,26 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   
   const setupRecaptcha = async (elementId: string): Promise<RecaptchaVerifier | null> => {
     if (!auth) return null;
+    // Ensure this only runs on the client
+    if (typeof window === 'undefined') return null;
+
     try {
+        // To avoid re-creating the verifier, we can attach it to the window object
+        if ((window as any).recaptchaVerifier) {
+            (window as any).recaptchaVerifier.clear();
+        }
+
         const recaptchaVerifier = new RecaptchaVerifier(auth, elementId, {
             'size': 'invisible',
             'callback': (response: any) => {
                 // reCAPTCHA solved, allow signInWithPhoneNumber.
             }
         });
+        (window as any).recaptchaVerifier = recaptchaVerifier;
         return recaptchaVerifier;
     } catch (error) {
         console.error("Error setting up reCAPTCHA", error);
-        toast({ title: "reCAPTCHA Error", description: "Could not initialize sign-in verifier.", variant: "destructive" });
+        toast({ title: "reCAPTCHA Error", description: "Could not initialize sign-in verifier. Please refresh the page.", variant: "destructive" });
         return null;
     }
   };
@@ -60,6 +69,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     } catch (error) {
         console.error("Error sending OTP", error);
         toast({ title: "OTP Error", description: "Failed to send verification code. Please check the phone number and try again.", variant: "destructive" });
+        appVerifier.clear();
         return null;
     }
   };

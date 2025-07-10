@@ -13,7 +13,6 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { useAuth } from '@/context/AuthContext';
 import Header from '@/components/Header';
 import { Loader2 } from 'lucide-react';
-import { auth } from '@/lib/firebase';
 import type { RecaptchaVerifier, ConfirmationResult } from 'firebase/auth';
 
 const phoneFormSchema = z.object({
@@ -50,8 +49,6 @@ export default function SignInPage() {
   
   // This useEffect will run once, after the component has mounted on the client
   useEffect(() => {
-    if (!auth) return;
-
     // We only want to initialize reCAPTCHA once
     if (!appVerifier) {
       const initializeRecaptcha = async () => {
@@ -89,8 +86,6 @@ export default function SignInPage() {
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <Header />
       <main className="flex-grow flex items-center justify-center p-4">
-        {/* The reCAPTCHA element must be in the DOM to be initialized */}
-        <div id="recaptcha-container"></div>
         <Card className="w-full max-w-sm">
           <CardHeader className="text-center">
             <CardTitle>{isOtpSent ? 'Enter Verification Code' : 'Sign In with Phone :)'}</CardTitle>
@@ -112,9 +107,11 @@ export default function SignInPage() {
                           </FormItem>
                         )}
                       />
+                      {/* The reCAPTCHA element must be in the DOM to be initialized */}
+                      <div id="recaptcha-container"></div>
                     </CardContent>
                     <CardFooter>
-                      <Button type="submit" className="w-full" disabled={!appVerifier}>
+                      <Button type="submit" className="w-full" disabled={!appVerifier || isLoading}>
                         {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                         Send Code
                       </Button>

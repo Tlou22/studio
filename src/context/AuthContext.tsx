@@ -11,7 +11,7 @@ import {
   getAuth,
   type Auth
 } from 'firebase/auth';
-import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
+import { initializeApp, getApps, getApp } from 'firebase/app';
 import { firebaseConfig } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 
@@ -51,7 +51,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
 
     const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
-    const authInstance = getAuth(app);
+    const authInstance = getAuth(app); // Use a different name to avoid shadowing state variable
     setAuth(authInstance);
 
     const unsubscribe = onAuthStateChanged(authInstance, async (currentUser) => {

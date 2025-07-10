@@ -2,7 +2,7 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
-import { onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut, type User, getAuth, initializeAuth, indexedDBLocalPersistence, type Auth } from 'firebase/auth';
+import { onAuthStateChanged, signInWithRedirect, getRedirectResult, GoogleAuthProvider, signOut, type User, getAuth, initializeAuth, indexedDBLocalPersistence, type Auth } from 'firebase/auth';
 import { app } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 
@@ -50,13 +50,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     if (!auth) {
       return;
     }
-
+    
+    // Set up the sign-in and sign-out functions once auth is ready
     setSignInWithGoogle(() => async () => {
         const provider = new GoogleAuthProvider();
         try {
-            await signInWithPopup(auth, provider);
+            await signInWithRedirect(auth, provider);
         } catch (error) {
-            console.error("Error during sign in with Google:", error);
+            console.error("Error during sign in with redirect:", error);
             throw error;
         }
     });
@@ -69,6 +70,21 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             console.error("Error signing out:", error);
         }
     });
+
+    // Check for redirect result on app load
+    getRedirectResult(auth)
+      .then(async (result) => {
+        if (result) {
+          // User signed in successfully.
+          // The onAuthStateChanged listener below will handle updating the state.
+        }
+      })
+      .catch((error) => {
+        console.error("Error getting redirect result:", error);
+      })
+      .finally(() => {
+          // The onAuthStateChanged listener will handle the final loading state
+      });
 
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setIsLoading(true);
@@ -87,6 +103,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
       setIsLoading(false);
     });
+
     return () => unsubscribe();
   }, [auth, router]);
 

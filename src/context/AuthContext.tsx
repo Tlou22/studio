@@ -27,8 +27,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     if (app) {
-      const authInstance = getAuth(app);
-      setAuth(authInstance);
+      try {
+        const authInstance = initializeAuth(app, {
+          persistence: indexedDBLocalPersistence,
+        });
+        setAuth(authInstance);
+      } catch (error: any) {
+        if (error.code === 'auth/already-initialized') {
+          setAuth(getAuth(app));
+        } else {
+          console.error("Error initializing auth:", error);
+        }
+      }
     } else {
       console.warn("Firebase app not available. Auth features disabled.");
       setIsLoading(false);
@@ -40,7 +50,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
     
-    // Set up the sign-in and sign-out functions once auth is ready
     setSignInWithGoogle(() => async () => {
         const provider = new GoogleAuthProvider();
         try {
@@ -60,12 +69,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         }
     });
 
-    // Check for redirect result on app load
     getRedirectResult(auth)
       .then(async (result) => {
         if (result) {
-          // User signed in successfully.
-          // The onAuthStateChanged listener below will handle updating the state.
+          // User signed in. onAuthStateChanged will handle the rest.
         }
       })
       .catch((error) => {
@@ -84,7 +91,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             setIsAdmin(!!tokenResult.claims.admin);
         } catch (error) {
             console.error("Error getting user token:", error);
-            setIsAdmin(false); // Default to not admin on error
+            setIsAdmin(false);
         }
       } else {
         setUser(null);

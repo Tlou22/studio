@@ -47,6 +47,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     if (!auth) return;
     try {
       await signOut(auth);
+      // After signing out, a new anonymous user will be created by the onAuthStateChanged listener
       router.push('/');
     } catch (error) {
       console.error("Error signing out:", error);
@@ -56,27 +57,31 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     if (!auth) {
       setIsLoading(false);
+      console.error("Auth service is not available.");
       return;
     }
 
-    // First, handle the redirect result on app load
+    // This handles the result of the redirect operation.
     getRedirectResult(auth)
       .then((result) => {
         if (result) {
           // User has successfully signed in or linked their account.
           // The onAuthStateChanged listener below will handle the user object update.
-          console.log("Redirect result processed successfully.");
+          console.log("Redirect result processed successfully for user:", result.user.uid);
         }
+        // If result is null, it means this is a normal page load, not a return from redirect.
       })
       .catch((error) => {
         console.error("Error getting redirect result:", error);
       })
       .finally(() => {
-        // Now, set up the auth state listener.
+        // Now, set up the auth state listener. This will run on initial load and after the redirect.
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
           if (currentUser) {
+            // A user is signed in.
             setUser(currentUser);
             if (!currentUser.isAnonymous) {
+              // It's a permanent user (e.g., linked with Google). Check for admin claims.
               try {
                   const tokenResult = await currentUser.getIdTokenResult();
                   setIsAdmin(!!tokenResult.claims.admin);
@@ -85,19 +90,21 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                   setIsAdmin(false);
               }
             } else {
-              // It's an anonymous user, so not an admin.
+              // It's an anonymous user, so they are not an admin.
               setIsAdmin(false);
             }
           } else {
-            // No user is signed in, so sign in anonymously.
+            // No user is signed in, which means we should create a new anonymous session.
             signInAnonymously(auth).catch((error) => {
               console.error("Anonymous sign-in failed:", error);
             });
+            // The user object will be set in the next onAuthStateChanged cycle.
             setUser(null);
             setIsAdmin(false);
           }
           setIsLoading(false);
         });
+        
         return () => unsubscribe();
       });
 
@@ -107,8 +114,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     user,
     isAdmin,
     isLoading,
-    signInWithGoogle,
-    logOut,
+    signInWithGoogle: auth ? signInWithGoogle : null,
+    logOut: auth ? logOut : null,
   };
 
   return (

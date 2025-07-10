@@ -27,10 +27,10 @@ export async function getFcmToken(): Promise<string | null> {
     if (typeof window === 'undefined') {
         return null;
     }
-    
+
     const app = getFirebaseApp();
     if (!app) return null;
-    
+
     const isMessagingSupported = await isSupported();
     if (!isMessagingSupported) {
         console.warn("Firebase Messaging is not supported in this browser.");
@@ -54,6 +54,7 @@ export async function getFcmToken(): Promise<string | null> {
         return null;
     }
 }
+
 
 export function getDb() {
     const app = getFirebaseApp();

@@ -27,19 +27,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     if (app) {
-      try {
-        const authInstance = initializeAuth(app, {
-          persistence: indexedDBLocalPersistence
-        });
-        setAuth(authInstance);
-      } catch (error) {
-        if ((error as any).code === 'auth/already-initialized') {
-          setAuth(getAuth(app));
-        } else {
-          console.error("Firebase Auth initialization error:", error);
-          setIsLoading(false);
-        }
-      }
+      const authInstance = getAuth(app);
+      setAuth(authInstance);
     } else {
       console.warn("Firebase app not available. Auth features disabled.");
       setIsLoading(false);

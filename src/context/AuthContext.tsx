@@ -11,7 +11,7 @@ import {
   getAuth,
   type Auth
 } from 'firebase/auth';
-import { initializeApp, getApps, getApp } from 'firebase/app';
+import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
 import { firebaseConfig } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 

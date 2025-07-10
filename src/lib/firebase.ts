@@ -17,7 +17,7 @@ export const firebaseConfig: FirebaseOptions = {
 const getFirebaseApp = () => {
     // Check if all required config keys are present
     if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
-        console.error("Firebase not configured, cannot get Firestore instance.");
+        console.error("Firebase not configured, cannot get Firebase services.");
         return null;
     }
     return getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();

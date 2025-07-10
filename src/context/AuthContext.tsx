@@ -2,7 +2,7 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { onAuthStateChanged, signInWithRedirect, getRedirectResult, GoogleAuthProvider, signOut, type User, getAuth, initializeAuth, indexedDBLocalPersistence } from 'firebase/auth';
+import { onAuthStateChanged, signInWithRedirect, getRedirectResult, GoogleAuthProvider, signOut, type User, getAuth, initializeAuth, indexedDBLocalPersistence, type Auth } from 'firebase/auth';
 import { app } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 
@@ -24,6 +24,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const signInWithGoogle = async () => {
     if (!app) return;
+    // Get auth instance on demand to ensure it's initialized
     const auth = getAuth(app);
     const provider = new GoogleAuthProvider();
     try {
@@ -53,10 +54,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     // This setup is for browsers and ensures persistence.
     // For Capacitor/WebView, we need to use indexedDB persistence.
-    let auth;
+    let auth: Auth;
     try {
+        // This will throw if not initialized, which is fine.
         auth = getAuth(app);
     } catch(e) {
+        // If it's not initialized, initialize it with the correct persistence for webviews.
         auth = initializeAuth(app, {
             persistence: indexedDBLocalPersistence
         });

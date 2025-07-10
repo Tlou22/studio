@@ -149,7 +149,7 @@ export default function AdminPage() {
                                         <CardHeader>
                                             <CardTitle>Manage Fares</CardTitle>
                                             <CardDescription>Review, edit, or delete individual fare submissions. Your actions will affect fare calculations and rank data across the app.</CardDescription>
-                                        </Header>
+                                        </CardHeader>
                                         <CardContent>
                                             <CommunityFares />
                                         </CardContent>
@@ -160,7 +160,7 @@ export default function AdminPage() {
                                         <CardHeader>
                                             <CardTitle>Manage Ranks</CardTitle>
                                             <CardDescription>A "Rank" is a collection of user submissions for the same location. Deleting a rank removes all associated submissions permanently. To edit a rank's details, modify its source submissions in the "Community Fares" tab.</CardDescription>
-                                        </Header>
+                                        </CardHeader>
                                         <CardContent>
                                             <RankFinder />
                                         </CardContent>

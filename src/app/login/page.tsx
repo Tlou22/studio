@@ -171,7 +171,7 @@ export default function LoginPage() {
         <Card className="w-full max-w-sm">
           <fieldset disabled={isAuthDisabled || authContext.isLoading} className="space-y-4">
             <CardHeader className="text-center">
-              <CardTitle>{isLoginMode ? 'Sign In' : 'Create Account'} :)</CardTitle>
+              <CardTitle>{isLoginMode ? 'Sign In' : 'Create Account'}</CardTitle>
               <CardDescription>
                 {isLoginMode ? 'Enter your credentials to access your account.' : 'Create an account to get started.'}
               </CardDescription>

@@ -55,7 +55,7 @@ export async function getFcmToken(): Promise<string | null> {
     }
 }
 
-export function  getDb = () => {
+export function getDb() {
     const app = getFirebaseApp();
     if (!app) return null;
     return getFirestore(app);

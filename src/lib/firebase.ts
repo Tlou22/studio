@@ -2,6 +2,7 @@
 import { type FirebaseOptions, initializeApp, getApps, getApp } from "firebase/app";
 import { getFirestore } from "firebase/firestore";
 import { isSupported } from "firebase/messaging";
+import { getAuth } from "firebase/auth";
 
 export const firebaseConfig: FirebaseOptions = {
     apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -59,3 +60,6 @@ export function getDb() {
     if (!app) return null;
     return getFirestore(app);
 }
+
+// Export auth instance for use in other parts of the app
+export const auth = getFirebaseApp() ? getAuth(getFirebaseApp()!) : null;

@@ -16,58 +16,58 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// Keep a module-level reference to auth to prevent re-initialization during HMR
-let auth: Auth | null = null;
-
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [auth, setAuth] = useState<Auth | null>(null); // State to hold the auth instance
   const router = useRouter();
 
   // This useEffect will run once on the client and initialize auth
   useEffect(() => {
-    if (app && !auth) {
-        try {
-            // initializeAuth is the correct function for setting persistence
-            auth = initializeAuth(app, {
-                persistence: indexedDBLocalPersistence
-            });
-        } catch (error) {
-            if ((error as any).code === 'auth/already-initialized') {
-                // If it's already initialized (e.g., due to HMR), get the existing instance
-                auth = getAuth(app);
-            } else {
-                console.error("Firebase Auth initialization error:", error);
-            }
-        }
-    }
-
-    if (auth) {
-        const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-          setIsLoading(true);
-          if (currentUser) {
-            setUser(currentUser);
-            const tokenResult = await currentUser.getIdTokenResult();
-            setIsAdmin(!!tokenResult.claims.admin);
-          } else {
-            setUser(null);
-            setIsAdmin(false);
-          }
-          setIsLoading(false);
+    if (app) {
+      // Initialize Auth only once, and store it in state
+      try {
+        const authInstance = initializeAuth(app, {
+          persistence: indexedDBLocalPersistence
         });
-
-        return () => unsubscribe();
+        setAuth(authInstance);
+      } catch (error) {
+        if ((error as any).code === 'auth/already-initialized') {
+          setAuth(getAuth(app));
+        } else {
+          console.error("Firebase Auth initialization error:", error);
+          setIsLoading(false);
+        }
+      }
     } else {
-        // If Firebase app itself is not initialized.
-        setIsLoading(false);
+      console.warn("Firebase app not available. Auth features disabled.");
+      setIsLoading(false);
     }
-  }, []);
+  }, []); // Empty dependency array ensures this runs only once on mount
+
+  useEffect(() => {
+    if (auth) {
+      const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+        setIsLoading(true);
+        if (currentUser) {
+          setUser(currentUser);
+          const tokenResult = await currentUser.getIdTokenResult();
+          setIsAdmin(!!tokenResult.claims.admin);
+        } else {
+          setUser(null);
+          setIsAdmin(false);
+        }
+        setIsLoading(false);
+      });
+      return () => unsubscribe();
+    }
+  }, [auth]); // Re-run when auth instance is set
 
   const signInWithGoogle = useCallback(async () => {
     if (!auth) {
-        console.error("Auth not initialized, cannot sign in.");
-        return;
+      console.error("Auth not initialized, cannot sign in.");
+      return;
     }
     const provider = new GoogleAuthProvider();
     try {
@@ -76,12 +76,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       console.error("Error during sign in with Google:", error);
       throw error;
     }
-  }, []);
+  }, [auth]);
 
   const logOut = useCallback(async () => {
     if (!auth) {
-        console.error("Auth not initialized, cannot log out.");
-        return;
+      console.error("Auth not initialized, cannot log out.");
+      return;
     }
     try {
       await signOut(auth);
@@ -89,7 +89,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     } catch (error) {
       console.error("Error signing out:", error);
     }
-  }, [router]);
+  }, [auth, router]);
 
   const value = {
     user,

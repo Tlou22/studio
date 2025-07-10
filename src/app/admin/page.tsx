@@ -13,10 +13,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
 
-// This is a placeholder for a potential future Firebase library import
-// For now, we will use fetch for the cloud function call.
-// import { getFunctions, httpsCallable } from "firebase/functions";
-
 export default function AdminPage() {
     const { user, isAdmin, isLoading } = useAuth();
     const [isClaimingAdmin, setIsClaimingAdmin] = useState(false);
@@ -32,9 +28,23 @@ export default function AdminPage() {
         try {
             const idToken = await user.getIdToken();
 
-            // IMPORTANT: Replace with your actual Cloud Function URL after deployment
-            // You can find this URL in the Firebase Console.
-            const cloudFunctionUrl = `https://setupinitialadmin-q6xwdq54la-uc.a.run.app`;
+            // =================================================================================
+            // IMPORTANT: PASTE YOUR DEPLOYED CLOUD FUNCTION URL HERE
+            // You can find this in the Firebase Console after deploying.
+            // =================================================================================
+            const cloudFunctionUrl = `PASTE_YOUR_CLOUD_FUNCTION_URL_HERE`;
+            // =================================================================================
+
+            if (cloudFunctionUrl.includes('PASTE_YOUR_CLOUD_FUNCTION_URL_HERE')) {
+                toast({
+                    variant: 'destructive',
+                    title: 'Configuration Error',
+                    description: 'The Cloud Function URL is not set. Please update it in src/app/admin/page.tsx.',
+                    duration: 10000,
+                });
+                setIsClaimingAdmin(false);
+                return;
+            }
 
             const response = await fetch(cloudFunctionUrl, {
                 method: 'POST',

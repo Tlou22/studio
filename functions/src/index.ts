@@ -7,6 +7,27 @@ const db = admin.firestore();
 
 // V2 Imports for Firebase Functions
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
+import { onUserCreate } from "firebase-functions/v2/identity";
+
+// This function assigns the 'admin' custom claim to the very first user who signs up.
+// This is a simple way to bootstrap the first administrator.
+export const setInitialAdmin = onUserCreate(async (event) => {
+    const user = event.data;
+    
+    try {
+        // Check how many users exist.
+        const userList = await admin.auth().listUsers(1);
+
+        if (userList.users.length === 1) {
+            // This is the first user, make them an admin.
+            await admin.auth().setCustomUserClaims(user.uid, { admin: true });
+            console.log(`Successfully made ${user.email} (${user.uid}) an admin.`);
+        }
+    } catch (error) {
+        console.error("Error in setInitialAdmin function:", error);
+    }
+});
+
 
 // This function triggers whenever a new document is created in the
 // communityFares collection.

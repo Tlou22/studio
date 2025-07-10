@@ -3,20 +3,10 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { Cog, LogIn, LogOut } from 'lucide-react';
+import { Cog } from 'lucide-react';
 import { Button } from './ui/button';
-import { useAuth } from '@/context/AuthContext';
-
 
 const Header = () => {
-  const { user, logOut } = useAuth();
-
-  const handleLogout = () => {
-    if (logOut) {
-      logOut();
-    }
-  }
-
   return (
     <header className="bg-background border-b shadow-sm">
       <div className="max-w-7xl mx-auto py-4 px-4 sm:px-6 lg:px-8 flex items-center justify-between">
@@ -33,19 +23,6 @@ const Header = () => {
                 <span className="sr-only">Settings</span>
               </Link>
             </Button>
-            {user ? (
-                <Button onClick={handleLogout} variant="ghost" disabled={!logOut}>
-                    <LogOut className="mr-2 h-4 w-4" />
-                    Logout
-                </Button>
-            ) : (
-                <Button asChild variant="ghost">
-                    <Link href="/login">
-                        <LogIn className="mr-2 h-4 w-4" />
-                        Sign In
-                    </Link>
-                </Button>
-            )}
         </div>
       </div>
     </header>

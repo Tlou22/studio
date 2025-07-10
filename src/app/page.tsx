@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import Header from "@/components/Header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Mic, Calculator, MessageSquare, Users, ArrowRight, MapPin, Gamepad2, Search, Bell } from "lucide-react";
+import { Mic, Calculator, MessageSquare, Users, ArrowRight, MapPin, Gamepad2, Search } from "lucide-react";
 import { motion } from 'framer-motion';
 
 export default function Home() {
@@ -43,12 +43,6 @@ export default function Home() {
       title: "Games",
       description: "Play classic games like Tic-Tac-Toe, Mancala, and more.",
       icon: <Gamepad2 className="w-8 h-8 text-primary" />,
-    },
-    {
-      href: "/subscriptions",
-      title: "Route Subscriptions",
-      description: "Get notified about fare changes on your favorite routes.",
-      icon: <Bell className="w-8 h-8 text-primary" />,
     },
   ];
 

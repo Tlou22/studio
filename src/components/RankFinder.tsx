@@ -9,29 +9,15 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useToast } from '@/hooks/use-toast';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Label } from '@/components/ui/label';
-import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight, Trash2, LocateFixed, Eye, ThumbsUp, ThumbsDown, Map as MapIcon, List, Search, Route } from 'lucide-react';
-import { useAuth } from '@/context/AuthContext';
+import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight, LocateFixed, Map as MapIcon, List, Search, Route, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { useSettings } from '@/context/SettingsContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-    AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import dynamic from 'next/dynamic';
-import { cn } from '@/lib/utils';
 import { getDistance } from '@/lib/utils';
 import { useGoogleMapsApi } from '@/context/GoogleMapsApiContext';
 import { Separator } from './ui/separator';
@@ -49,7 +35,6 @@ interface Rank {
   routes: { to: string; fare: number }[];
   sourceDocs: {
     docId: string;
-    ownerId: string;
     isRankSubmission: boolean;
     score: number;
     createdAt: any;
@@ -85,9 +70,6 @@ const RankFinder = () => {
     const [searchResult, setSearchResult] = useState<RouteSearchResult | 'not_found' | null>(null);
     const [isSearching, setIsSearching] = useState(false);
     
-    const { user } = useAuth();
-    const currentUserId = user?.uid;
-
     const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
     const [fetchError, setFetchError] = useState<string | null>(null);
 
@@ -121,7 +103,7 @@ const RankFinder = () => {
 
             const locationGroups = new Map<string, any[]>();
             for (const fare of faresData) {
-                if (!fare.lat || !fare.lng || !fare.notes || !fare.ownerId) continue;
+                if (!fare.lat || !fare.lng || !fare.notes) continue;
                 const rankIdentifier = `${fare.lat.toFixed(4)},${fare.lng.toFixed(4)}`;
                 if (!locationGroups.has(rankIdentifier)) {
                     locationGroups.set(rankIdentifier, []);
@@ -176,7 +158,6 @@ const RankFinder = () => {
                 for (const doc of docs) {
                     consolidatedRank.sourceDocs.push({
                         docId: doc.id,
-                        ownerId: doc.ownerId,
                         isRankSubmission: doc.to === 'N/A',
                         score: doc.score || 0,
                         createdAt: doc.createdAt,
@@ -273,35 +254,6 @@ const RankFinder = () => {
             .sort((a, b) => a.distance! - b.distance!);
     }, [ranks, userLocation]);
 
-    const mySubmissions = useMemo(() => {
-        if (!currentUserId) return [];
-        return ranks
-            .map(rank => {
-                const userDoc = rank.sourceDocs.find(doc => doc.ownerId === currentUserId && doc.isRankSubmission);
-                return userDoc ? { ...rank, docIdToDelete: userDoc.docId } : null;
-            })
-            .filter((rank): rank is (Rank & { docIdToDelete: string }) => rank !== null);
-    }, [ranks, currentUserId]);
-
-
-    const handleDelete = async (docIdToDelete: string) => {
-        if (!db) {
-            toast({ title: "Feature Unavailable", description: "Deletion is disabled.", variant: "destructive" });
-            return;
-        }
-        try {
-            await deleteDoc(doc(db, "communityFares", docIdToDelete));
-            toast({ title: "Success", description: "Your rank submission has been deleted." });
-            if (selectedRank && selectedRank.sourceDocs.some(d => d.docId === docIdToDelete)) {
-                setSelectedRank(null);
-            }
-            fetchRanks();
-        } catch (error) {
-            console.error("Error deleting rank:", error);
-            toast({ title: "Error", description: "Could not delete your submission.", variant: "destructive" });
-        }
-    };
-    
     const handleVote = async (rank: Rank, type: 'up' | 'down') => {
         if (!db) {
           toast({ title: "Feature Unavailable", description: "Voting is disabled because Firebase is not configured.", variant: "destructive" });
@@ -353,11 +305,6 @@ const RankFinder = () => {
       };
 
     async function onSubmit(values: z.infer<typeof formSchema>) {
-        if (!currentUserId) {
-            toast({ title: "Sign In Required", description: "You must be signed in to submit a rank.", variant: "destructive" });
-            return;
-        }
-        
         if (!db) {
              toast({ title: "Database Not Available", description: "Cannot submit rank, Firebase not configured.", variant: "destructive" });
              return;
@@ -369,10 +316,6 @@ const RankFinder = () => {
                 description: "Please pin the rank's location on the map.",
                 variant: "destructive",
             });
-            return;
-        }
-        if (!db) {
-            toast({ title: "Cannot submit", description: "Database not configured.", variant: "destructive" });
             return;
         }
 
@@ -402,7 +345,6 @@ const RankFinder = () => {
                 fare: 0,
                 lat: pinnedLocation.lat,
                 lng: pinnedLocation.lng,
-                ownerId: currentUserId,
                 createdAt: serverTimestamp(),
                 upvotes: 1,
                 downvotes: 0,
@@ -442,8 +384,6 @@ const RankFinder = () => {
     if (!isMounted) {
         return <div className="flex justify-center items-center h-[65vh]"><Loader2 className="h-8 w-8 animate-spin" /></div>;
     }
-
-    const userRankSubmission = selectedRank?.sourceDocs.find(doc => doc.ownerId === currentUserId && doc.isRankSubmission);
 
     const renderContent = () => {
         if (isLoading) {
@@ -511,20 +451,6 @@ const RankFinder = () => {
                                     <div className="p-2 max-w-xs space-y-2">
                                         <div className="flex justify-between items-start">
                                             <h4 className="font-bold text-md text-primary pr-2">{selectedRank.name}</h4>
-                                            {userRankSubmission && (
-                                                <AlertDialog>
-                                                    <AlertDialogTrigger asChild>
-                                                        <Button variant="ghost" size="icon" className="w-6 h-6 shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"><Trash2 className="h-4 w-4" /></Button>
-                                                    </AlertDialogTrigger>
-                                                    <AlertDialogContent>
-                                                        <AlertDialogHeader><AlertDialogTitle>Are you sure?</AlertDialogTitle><AlertDialogDescription>This will permanently delete your rank submission for "{selectedRank.name}".</AlertDialogDescription></AlertDialogHeader>
-                                                        <AlertDialogFooter>
-                                                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                            <AlertDialogAction className={cn(buttonVariants({ variant: "destructive" }))} onClick={() => handleDelete(userRankSubmission.docId)}>Delete</AlertDialogAction>
-                                                        </AlertDialogFooter>
-                                                    </AlertDialogContent>
-                                                </AlertDialog>
-                                            )}
                                         </div>
                                         
                                         {selectedRank.routes.length > 0 ? (
@@ -576,7 +502,7 @@ const RankFinder = () => {
                             }
                         }}>
                             <DialogTrigger asChild>
-                                <Button className="absolute bottom-4 right-4 z-10 shadow-lg" size="lg" disabled={!db || !currentUserId}>
+                                <Button className="absolute bottom-4 right-4 z-10 shadow-lg" size="lg" disabled={!db}>
                                     <MapPin className="mr-2 h-5 w-5" /> Submit New Rank
                                 </Button>
                             </DialogTrigger>
@@ -732,64 +658,6 @@ const RankFinder = () => {
             <Separator />
             
             {renderContent()}
-            
-            <div className="mt-6 flex-shrink-0">
-                <Card>
-                    <CardHeader>
-                        <CardTitle>My Rank Submissions</CardTitle>
-                        <CardDescription>A list of the ranks you've submitted. You can manage them here.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        {mySubmissions.length > 0 ? (
-                             <div className="space-y-3 max-h-48 overflow-y-auto pr-3">
-                                {mySubmissions.map(rank => (
-                                    <div key={rank.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                                        <div>
-                                            <p className="font-semibold">{rank.name}</p>
-                                        </div>
-                                        <div className="flex gap-2">
-                                            <Button variant="outline" size="sm" onClick={() => {
-                                                if(map) {
-                                                    const newCenter = { lat: rank.lat, lng: rank.lng };
-                                                    map.panTo(newCenter);
-                                                    map.setZoom(16);
-                                                    setSelectedRank(rank);
-                                                    setViewMode('map');
-                                                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                                                }
-                                            }}>
-                                                <Eye className="mr-2 h-4 w-4" />
-                                                View
-                                            </Button>
-                                            <AlertDialog>
-                                                <AlertDialogTrigger asChild>
-                                                    <Button variant="destructive" size="sm" disabled={!currentUserId}>
-                                                        <Trash2 className="mr-2 h-4 w-4" /> Delete
-                                                    </Button>
-                                                </AlertDialogTrigger>
-                                                <AlertDialogContent>
-                                                    <AlertDialogHeader>
-                                                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                                        <AlertDialogDescription>This will permanently delete your rank submission for "{rank.name}". This action cannot be undone.</AlertDialogDescription>
-                                                    </AlertDialogHeader>
-                                                    <AlertDialogFooter>
-                                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                        <AlertDialogAction className={buttonVariants({ variant: "destructive" })} onClick={() => handleDelete(rank.docIdToDelete)}>
-                                                            Delete
-                                                        </AlertDialogAction>
-                                                    </AlertDialogFooter>
-                                                </AlertDialogContent>
-                                            </AlertDialog>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        ) : (
-                            <p className="text-muted-foreground text-center py-4">You have not submitted any ranks yet.</p>
-                        )}
-                    </CardContent>
-                </Card>
-            </div>
         </div>
     );
 };

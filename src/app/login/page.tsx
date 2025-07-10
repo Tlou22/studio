@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -16,6 +16,7 @@ import { Loader2, AlertTriangle, Phone } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Separator } from '@/components/ui/separator';
+import { RecaptchaVerifier } from 'firebase/auth';
 
 const emailSchema = z.object({
   email: z.string().email({ message: "Please enter a valid email." }),
@@ -46,6 +47,28 @@ export default function LoginPage() {
   const [authMethod, setAuthMethod] = useState<'email' | 'phone'>('email');
   const [isLoginMode, setIsLoginMode] = useState(true);
   const [isOtpSent, setIsOtpSent] = useState(false);
+
+  useEffect(() => {
+    // Initialize reCAPTCHA verifier only when this page is mounted
+    // and the auth service is available.
+    if (authContext.auth && !window.recaptchaVerifier) {
+      window.recaptchaVerifier = new RecaptchaVerifier(authContext.auth, 'recaptcha-container', {
+        'size': 'invisible',
+        'callback': (response: any) => {
+          // reCAPTCHA solved, allow signInWithPhoneNumber.
+        }
+      });
+      // This renders the reCAPTCHA widget.
+      window.recaptchaVerifier.render().catch((error) => {
+          console.error("reCAPTCHA render error:", error);
+          toast({
+              variant: "destructive",
+              title: "reCAPTCHA Error",
+              description: "Could not render the reCAPTCHA widget. Phone sign-in may not work."
+          });
+      });
+    }
+  }, [authContext.auth, toast]);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(authMethod === 'email' ? emailSchema : phoneSchema),
@@ -81,7 +104,10 @@ export default function LoginPage() {
     } else if (authMethod === 'phone' && 'phoneNumber' in values) {
         if (!isOtpSent) {
             try {
-                await authContext.signInWithPhone(values.phoneNumber!);
+                if (!window.recaptchaVerifier) {
+                    throw new Error("reCAPTCHA verifier not initialized.");
+                }
+                await authContext.signInWithPhone(values.phoneNumber!, window.recaptchaVerifier);
                 setIsOtpSent(true);
                 toast({
                     variant: "success",

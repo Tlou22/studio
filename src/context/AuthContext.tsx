@@ -12,7 +12,7 @@ import {
   GoogleAuthProvider,
   getAuth,
   type Auth,
-  RecaptchaVerifier,
+  type RecaptchaVerifier,
   signInWithPhoneNumber,
   type ConfirmationResult
 } from 'firebase/auth';
@@ -46,16 +46,6 @@ const useFirebaseAuth = () => {
     const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
     const authInstance = getAuth(app);
     setAuth(authInstance);
-
-    // This is needed for the invisible reCAPTCHA
-    if (!window.recaptchaVerifier) {
-        window.recaptchaVerifier = new RecaptchaVerifier(authInstance, 'recaptcha-container', {
-          'size': 'invisible',
-          'callback': (response: any) => {
-            // reCAPTCHA solved, allow signInWithPhoneNumber.
-          }
-        });
-    }
 
     const unsubscribe = onAuthStateChanged(authInstance, async (currentUser) => {
       setIsLoading(true);
@@ -97,9 +87,9 @@ const useFirebaseAuth = () => {
     await signInWithRedirect(auth, provider);
   }, [auth, toast]);
 
-  const signInWithPhone = useCallback(async (phoneNumber: string) => {
-      if (!auth || !window.recaptchaVerifier) throw new Error("Authentication service or reCAPTCHA not ready.");
-      const result = await signInWithPhoneNumber(auth, phoneNumber, window.recaptchaVerifier);
+  const signInWithPhone = useCallback(async (phoneNumber: string, verifier: RecaptchaVerifier) => {
+      if (!auth) throw new Error("Authentication service not ready.");
+      const result = await signInWithPhoneNumber(auth, phoneNumber, verifier);
       setConfirmationResult(result);
   }, [auth]);
 
@@ -143,7 +133,7 @@ interface AuthContextType {
   createUserWithEmail: (email: string, pass: string) => Promise<any>;
   signInWithEmail: (email: string, pass: string) => Promise<any>;
   signInWithGoogle: () => Promise<void>;
-  signInWithPhone: (phoneNumber: string) => Promise<void>;
+  signInWithPhone: (phoneNumber: string, verifier: RecaptchaVerifier) => Promise<void>;
   verifyOtp: (otp: string) => Promise<any>;
   logOut: () => Promise<void>;
 }

@@ -116,6 +116,7 @@ export default function LoginPage() {
                 >
                     {isLoginMode ? "Don't have an account? Sign up" : "Already have an account? Sign in"}
                 </Button>
+                <p>:)</p>
               </CardFooter>
             </form>
           </Form>

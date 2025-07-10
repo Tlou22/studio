@@ -63,6 +63,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
 
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      // Keep loading until user and admin status are both resolved
+      setIsLoading(true); 
       if (currentUser) {
         setUser(currentUser);
         try {
@@ -76,6 +78,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setUser(null);
         setIsAdmin(false);
       }
+      // Only set loading to false after all checks are complete
       setIsLoading(false);
     });
 

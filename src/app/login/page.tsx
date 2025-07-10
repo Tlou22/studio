@@ -51,6 +51,7 @@ export default function LoginPage() {
   useEffect(() => {
     if (!auth) return;
     const initializeRecaptcha = async () => {
+        // The container must be visible to be initialized
         const verifier = await setupRecaptcha('recaptcha-container');
         setAppVerifier(verifier);
     }
@@ -79,8 +80,6 @@ export default function LoginPage() {
     setIsLoading(false);
   }
 
-  const isAuthDisabled = !auth;
-
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <Header />
@@ -88,7 +87,7 @@ export default function LoginPage() {
         <div id="recaptcha-container"></div>
         <Card className="w-full max-w-sm">
           <CardHeader className="text-center">
-            <CardTitle>{isOtpSent ? 'Enter Verification Code' : 'Sign In with Phone'}</CardTitle>
+            <CardTitle>{isOtpSent ? 'Enter Verification Code' : 'Sign In with Phone :)'}</CardTitle>
             <CardDescription>
               {isOtpSent ? 'We sent a code to your phone.' : 'Please enter your phone number to continue.'}
             </CardDescription>
@@ -97,7 +96,7 @@ export default function LoginPage() {
           {!isOtpSent ? (
               <Form {...phoneForm}>
                 <form onSubmit={phoneForm.handleSubmit(onPhoneSubmit)}>
-                  <fieldset disabled={isAuthDisabled || isLoading} className="space-y-4">
+                  <fieldset disabled={isLoading} className="space-y-4">
                     <CardContent>
                       <FormField control={phoneForm.control} name="phone" render={({ field }) => (
                           <FormItem>

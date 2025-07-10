@@ -2,7 +2,7 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
-import { onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut, type User } from 'firebase/auth';
+import { onAuthStateChanged, signInWithRedirect, getRedirectResult, GoogleAuthProvider, signOut, type User } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 
@@ -34,13 +34,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
     const provider = new GoogleAuthProvider();
-    try {
-      await signInWithPopup(auth, provider);
-      // The onAuthStateChanged listener will handle the user object update.
-    } catch (error) {
-      console.error("Error during sign in with Google:", error);
-      throw error;
-    }
+    // Use signInWithRedirect for WebView environments
+    await signInWithRedirect(auth, provider);
   }, []);
 
   const logOut = useCallback(async () => {
@@ -58,6 +53,23 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setIsLoading(false);
       return;
     }
+
+    // Check for redirect result when the app loads
+    getRedirectResult(auth)
+      .then((result) => {
+        if (result) {
+          // User has successfully signed in.
+          // The onAuthStateChanged listener below will handle the user state update.
+          console.log("Redirect result processed.");
+        }
+      })
+      .catch((error) => {
+        console.error("Error getting redirect result:", error);
+      })
+      .finally(() => {
+         // The onAuthStateChanged listener handles the final loading state
+      });
+
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       if (currentUser) {
         setUser(currentUser);

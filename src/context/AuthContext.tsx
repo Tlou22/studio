@@ -39,12 +39,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const createUserWithEmail = useCallback(async (email: string, pass: string) => {
     if (!auth) throw new Error("Auth service is not configured.");
     await createUserWithEmailAndPassword(auth, email, pass);
-  }, [auth]);
+  }, []);
 
   const signInWithEmail = useCallback(async (email: string, pass: string) => {
     if (!auth) throw new Error("Auth service is not configured.");
     await signInWithEmailAndPassword(auth, email, pass);
-  }, [auth]);
+  }, []);
 
   const logOut = useCallback(async () => {
     if (!auth) {
@@ -57,7 +57,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     } catch (error) {
       console.error("Error signing out:", error);
     }
-  }, [router, auth]);
+  }, [router]);
 
   useEffect(() => {
     if (!auth) {
@@ -73,7 +73,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         try {
             const tokenResult = await currentUser.getIdTokenResult();
             setIsAdmin(!!tokenResult.claims.admin);
-        } catch (error) {
+        } catch (error) => {
             console.error("Error getting user token:", error);
             setIsAdmin(false);
         }
@@ -85,7 +85,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     });
 
     return () => unsubscribe();
-  }, [auth]);
+  }, []);
 
   const value = {
     user,

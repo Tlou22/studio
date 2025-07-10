@@ -354,24 +354,6 @@ const CommunityFares = () => {
   }
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    if (!currentUserId) {
-        toast({
-            title: "Please Sign In",
-            description: "You must be signed in to submit a fare.",
-            variant: "destructive",
-        });
-        return;
-    }
-    
-    if (!db) {
-        toast({
-            title: "Database Not Available",
-            description: "Cannot submit fare, Firebase is not configured.",
-            variant: "destructive",
-        });
-        return;
-    }
-    
     const trimmedFrom = values.from.trim();
     const trimmedTo = values.to.trim();
     const trimmedNotes = values.notes?.trim() || '';

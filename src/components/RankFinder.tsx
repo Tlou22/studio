@@ -371,6 +371,10 @@ const RankFinder = () => {
             });
             return;
         }
+        if (!db) {
+            toast({ title: "Cannot submit", description: "Database not configured.", variant: "destructive" });
+            return;
+        }
 
         const DUPLICATE_RADIUS_METERS = 50;
         const trimmedName = values.name.trim();

@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { GoogleMap, Marker, InfoWindow } from '@react-google-maps/api';
-import { getFirebaseServices } from '@/lib/firebase';
+import { getDb } from '@/lib/firebase';
 import { collection, query, where, getDocs, addDoc, serverTimestamp, deleteDoc, doc, limit, writeBatch, runTransaction } from "firebase/firestore";
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -67,7 +67,7 @@ const formSchema = z.object({
     lng: z.coerce.number().optional(),
 });
 
-const { db } = getFirebaseServices();
+const db = getDb();
 
 const RankFinder = () => {
     const { isLoaded, loadError } = useGoogleMapsApi();

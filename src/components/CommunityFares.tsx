@@ -6,7 +6,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import dynamic from 'next/dynamic';
-import { getFirebaseServices } from '@/lib/firebase';
+import { getDb } from '@/lib/firebase';
 import { collection, addDoc, query, orderBy, onSnapshot, doc, updateDoc, serverTimestamp, deleteDoc, runTransaction, where, getFirestore } from "firebase/firestore";
 import { useSettings } from '@/context/SettingsContext';
 import { useAuth } from '@/context/AuthContext';
@@ -76,7 +76,7 @@ const formSchema = z.object({
 
 type SortKey = 'score' | 'createdAt' | 'fare';
 
-const { db } = getFirebaseServices();
+const db = getDb();
 
 const CommunityFares = () => {
   const [fares, setFares] = useState<Fare[]>([]);

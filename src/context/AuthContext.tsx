@@ -10,7 +10,9 @@ import {
   signInWithEmailAndPassword,
   type Auth
 } from 'firebase/auth';
-import { getFirebaseServices } from '@/lib/firebase';
+import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
+import { getAuth } from 'firebase/auth';
+import { firebaseConfig } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 
 interface AuthContextType {
@@ -37,11 +39,34 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [auth, setAuth] = useState<Auth | null>(null);
   const router = useRouter();
 
-  // Initialize Firebase services within the provider.
-  // This ensures it only runs on the client and is available to the context.
-  const { auth } = useMemo(() => getFirebaseServices(), []);
+  useEffect(() => {
+    const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
+    const authInstance = getAuth(app);
+    setAuth(authInstance);
+
+    const unsubscribe = onAuthStateChanged(authInstance, async (currentUser) => {
+      setIsLoading(true);
+      if (currentUser) {
+        setUser(currentUser);
+        try {
+            const tokenResult = await currentUser.getIdTokenResult();
+            setIsAdmin(!!tokenResult.claims.admin);
+        } catch (error) {
+            console.error("Error getting user token:", error);
+            setIsAdmin(false);
+        }
+      } else {
+        setUser(null);
+        setIsAdmin(false);
+      }
+      setIsLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, []);
 
   const createUserWithEmail = useCallback(async (email: string, pass: string) => {
     if (!auth) throw new Error("Auth service is not configured.");
@@ -66,38 +91,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [auth, router]);
 
-  useEffect(() => {
-    if (!auth) {
-      setIsLoading(false);
-      return;
-    }
-
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      setIsLoading(true);
-      if (currentUser) {
-        setUser(currentUser);
-        try {
-            const tokenResult = await currentUser.getIdTokenResult();
-            setIsAdmin(!!tokenResult.claims.admin);
-        } catch (error) {
-            console.error("Error getting user token:", error);
-            setIsAdmin(false);
-        }
-      } else {
-        setUser(null);
-        setIsAdmin(false);
-      }
-      setIsLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, [auth]);
-
   const value = {
     user,
     isAdmin,
     isLoading,
-    auth, // Pass auth object down
+    auth,
     createUserWithEmail,
     signInWithEmail,
     logOut,

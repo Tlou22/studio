@@ -41,6 +41,7 @@ export default function LoginPage() {
       if (isLoginMode) {
         await signInWithEmail(values.email, values.password);
       } else {
+        console.error("[DEBUG] Attempting to create user. Is `createUserWithEmail` a function?", typeof createUserWithEmail);
         await createUserWithEmail(values.email, values.password);
       }
       toast({
@@ -50,7 +51,7 @@ export default function LoginPage() {
       });
       router.push('/');
     } catch (error: any) {
-      console.error("Authentication failed", error);
+      console.error("[DEBUG] Authentication failed on LoginPage. Error:", error);
       toast({
         variant: "destructive",
         title: "Authentication Error",

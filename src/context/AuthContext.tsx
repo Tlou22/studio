@@ -38,7 +38,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const createUserWithEmail = useCallback(async (email: string, pass: string) => {
     if (!auth) throw new Error("Auth service is not configured.");
-    await createUserWithEmailAndPassword(auth, email, pass);
+    try {
+        await createUserWithEmailAndPassword(auth, email, pass);
+    } catch(error) {
+        console.error("[DEBUG] Error in createUserWithEmailAndPassword:", error);
+        throw error;
+    }
   }, [auth]);
 
   const signInWithEmail = useCallback(async (email: string, pass: string) => {
@@ -61,6 +66,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     if (!auth) {
+      console.error("[DEBUG] AuthProvider: Firebase auth object is not available.");
       setIsLoading(false);
       return;
     }

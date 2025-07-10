@@ -52,13 +52,14 @@ export default function SignInPage() {
     // We only want to initialize reCAPTCHA once
     if (!appVerifier) {
       const initializeRecaptcha = async () => {
+        // The 'recaptcha-container' must be in the DOM for this to work
         const verifier = await setupRecaptcha('recaptcha-container');
         setAppVerifier(verifier);
       }
       initializeRecaptcha();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, []); // Empty dependency array ensures this runs once after mount
 
   const onPhoneSubmit = async (values: z.infer<typeof phoneFormSchema>) => {
     if (!appVerifier) return;

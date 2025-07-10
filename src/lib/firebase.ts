@@ -1,5 +1,6 @@
 
 import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
+import { getAuth, type Auth } from "firebase/auth";
 import { getFirestore, type Firestore } from "firebase/firestore";
 import { getMessaging, getToken, isSupported, type Messaging } from "firebase/messaging";
 
@@ -62,4 +63,5 @@ export async function getFcmToken(): Promise<string | null> {
     }
 }
 
+// We only export app and db here. Auth will be handled in the context.
 export { app, db };

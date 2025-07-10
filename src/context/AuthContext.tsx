@@ -2,8 +2,8 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { onAuthStateChanged, signInWithRedirect, getRedirectResult, GoogleAuthProvider, signOut, type User } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
+import { onAuthStateChanged, signInWithRedirect, getRedirectResult, GoogleAuthProvider, signOut, type User, getAuth, initializeAuth, indexedDBLocalPersistence } from 'firebase/auth';
+import { app } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 
 interface AuthContextType {
@@ -23,9 +23,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const router = useRouter();
 
   const signInWithGoogle = async () => {
+    if (!app) return;
+    const auth = getAuth(app);
     const provider = new GoogleAuthProvider();
     try {
-      // Use signInWithRedirect instead of signInWithPopup
       await signInWithRedirect(auth, provider);
     } catch (error) {
       console.error("Error during sign in with redirect:", error);
@@ -34,6 +35,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const logOut = async () => {
+    if (!app) return;
+    const auth = getAuth(app);
     try {
       await signOut(auth);
       router.push('/');
@@ -43,11 +46,26 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   useEffect(() => {
+    if (!app) {
+        setIsLoading(false);
+        return;
+    }
+
+    // This setup is for browsers and ensures persistence.
+    // For Capacitor/WebView, we need to use indexedDB persistence.
+    let auth;
+    try {
+        auth = getAuth(app);
+    } catch(e) {
+        auth = initializeAuth(app, {
+            persistence: indexedDBLocalPersistence
+        });
+    }
+
     // Handle the result of the redirect after the user signs in and returns to the app.
     getRedirectResult(auth)
       .then((result) => {
         if (result) {
-          // This is the signed-in user. The onAuthStateChanged listener will handle the state update.
           console.log("Successfully handled redirect result for user:", result.user.displayName);
         }
       })
@@ -77,7 +95,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [router]);
 
   const value = {
     user,

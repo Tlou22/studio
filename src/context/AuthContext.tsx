@@ -8,21 +8,25 @@ import {
   type User,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  signInWithRedirect, // Changed from signInWithPopup
+  GoogleAuthProvider,
   getAuth,
   type Auth
 } from 'firebase/auth';
 import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
 import { firebaseConfig } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
+import { useToast } from '@/hooks/use-toast';
 
-// A hook to manage the core Firebase authentication state and logic.
-// This is kept separate from the context provider to ensure clean initialization.
+// This custom hook centralizes Firebase auth logic.
 const useFirebaseAuth = () => {
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [auth, setAuth] = useState<Auth | null>(null);
+  const { toast } = useToast();
 
+  // Initialize Firebase and Auth listener
   useEffect(() => {
     if (typeof window === 'undefined') {
       setIsLoading(false);
@@ -30,11 +34,11 @@ const useFirebaseAuth = () => {
     }
 
     if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
-        console.error("[Auth] Firebase config is missing, Auth features will be disabled.");
+        console.error("[Auth] Firebase config is missing. Auth features are disabled.");
         setIsLoading(false);
         return;
     }
-
+    
     const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
     const authInstance = getAuth(app);
     setAuth(authInstance);
@@ -70,6 +74,16 @@ const useFirebaseAuth = () => {
     return await signInWithEmailAndPassword(auth, email, pass);
   }, [auth]);
 
+  const signInWithGoogle = useCallback(async () => {
+    if (!auth) {
+        toast({ title: "Error", description: "Authentication service not ready.", variant: "destructive" });
+        return;
+    }
+    const provider = new GoogleAuthProvider();
+    // Use signInWithRedirect which is more compatible with WebViews (APKs)
+    await signInWithRedirect(auth, provider);
+  }, [auth, toast]);
+
   const logOut = useCallback(async () => {
     if (!auth) throw new Error("Authentication service is not ready.");
     return await signOut(auth);
@@ -79,15 +93,14 @@ const useFirebaseAuth = () => {
     user,
     isAdmin,
     isLoading,
-    auth, // Pass the initialized auth object
+    auth,
     createUserWithEmail,
     signInWithEmail,
+    signInWithGoogle,
     logOut,
   };
 };
 
-
-// The context definition remains the same.
 interface AuthContextType {
   user: User | null;
   isAdmin: boolean;
@@ -95,6 +108,7 @@ interface AuthContextType {
   auth: Auth | null;
   createUserWithEmail: (email: string, pass: string) => Promise<any>;
   signInWithEmail: (email: string, pass: string) => Promise<any>;
+  signInWithGoogle: () => Promise<void>;
   logOut: () => Promise<void>;
 }
 
@@ -105,10 +119,10 @@ const AuthContext = createContext<AuthContextType>({
   auth: null,
   createUserWithEmail: async () => { throw new Error("Auth not initialized"); },
   signInWithEmail: async () => { throw new Error("Auth not initialized"); },
+  signInWithGoogle: async () => { throw new Error("Auth not initialized"); },
   logOut: async () => { throw new Error("Auth not initialized"); },
 });
 
-// The provider now uses the hook and provides its return value.
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const authData = useFirebaseAuth();
   const router = useRouter();

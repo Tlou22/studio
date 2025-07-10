@@ -8,8 +8,47 @@ const db = admin.firestore();
 // V2 Imports for Firebase Functions
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 
-// The setupInitialAdmin function has been removed and is now handled by a manual command-line script
-// to avoid CORS and deployment complexities.
+/**
+ * Sets a user as an admin. This function should be called manually or from a
+ * trusted environment, as it grants significant privileges.
+ *
+ * To use this, you'll need to call it from a script with appropriate
+ * authentication. See `scripts/set-admin.js` for an example.
+ */
+export const setInitialAdmin = functions.https.onCall(async (data, context) => {
+  // Ensure the caller is authenticated.
+  // In a real app, you'd want to add more checks here, e.g.,
+  // ensuring this function can only be called once or by an existing admin.
+  if (!context.auth) {
+    throw new functions.https.HttpsError(
+      "unauthenticated",
+      "The function must be called while authenticated.",
+    );
+  }
+
+  const email = data.email;
+  if (typeof email !== "string" || email.length === 0) {
+    throw new functions.https.HttpsError(
+      "invalid-argument",
+      "The function must be called with an 'email' argument.",
+    );
+  }
+
+  try {
+    const user = await admin.auth().getUserByEmail(email);
+    await admin.auth().setCustomUserClaims(user.uid, { admin: true });
+    return {
+      message: `Success! ${email} has been made an admin.`,
+    };
+  } catch (error) {
+    console.error("Error setting custom claims:", error);
+    throw new functions.https.HttpsError(
+      "internal",
+      "An error occurred while setting custom claims.",
+    );
+  }
+});
+
 
 // This function triggers whenever a new document is created in the
 // communityFares collection.

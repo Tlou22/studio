@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from '@/hooks/use-toast';
-import { ThumbsUp, ThumbsDown, ArrowRight, ArrowUpRight, Loader2, Send, Search, MapPin, AlertTriangle, ArrowUp, ArrowDown } from "lucide-react";
+import { ThumbsUp, ThumbsDown, ArrowRight, ArrowUpRight, Loader2, Send, Search, MapPin, AlertTriangle, ArrowUp, ArrowDown, Trash2 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -28,6 +28,7 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/context/AuthContext';
 
 
 const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffMapPicker'), {
@@ -73,6 +74,7 @@ const CommunityFares = () => {
   const [isMapOpen, setIsMapOpen] = useState(false);
   const { toast } = useToast();
   const { currencySymbol } = useSettings();
+  const { isAdmin } = useAuth();
   const [isMapsEnabled, setIsMapsEnabled] = useState<boolean | null>(null);
   const [fetchError, setFetchError] = useState<string | null>(null);
 
@@ -129,7 +131,6 @@ const CommunityFares = () => {
   }, []);
 
   const processedFares = useMemo(() => {
-    // 1. Filter by search term
     const lowercasedTerm = searchTerm.toLowerCase();
     const filtered = searchTerm
       ? fares.filter(fare =>
@@ -137,9 +138,8 @@ const CommunityFares = () => {
           fare.to.toLowerCase().includes(lowercasedTerm) ||
           (fare.notes && fare.notes.toLowerCase().includes(lowercasedTerm))
         )
-      : [...fares]; // Create a mutable copy
+      : [...fares];
 
-    // 2. Sort the filtered results
     filtered.sort((a, b) => {
       let comparison = 0;
       
@@ -147,7 +147,7 @@ const CommunityFares = () => {
         const timeA = a.createdAt?.toDate ? a.createdAt.toDate().getTime() : 0;
         const timeB = b.createdAt?.toDate ? b.createdAt.toDate().getTime() : 0;
         comparison = timeA - timeB;
-      } else { // 'score' or 'fare'
+      } else {
         const numA = a[sortKey] ?? 0;
         const numB = b[sortKey] ?? 0;
         comparison = numA - numB;
@@ -167,40 +167,37 @@ const CommunityFares = () => {
     const fareRef = doc(db, "communityFares", id);
 
     try {
-      const result = await runTransaction(db, async (transaction) => {
+      await runTransaction(db, async (transaction) => {
         const fareDoc = await transaction.get(fareRef);
         if (!fareDoc.exists()) {
-          return 'not_found';
+          throw new Error("Document does not exist!");
         }
 
         const data = fareDoc.data();
-        const currentUpvotes = data.upvotes || 0;
-        const currentDownvotes = data.downvotes || 0;
+        const upvotes = type === 'up' ? (data.upvotes || 0) + 1 : data.upvotes || 0;
+        const downvotes = type === 'down' ? (data.downvotes || 0) + 1 : data.downvotes || 0;
+        const score = upvotes - downvotes;
 
-        if (type === 'down') {
-          const newDownvotes = currentDownvotes + 1;
-          const newScore = currentUpvotes - newDownvotes;
-          transaction.update(fareRef, { downvotes: newDownvotes, score: newScore });
-          return 'updated';
-        } else { // type === 'up'
-          const newUpvotes = currentUpvotes + 1;
-          const newScore = newUpvotes - currentDownvotes;
-          transaction.update(fareRef, { upvotes: newUpvotes, score: newScore });
-          return 'updated';
-        }
+        transaction.update(fareRef, { upvotes, downvotes, score });
       });
-      
-      if (result === 'not_found') {
-        toast({
-            title: "Fare Already Gone",
-            description: "Looks like this fare was deleted by someone else.",
-            variant: "destructive"
-        })
-      }
-
     } catch (error) {
       console.error("Error voting with transaction:", error);
       toast({ title: "Error", description: "Could not register your vote. Please try again.", variant: "destructive" });
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!db || !isAdmin) {
+      toast({ title: "Permission Denied", description: "You do not have permission to delete fares.", variant: "destructive" });
+      return;
+    }
+    const fareRef = doc(db, "communityFares", id);
+    try {
+      await deleteDoc(fareRef);
+      toast({ variant: "success", title: "Fare Deleted", description: "The fare has been removed from the list." });
+    } catch (error) {
+      console.error("Error deleting fare:", error);
+      toast({ title: "Error", description: "Could not delete the fare. Please try again.", variant: "destructive" });
     }
   };
 
@@ -210,11 +207,7 @@ const CommunityFares = () => {
     const trimmedNotes = values.notes?.trim() || '';
 
     if (trimmedFrom.toLowerCase() === trimmedTo.toLowerCase()) {
-        toast({
-            title: "Invalid Route",
-            description: "Origin and destination cannot be the same.",
-            variant: "destructive",
-        });
+        toast({ title: "Invalid Route", description: "Origin and destination cannot be the same.", variant: "destructive" });
         return;
     }
 
@@ -222,21 +215,18 @@ const CommunityFares = () => {
       (fare) =>
         fare.from.toLowerCase() === trimmedFrom.toLowerCase() &&
         fare.to.toLowerCase() === trimmedTo.toLowerCase() &&
-        fare.fare === values.fare &&
-        (fare.notes || '').toLowerCase() === trimmedNotes.toLowerCase()
+        fare.fare === values.fare
     );
 
     if (isDuplicate) {
-      toast({
-        title: "Duplicate Fare",
-        description: "This exact fare has already been submitted.",
-        variant: "destructive",
-      });
+      toast({ title: "Duplicate Fare", description: "This exact fare has already been submitted.", variant: "destructive" });
       return;
     }
 
     setIsSubmitting(true);
     try {
+      if (!db) throw new Error("Database not available.");
+      
       const fareData = {
         ...values,
         from: trimmedFrom,
@@ -251,21 +241,13 @@ const CommunityFares = () => {
 
       await addDoc(collection(db, "communityFares"), fareData);
 
-      toast({
-        variant: "success",
-        title: "Success!",
-        description: "Your fare has been submitted to the community.",
-      });
+      toast({ variant: "success", title: "Success!", description: "Your fare has been submitted to the community." });
       form.reset();
       setPinnedLocation(null);
     } catch (error) {
       console.error("Error during form submission:", error);
       const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
-      toast({
-        title: "Submission Error",
-        description: `Could not submit your fare. Please check your connection or Firebase configuration. Details: ${errorMessage}`,
-        variant: "destructive",
-      });
+      toast({ title: "Submission Error", description: `Could not submit your fare. ${errorMessage}`, variant: "destructive" });
     } finally {
       setIsSubmitting(false);
     }
@@ -348,7 +330,7 @@ const CommunityFares = () => {
                               <GoogleLocationViewer lat={fare.lat} lng={fare.lng} />
                               <DialogFooter className="sm:justify-start">
                                 <Button asChild>
-                                  <a href={`https://www.google.com/maps/search/?api=1&query=${fare.lat},${fare.lng}`} rel="noopener noreferrer">
+                                  <a href={`https://www.google.com/maps/search/?api=1&query=${fare.lat},${fare.lng}`} target="_blank" rel="noopener noreferrer">
                                       <ArrowUpRight className="mr-2 h-4 w-4" />
                                       View in Maps
                                   </a>
@@ -371,6 +353,11 @@ const CommunityFares = () => {
                           <Button variant="ghost" size="icon" className='w-8 h-8' onClick={() => handleVote(fare.id, 'down')} disabled={!db}>
                             <ThumbsDown className="h-4 w-4 text-red-500" />
                           </Button>
+                          {isAdmin && (
+                            <Button variant="ghost" size="icon" className='w-8 h-8' onClick={() => handleDelete(fare.id)}>
+                               <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -414,6 +401,11 @@ const CommunityFares = () => {
                       <Button variant="ghost" size="icon" onClick={() => handleVote(fare.id, 'down')} disabled={!db}><ThumbsDown className="h-4 w-4 text-red-500" /></Button>
                     </div>
                     <div className="flex items-center gap-1">
+                      {isAdmin && (
+                        <Button variant="ghost" size="icon" onClick={() => handleDelete(fare.id)}>
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      )}
                       {isMapsEnabled && fare.lat && fare.lng && (
                         <Dialog>
                           <DialogTrigger asChild>
@@ -458,7 +450,7 @@ const CommunityFares = () => {
           )}
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              <fieldset disabled={!db || isSubmitting} className="space-y-6">
+              <fieldset disabled={isSubmitting} className="space-y-6">
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <FormField control={form.control} name="from" render={({ field }) => (
@@ -507,7 +499,7 @@ const CommunityFares = () => {
                   )}
                 </div>
 
-                <Button type="submit" disabled={isSubmitting || !db}>
+                <Button type="submit" disabled={isSubmitting}>
                   {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
                   Submit Fare
                 </Button>

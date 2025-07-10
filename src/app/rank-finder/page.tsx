@@ -13,7 +13,7 @@ export default function RankFinderPage() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 gap-4">
               <div>
                 <h2 className="text-3xl font-bold text-primary flex items-center"><Search className="w-8 h-8 mr-3" />Rank Finder</h2>
-                <p className="text-muted-foreground">Find nearby taxi ranks submitted by the community, or add a new one.</p>
+                <p className="text-muted-foreground">Find or submit taxi ranks. Admins can delete submissions.</p>
               </div>
                <Button asChild variant="ghost">
                   <Link href="/">

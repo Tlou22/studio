@@ -1,17 +1,17 @@
 
 'use client';
 
-import { createContext, useContext, useState, useEffect, ReactNode, useCallback, useMemo } from 'react';
+import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
 import { 
   onAuthStateChanged, 
   signOut, 
   type User,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  getAuth,
   type Auth
 } from 'firebase/auth';
-import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import { initializeApp, getApps, getApp } from 'firebase/app';
 import { firebaseConfig } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 
@@ -43,6 +43,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const router = useRouter();
 
   useEffect(() => {
+    // Check if the required firebase config exists.
+    if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
+        console.error("Firebase config is missing, Auth features will be disabled.");
+        setIsLoading(false);
+        return;
+    }
+
     const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
     const authInstance = getAuth(app);
     setAuth(authInstance);

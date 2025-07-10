@@ -1,6 +1,7 @@
 
-import { type FirebaseOptions } from "firebase/app";
-import { type Messaging, getMessaging, isSupported } from "firebase/messaging";
+import { type FirebaseOptions, initializeApp, getApps, getApp } from "firebase/app";
+import { getFirestore } from "firebase/firestore";
+import { isSupported } from "firebase/messaging";
 
 export const firebaseConfig: FirebaseOptions = {
     apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -11,25 +12,18 @@ export const firebaseConfig: FirebaseOptions = {
     appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID
 };
 
-// Note: App and Auth initialization is now handled within AuthContext.tsx
-// to ensure it only runs on the client side.
-// Firestore and other services that might be used on the server can be initialized here
-// if needed, but client-side specific services should be handled in components.
+// Helper function to get the Firebase app instance, initializing it if needed.
+// This is safe to call from different parts of the app.
+const getFirebaseApp = () => {
+    return getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
+};
 
 export async function getFcmToken(): Promise<string | null> {
     if (typeof window === 'undefined') {
         return null;
     }
     
-    // Lazy-load getMessaging and getToken to avoid server-side execution
-    const { getMessaging } = await import("firebase/messaging");
-    const { getApps, getApp } = await import("firebase/app");
-    
-    const app = getApps().length > 0 ? getApp() : null;
-    if (!app) {
-        console.warn("Firebase app not initialized for FCM.");
-        return null;
-    }
+    const app = getFirebaseApp();
     
     const isMessagingSupported = await isSupported();
     if (!isMessagingSupported) {
@@ -37,12 +31,12 @@ export async function getFcmToken(): Promise<string | null> {
         return null;
     }
 
-    const messaging: Messaging = getMessaging(app);
+    const { getMessaging, getToken } = await import("firebase/messaging");
+    const messaging = getMessaging(app);
 
     try {
         const permission = await Notification.requestPermission();
         if (permission === 'granted') {
-            const { getToken } = await import("firebase/messaging");
             const token = await getToken(messaging);
             return token;
         } else {
@@ -55,15 +49,12 @@ export async function getFcmToken(): Promise<string | null> {
     }
 }
 
-// Re-export getFirestore for components that need it, assuming it can be used on the client.
-import { getFirestore } from "firebase/firestore";
-import { getApps, getApp } from "firebase/app";
-
 export const getDb = () => {
-    const app = getApps().length > 0 ? getApp() : null;
-    if (!app) {
-        console.error("Firebase not initialized, cannot get Firestore instance.");
+    // Check if all required config keys are present
+    if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
+        console.error("Firebase not configured, cannot get Firestore instance.");
         return null;
     }
+    const app = getFirebaseApp();
     return getFirestore(app);
 }

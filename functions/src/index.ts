@@ -8,9 +8,6 @@ const db = admin.firestore();
 // V2 Imports for Firebase Functions
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 
-// The setupInitialAdmin function has been removed and is now handled by a manual command-line script
-// to avoid CORS and deployment complexities.
-
 // This function triggers whenever a new document is created in the
 // communityFares collection.
 export const sendFareAlerts = onDocumentCreated("communityFares/{fareId}", async (event) => {

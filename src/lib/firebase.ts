@@ -1,6 +1,6 @@
 
 import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
-import { getAuth, initializeAuth, indexedDBLocalPersistence, type Auth } from 'firebase/auth';
+import { getAuth, type Auth } from "firebase/auth";
 import { getFirestore, type Firestore } from "firebase/firestore";
 import { getMessaging, isSupported, type Messaging } from "firebase/messaging";
 
@@ -25,31 +25,22 @@ if (firebaseConfig.apiKey && firebaseConfig.projectId) {
     app = getApps()[0];
   }
   
+  auth = getAuth(app);
   db = getFirestore(app);
 
   if (typeof window !== 'undefined') {
-    try {
-        auth = initializeAuth(app, {
-          persistence: indexedDBLocalPersistence
-        });
-    } catch (e) {
-        auth = getAuth(app);
-    }
-    
     isSupported().then(supported => {
       if (supported && app) {
         messaging = getMessaging(app);
       }
     });
-
-  } else {
-    auth = getAuth(app);
   }
 
 } else {
     console.warn("Firebase config is incomplete. Firebase features will be disabled.");
     // @ts-ignore
     auth = null;
+    db = null;
 }
 
 export async function getFcmToken(): Promise<string | null> {

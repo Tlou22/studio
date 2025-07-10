@@ -2,8 +2,8 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
-import { onAuthStateChanged, signInAnonymously, linkWithRedirect, getRedirectResult, GoogleAuthProvider, signOut, type User, type Auth } from 'firebase/auth';
-import { auth } from '@/lib/firebase'; // Import the pre-initialized auth
+import { onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut, type User } from 'firebase/auth';
+import { auth } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 
 interface AuthContextType {
@@ -29,16 +29,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const router = useRouter();
 
   const signInWithGoogle = useCallback(async () => {
-    if (!auth || !auth.currentUser) {
-      console.error("Auth service or current user not available for linking.");
+    if (!auth) {
+      console.error("Auth service not available.");
       return;
-    };
+    }
     const provider = new GoogleAuthProvider();
     try {
-      // Use linkWithRedirect on the current anonymous user
-      await linkWithRedirect(auth.currentUser, provider);
+      await signInWithPopup(auth, provider);
+      // The onAuthStateChanged listener will handle the user object update.
     } catch (error) {
-      console.error("Error during link with redirect:", error);
+      console.error("Error during sign in with Google:", error);
       throw error;
     }
   }, []);
@@ -47,7 +47,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     if (!auth) return;
     try {
       await signOut(auth);
-      // After signing out, a new anonymous user will be created by the onAuthStateChanged listener
       router.push('/');
     } catch (error) {
       console.error("Error signing out:", error);
@@ -57,57 +56,26 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     if (!auth) {
       setIsLoading(false);
-      console.error("Auth service is not available.");
       return;
     }
-
-    // This handles the result of the redirect operation.
-    getRedirectResult(auth)
-      .then((result) => {
-        if (result) {
-          // User has successfully signed in or linked their account.
-          // The onAuthStateChanged listener below will handle the user object update.
-          console.log("Redirect result processed successfully for user:", result.user.uid);
-        }
-        // If result is null, it means this is a normal page load, not a return from redirect.
-      })
-      .catch((error) => {
-        console.error("Error getting redirect result:", error);
-      })
-      .finally(() => {
-        // Now, set up the auth state listener. This will run on initial load and after the redirect.
-        const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-          if (currentUser) {
-            // A user is signed in.
-            setUser(currentUser);
-            if (!currentUser.isAnonymous) {
-              // It's a permanent user (e.g., linked with Google). Check for admin claims.
-              try {
-                  const tokenResult = await currentUser.getIdTokenResult();
-                  setIsAdmin(!!tokenResult.claims.admin);
-              } catch (error) {
-                  console.error("Error getting user token:", error);
-                  setIsAdmin(false);
-              }
-            } else {
-              // It's an anonymous user, so they are not an admin.
-              setIsAdmin(false);
-            }
-          } else {
-            // No user is signed in, which means we should create a new anonymous session.
-            signInAnonymously(auth).catch((error) => {
-              console.error("Anonymous sign-in failed:", error);
-            });
-            // The user object will be set in the next onAuthStateChanged cycle.
-            setUser(null);
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      if (currentUser) {
+        setUser(currentUser);
+        try {
+            const tokenResult = await currentUser.getIdTokenResult();
+            setIsAdmin(!!tokenResult.claims.admin);
+        } catch (error) {
+            console.error("Error getting user token:", error);
             setIsAdmin(false);
-          }
-          setIsLoading(false);
-        });
-        
-        return () => unsubscribe();
-      });
+        }
+      } else {
+        setUser(null);
+        setIsAdmin(false);
+      }
+      setIsLoading(false);
+    });
 
+    return () => unsubscribe();
   }, []);
 
   const value = {

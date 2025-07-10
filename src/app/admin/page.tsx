@@ -51,7 +51,7 @@ export default function AdminPage() {
             }
             
             toast({
-                variant: 'success',
+                variant: "success",
                 title: 'Success!',
                 description: result.data.message,
             });
@@ -149,7 +149,7 @@ export default function AdminPage() {
                                         <CardHeader>
                                             <CardTitle>Manage Fares</CardTitle>
                                             <CardDescription>Review, edit, or delete individual fare submissions. Your actions will affect fare calculations and rank data across the app.</CardDescription>
-                                        </CardHeader>
+                                        </Header>
                                         <CardContent>
                                             <CommunityFares />
                                         </CardContent>

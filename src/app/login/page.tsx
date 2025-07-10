@@ -49,9 +49,11 @@ export default function LoginPage() {
   const [isOtpSent, setIsOtpSent] = useState(false);
 
   useEffect(() => {
-    // Initialize reCAPTCHA verifier only when this page is mounted
-    // and the auth service is available.
-    if (authContext.auth && !window.recaptchaVerifier) {
+    if (authMethod !== 'phone') return;
+    
+    // Initialize reCAPTCHA verifier only when this page is mounted,
+    // the auth service is available, and the container div exists.
+    if (authContext.auth && !window.recaptchaVerifier && document.getElementById('recaptcha-container')) {
       window.recaptchaVerifier = new RecaptchaVerifier(authContext.auth, 'recaptcha-container', {
         'size': 'invisible',
         'callback': (response: any) => {
@@ -68,7 +70,7 @@ export default function LoginPage() {
           });
       });
     }
-  }, [authContext.auth, toast]);
+  }, [authContext.auth, authMethod, toast]);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(authMethod === 'email' ? emailSchema : phoneSchema),

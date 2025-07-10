@@ -15,6 +15,11 @@ export const firebaseConfig: FirebaseOptions = {
 // Helper function to get the Firebase app instance, initializing it if needed.
 // This is safe to call from different parts of the app.
 const getFirebaseApp = () => {
+    // Check if all required config keys are present
+    if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
+        console.error("Firebase not configured, cannot get Firestore instance.");
+        return null;
+    }
     return getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 };
 
@@ -24,6 +29,7 @@ export async function getFcmToken(): Promise<string | null> {
     }
     
     const app = getFirebaseApp();
+    if (!app) return null;
     
     const isMessagingSupported = await isSupported();
     if (!isMessagingSupported) {
@@ -50,11 +56,7 @@ export async function getFcmToken(): Promise<string | null> {
 }
 
 export const getDb = () => {
-    // Check if all required config keys are present
-    if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
-        console.error("Firebase not configured, cannot get Firestore instance.");
-        return null;
-    }
     const app = getFirebaseApp();
+    if (!app) return null;
     return getFirestore(app);
 }

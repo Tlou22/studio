@@ -43,7 +43,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const router = useRouter();
 
   useEffect(() => {
-    // Check if the required firebase config exists.
+    // This effect runs only on the client side, ensuring Firebase is initialized in the browser.
     if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
         console.error("Firebase config is missing, Auth features will be disabled.");
         setIsLoading(false);

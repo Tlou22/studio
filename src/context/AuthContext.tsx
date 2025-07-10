@@ -43,45 +43,55 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const router = useRouter();
 
   useEffect(() => {
-    // This effect runs only on the client side, ensuring Firebase is initialized in the browser.
-    if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
-        console.error("Firebase config is missing, Auth features will be disabled.");
-        setIsLoading(false);
-        return;
-    }
-
-    const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
-    const authInstance = getAuth(app); // Use a different name to avoid shadowing state variable
-    setAuth(authInstance);
-
-    const unsubscribe = onAuthStateChanged(authInstance, async (currentUser) => {
-      setIsLoading(true);
-      if (currentUser) {
-        setUser(currentUser);
-        try {
-            const tokenResult = await currentUser.getIdTokenResult();
-            setIsAdmin(!!tokenResult.claims.admin);
-        } catch (error) {
-            console.error("Error getting user token:", error);
-            setIsAdmin(false);
+    if (typeof window !== 'undefined') {
+        // This effect runs only on the client side, ensuring Firebase is initialized in the browser.
+        if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
+            console.error("[DEBUG] Firebase config is missing, Auth features will be disabled.");
+            setIsLoading(false);
+            return;
         }
-      } else {
-        setUser(null);
-        setIsAdmin(false);
-      }
-      setIsLoading(false);
-    });
 
-    return () => unsubscribe();
+        const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
+        const authInstance = getAuth(app); 
+        setAuth(authInstance);
+
+        const unsubscribe = onAuthStateChanged(authInstance, async (currentUser) => {
+          setIsLoading(true);
+          if (currentUser) {
+            setUser(currentUser);
+            try {
+                const tokenResult = await currentUser.getIdTokenResult();
+                setIsAdmin(!!tokenResult.claims.admin);
+            } catch (error) {
+                console.error("Error getting user token:", error);
+                setIsAdmin(false);
+            }
+          } else {
+            setUser(null);
+            setIsAdmin(false);
+          }
+          setIsLoading(false);
+        });
+
+        return () => unsubscribe();
+    }
   }, []);
 
   const createUserWithEmail = useCallback(async (email: string, pass: string) => {
-    if (!auth) throw new Error("Auth service is not configured.");
+    console.log("[DEBUG] Attempting to call createUserWithEmail. Is auth object valid?", auth);
+    if (!auth) {
+        console.error("[DEBUG] Auth service is not configured at time of call.");
+        throw new Error("Auth service is not configured.");
+    }
     await createUserWithEmailAndPassword(auth, email, pass);
   }, [auth]);
 
   const signInWithEmail = useCallback(async (email: string, pass: string) => {
-    if (!auth) throw new Error("Auth service is not configured.");
+    console.log("[DEBUG] Attempting to call signInWithEmail. Is auth object valid?", auth);
+    if (!auth) {
+        console.error("[DEBUG] Auth service is not configured at time of call.");
+        throw new Error("Auth service is not configured.");
+    }
     await signInWithEmailAndPassword(auth, email, pass);
   }, [auth]);
 

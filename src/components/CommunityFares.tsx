@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from '@/hooks/use-toast';
-import { ThumbsUp, ThumbsDown, ArrowRight, ArrowUpRight, Loader2, Send, Search, MapPin, AlertTriangle, ArrowUp, ArrowDown } from "lucide-react";
+import { ThumbsUp, ThumbsDown, ArrowRight, ArrowUpRight, Loader2, Send, Search, MapPin, AlertTriangle, ArrowUp, ArrowDown, Trash2 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -39,6 +39,8 @@ const GoogleLocationViewer = dynamic(() => import('@/components/GoogleLocationVi
     ssr: false,
     loading: () => <div className="h-[400px] w-full flex items-center justify-center bg-muted rounded-md"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>
 });
+
+const MY_FARES_KEY = 'my_community_fares';
 
 interface Fare {
   id: string;
@@ -74,9 +76,20 @@ const CommunityFares = () => {
   const [isMapOpen, setIsMapOpen] = useState(false);
   const { toast } = useToast();
   const { currencySymbol } = useSettings();
-  const { isAdmin } = useAuth(); // Admin check is now a no-op but left for structure
-  const [isMapsEnabled, setIsMapsEnabled] = useState<boolean | null>(null);
+  const isMapsEnabled = !!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [myFareIds, setMyFareIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+        const storedIds = localStorage.getItem(MY_FARES_KEY);
+        if (storedIds) {
+            setMyFareIds(JSON.parse(storedIds));
+        }
+    } catch (error) {
+        console.error("Failed to load fare IDs from local storage", error);
+    }
+  }, []);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -89,9 +102,6 @@ const CommunityFares = () => {
   });
 
   useEffect(() => {
-    const mapsKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-    setIsMapsEnabled(!!mapsKey);
-
     if (!db) {
         setIsLoading(false);
         setFetchError("This feature is unavailable. Please configure Firebase.");
@@ -186,6 +196,28 @@ const CommunityFares = () => {
     }
   };
 
+  const handleDeleteFare = async (id: string) => {
+    if (!db) return;
+    try {
+        await deleteDoc(doc(db, "communityFares", id));
+        const newIds = myFareIds.filter(fid => fid !== id);
+        setMyFareIds(newIds);
+        localStorage.setItem(MY_FARES_KEY, JSON.stringify(newIds));
+        toast({
+            variant: "success",
+            title: "Success",
+            description: "Your submission has been deleted."
+        });
+    } catch (error) {
+        console.error("Error deleting fare:", error);
+        toast({
+            variant: "destructive",
+            title: "Error",
+            description: "Could not delete the submission. The 5-minute deletion window may have passed."
+        });
+    }
+  };
+
   async function onSubmit(values: z.infer<typeof formSchema>) {
     const trimmedFrom = values.from.trim();
     const trimmedTo = values.to.trim();
@@ -212,7 +244,11 @@ const CommunityFares = () => {
         score: 0,
       };
 
-      await addDoc(collection(db, "communityFares"), fareData);
+      const docRef = await addDoc(collection(db, "communityFares"), fareData);
+      
+      const newIds = [...myFareIds, docRef.id];
+      setMyFareIds(newIds);
+      localStorage.setItem(MY_FARES_KEY, JSON.stringify(newIds));
 
       toast({ variant: "success", title: "Success!", description: "Your fare has been submitted to the community." });
       form.reset();
@@ -272,6 +308,8 @@ const CommunityFares = () => {
                 processedFares.map((fare) => {
                   const score = fare.score || 0;
                   const submittedDate = fare.createdAt?.toDate ? formatDistanceToNow(fare.createdAt.toDate(), { addSuffix: true }) : 'N/A';
+                  const isOwner = myFareIds.includes(fare.id);
+                  const canDelete = isOwner && fare.createdAt?.toDate && (Date.now() - fare.createdAt.toDate().getTime()) < 5 * 60 * 1000;
 
                   return (
                     <TableRow key={fare.id}>
@@ -320,6 +358,11 @@ const CommunityFares = () => {
                       </TableCell>
                       <TableCell className="text-right">
                         <div className='flex gap-1 justify-end items-center'>
+                          {canDelete && (
+                            <Button variant="ghost" size="icon" className='w-8 h-8 text-destructive' onClick={() => handleDeleteFare(fare.id)}>
+                                <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
                           <Button variant="ghost" size="icon" className='w-8 h-8' onClick={() => handleVote(fare.id, 'up')} disabled={!db}>
                             <ThumbsUp className="h-4 w-4 text-green-500" />
                           </Button>
@@ -346,6 +389,8 @@ const CommunityFares = () => {
             processedFares.map((fare) => {
               const score = fare.score || 0;
               const submittedDate = fare.createdAt?.toDate ? formatDistanceToNow(fare.createdAt.toDate(), { addSuffix: true }) : 'N/A';
+              const isOwner = myFareIds.includes(fare.id);
+              const canDelete = isOwner && fare.createdAt?.toDate && (Date.now() - fare.createdAt.toDate().getTime()) < 5 * 60 * 1000;
 
               return (
                 <Card key={fare.id} className="bg-card">
@@ -369,6 +414,11 @@ const CommunityFares = () => {
                       <Button variant="ghost" size="icon" onClick={() => handleVote(fare.id, 'down')} disabled={!db}><ThumbsDown className="h-4 w-4 text-red-500" /></Button>
                     </div>
                     <div className="flex items-center gap-1">
+                       {canDelete && (
+                            <Button variant="ghost" size="icon" className='text-destructive' onClick={() => handleDeleteFare(fare.id)}>
+                                <Trash2 className="h-5 w-5" />
+                            </Button>
+                        )}
                       {isMapsEnabled && fare.lat && fare.lng && (
                         <Dialog>
                           <DialogTrigger asChild>
@@ -402,7 +452,7 @@ const CommunityFares = () => {
           <CardDescription>Help the community by adding a fare you've paid. You can optionally pin the location on a map.</CardDescription>
         </CardHeader>
         <CardContent>
-           {isMapsEnabled === false && (
+           {!isMapsEnabled && (
             <Alert variant="destructive" className="mb-4">
               <AlertTriangle className="h-4 w-4" />
               <AlertTitle>Map Features Disabled</AlertTitle>

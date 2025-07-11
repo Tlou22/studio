@@ -1,22 +1,26 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-  
-    // Allow anyone to read community fares and ranks.
     match /communityFares/{fareId} {
+      // Allow anyone to read community fares and ranks.
       allow read: if true;
-      
-      // Allow any user (authenticated or anonymous) to create new fares.
+
+      // Allow anyone to create new fares.
       allow create: if true;
+
+      // Allow anyone to delete a fare within 5 minutes of its creation.
+      allow delete: if request.time < resource.data.createdAt + duration.value(5, 'm');
       
-      // No one can update or delete documents directly, as there is no admin panel.
-      allow update, delete: if false;
+      // Allow upvotes/downvotes, but prevent other updates.
+      // This allows voting while protecting other fields.
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['upvotes', 'downvotes', 'score']);
     }
-    
-    // Subscriptions are no longer used in the app, so block all access.
+
+    // Subscriptions are no longer used in the app, but the rule is kept for reference.
     match /subscriptions/{subscriptionId} {
-       allow read, create, delete: if false;
+       allow read, create, delete: if request.auth != null && request.auth.uid == resource.data.userId;
     }
   }
 }

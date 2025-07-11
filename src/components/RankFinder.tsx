@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight, LocateFixed, Map as MapIcon, List, Search, Route, ThumbsUp, ThumbsDown } from 'lucide-react';
+import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight, LocateFixed, Map as MapIcon, List, Search, Route, ThumbsUp, ThumbsDown, Trash2 } from 'lucide-react';
 import { useSettings } from '@/context/SettingsContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -21,12 +21,13 @@ import dynamic from 'next/dynamic';
 import { getDistance } from '@/lib/utils';
 import { useGoogleMapsApi } from '@/context/GoogleMapsApiContext';
 import { Separator } from './ui/separator';
-import { useAuth } from '@/context/AuthContext';
 
 const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffMapPicker'), {
     ssr: false,
     loading: () => <div className="h-full w-full flex items-center justify-center bg-muted rounded-md"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /> <p className="ml-2">Loading Map...</p></div>
 });
+
+const MY_RANKS_KEY = 'my_submitted_ranks';
 
 interface Rank {
   id: string; // Composite key of lat,lng
@@ -53,7 +54,6 @@ const formSchema = z.object({
 
 const RankFinder = () => {
     const { isLoaded, loadError } = useGoogleMapsApi();
-    const { isAdmin } = useAuth(); // Now a no-op
     const [isMounted, setIsMounted] = useState(false);
 
     const [ranks, setRanks] = useState<Rank[]>([]);
@@ -74,6 +74,7 @@ const RankFinder = () => {
     
     const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
     const [fetchError, setFetchError] = useState<string | null>(null);
+    const [myRankIds, setMyRankIds] = useState<string[]>([]);
 
     const { toast } = useToast();
     const { currencySymbol } = useSettings();
@@ -85,6 +86,14 @@ const RankFinder = () => {
     });
 
     useEffect(() => {
+        try {
+            const storedIds = localStorage.getItem(MY_RANKS_KEY);
+            if (storedIds) {
+                setMyRankIds(JSON.parse(storedIds));
+            }
+        } catch (error) {
+            console.error("Failed to load rank IDs from local storage", error);
+        }
         const timeoutId = setTimeout(() => setIsMounted(true), 100);
         return () => clearTimeout(timeoutId);
     }, []);
@@ -272,6 +281,28 @@ const RankFinder = () => {
         }
     };
 
+    const handleDeleteRank = async (rank: Rank) => {
+        if (!db) return;
+        const rankSubmissionDoc = rank.sourceDocs.find(d => d.isRankSubmission);
+        if (!rankSubmissionDoc) {
+            toast({ title: "Cannot Delete", description: "This rank is consolidated from fare data and cannot be deleted directly.", variant: "destructive" });
+            return;
+        }
+        
+        try {
+            await deleteDoc(doc(db, "communityFares", rankSubmissionDoc.docId));
+            const newIds = myRankIds.filter(id => id !== rankSubmissionDoc.docId);
+            setMyRankIds(newIds);
+            localStorage.setItem(MY_RANKS_KEY, JSON.stringify(newIds));
+            toast({ variant: "success", title: "Rank Deleted", description: `"${rank.name}" has been removed.` });
+            fetchRanks(); // Refetch to update the UI
+            setSelectedRank(null);
+        } catch (error) {
+            console.error("Error deleting rank:", error);
+            toast({ variant: "destructive", title: "Deletion Failed", description: "Could not delete the rank. The 5-minute window may have passed." });
+        }
+    };
+
     async function onSubmit(values: z.infer<typeof formSchema>) {
         if (!db) {
              toast({ title: "Database Not Available", description: "Cannot submit rank.", variant: "destructive" });
@@ -293,7 +324,7 @@ const RankFinder = () => {
         }
         setIsSubmitting(true);
         try {
-            await addDoc(collection(db, "communityFares"), {
+            const docRef = await addDoc(collection(db, "communityFares"), {
                 from: trimmedName,
                 notes: trimmedName,
                 to: 'N/A', fare: 0,
@@ -301,6 +332,11 @@ const RankFinder = () => {
                 createdAt: serverTimestamp(),
                 upvotes: 1, downvotes: 0, score: 1,
             });
+
+            const newIds = [...myRankIds, docRef.id];
+            setMyRankIds(newIds);
+            localStorage.setItem(MY_RANKS_KEY, JSON.stringify(newIds));
+
             toast({ variant: "success", title: "Rank Submitted!", description: "Thanks for helping the community." });
             fetchRanks();
             form.reset({ name: '' });
@@ -384,6 +420,11 @@ const RankFinder = () => {
                                         <Button asChild size="sm" variant="outline" className="w-full"><a href={`https://maps.google.com/?q=${selectedRank.lat},${selectedRank.lng}`} target="_blank" rel="noopener noreferrer"><ArrowUpRight className="mr-2 h-4 w-4" /> View in Maps</a></Button>
                                         <div className="flex justify-end items-center gap-1 pt-2 border-t">
                                             <span className="text-xs text-muted-foreground mr-auto">Helpful?</span>
+                                            {selectedRank.sourceDocs.some(d => myRankIds.includes(d.docId) && d.isRankSubmission) && (
+                                                <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => handleDeleteRank(selectedRank)}>
+                                                    <Trash2 className="h-4 w-4" />
+                                                </Button>
+                                            )}
                                             <Button variant="ghost" size="icon" className='h-7 w-7' onClick={() => handleVote(selectedRank, 'up')}><ThumbsUp className="h-4 w-4 text-green-500" /></Button>
                                             <Button variant="ghost" size="icon" className='h-7 w-7' onClick={() => handleVote(selectedRank, 'down')}><ThumbsDown className="h-4 w-4 text-red-500" /></Button>
                                         </div>
@@ -432,6 +473,11 @@ const RankFinder = () => {
                                             {rank.distance !== null && (<p className="text-sm text-muted-foreground">Approx. {(rank.distance / 1000).toFixed(1)} km away</p>)}
                                         </div>
                                         <div className="flex items-center gap-2">
+                                            {rank.sourceDocs.some(d => myRankIds.includes(d.docId) && d.isRankSubmission) && (
+                                                <Button size="sm" variant="destructive" onClick={() => handleDeleteRank(rank)}>
+                                                    <Trash2 className="mr-2 h-4 w-4" /> Delete
+                                                </Button>
+                                            )}
                                             <Button size="sm" onClick={() => { setViewMode('map'); setSelectedRank(rank); if(map) { map.panTo({ lat: rank.lat, lng: rank.lng }); map.setZoom(16); window.scrollTo({ top: 0, behavior: 'smooth' }); } }}><MapIcon className="mr-2 h-4 w-4" /> View</Button>
                                         </div>
                                     </CardContent>

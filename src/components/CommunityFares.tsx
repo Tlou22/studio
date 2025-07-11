@@ -413,7 +413,7 @@ const CommunityFares = () => {
           )}
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              <fieldset disabled={isSubmitting} className="space-y-6">
+              <fieldset className="space-y-6">
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <FormField control={form.control} name="from" render={({ field }) => (

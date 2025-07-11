@@ -403,7 +403,7 @@ const RankFinder = () => {
                                 <DialogHeader><DialogTitle>Submit a New Taxi Rank</DialogTitle><DialogDescription>Help others by adding a new rank. Provide a name and pin its location on the map.</DialogDescription></DialogHeader>
                                 <Form {...form}>
                                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                                        <fieldset disabled={isSubmitting} className="space-y-4">
+                                        <fieldset className="space-y-4">
                                             <FormField control={form.control} name="name" render={({ field }) => (<FormItem><FormLabel>Rank Name</FormLabel><FormControl><Input placeholder="e.g., Bree Street Rank" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                             <div className="flex items-center space-x-4">
                                                 <Dialog open={isSubmitMapOpen} onOpenChange={setIsSubmitMapOpen}>

@@ -299,7 +299,7 @@ const Mancala = () => {
     
     useEffect(() => {
         handleSowRef.current = handleSow;
-    }, [handleSow]);
+    }, [handleSow, getCpuMove, checkAndEndGame]);
 
     const handlePitClick = async (pitIndex: number) => {
         if (isAnimating || isGameOver || currentPlayer !== 0 || board[pitIndex] === 0) return;
@@ -314,10 +314,7 @@ const Mancala = () => {
     };
 
     const resetGame = (fullReset = false) => {
-        const newBoard = Array(14).fill(INITIAL_STONES);
-        newBoard[PLAYER_1_STORE] = 0;
-        newBoard[PLAYER_2_STORE] = 0;
-        setBoard(newBoard);
+        setBoard(INITIAL_BOARD);
         setCurrentPlayer(0);
         setMessage("Your Turn");
         setIsGameOver(false);
@@ -354,6 +351,23 @@ const Mancala = () => {
         );
     };
     
+    const renderStore = (player: Player) => {
+        const storeIndex = player === 0 ? PLAYER_1_STORE : PLAYER_2_STORE;
+        const stones = board[storeIndex];
+        return (
+            <div className={cn(
+                "relative col-span-1 row-span-2 bg-yellow-800/70 rounded-lg shadow-inner flex items-center justify-center p-2",
+                 highlightedPit === storeIndex && "ring-4 ring-offset-2 ring-offset-yellow-600 ring-white/80"
+            )}>
+                 <AnimatePresence>
+                    {Array.from({ length: stones }).map((_, i) => (
+                        <Stone key={`${storeIndex}-${i}`} index={i} color={stoneColors[i % stoneColors.length]} />
+                    ))}
+                </AnimatePresence>
+            </div>
+        )
+    }
+
     if (showRotateOverlay) {
         return (
             <div className="fixed inset-0 bg-background/90 z-50 flex flex-col items-center justify-center text-center p-4">
@@ -383,8 +397,8 @@ const Mancala = () => {
             </AlertDialog>
             
             <div className="w-full max-w-4xl flex justify-between items-center px-2">
-                <div className="flex items-center gap-2 text-lg font-bold text-slate-700 dark:text-slate-200">
-                    <Cpu className="h-6 w-6" /> <span>Computer ({scores.cpu} wins)</span>
+                <div className="flex items-center gap-2 text-lg font-bold text-slate-700 dark:text-slate-200 w-40">
+                    <Cpu className="h-6 w-6" /> <span>CPU: {board[PLAYER_2_STORE]}</span>
                 </div>
                  <div className="flex items-center gap-2">
                     <Button onClick={toggleFullscreen} variant="ghost" size="icon" className="rounded-full h-10 w-10 bg-blue-400 hover:bg-blue-500 text-white border-2 border-white/50 shadow-lg">
@@ -395,53 +409,34 @@ const Mancala = () => {
                         <RotateCw />
                     </Button>
                 </div>
-            </div>
-
-            <div className="w-full max-w-4xl grid grid-cols-8 gap-2 md:gap-4 items-center">
-                <div className="col-start-2 col-span-6 grid grid-cols-6 gap-2 md:gap-4">
-                    {board.slice(7, 13).reverse().map((s, i) => <PitIndicator key={i} count={s} isHighlighted={highlightedPit === (12-i)} />)}
-                </div>
-            </div>
-
-            <div className="relative w-full max-w-4xl p-2 md:p-4 bg-yellow-600 border-4 border-yellow-800/50 rounded-2xl shadow-lg grid grid-cols-8 gap-2 md:gap-4 items-center">
-                <div className="flex flex-col items-center justify-start gap-1 h-full">
-                    <div className="font-bold text-slate-800 flex items-center gap-1 text-sm"><Cpu className="h-4 w-4" /> CPU</div>
-                    <div className="w-full flex-grow">
-                        <PitIndicator count={board[PLAYER_2_STORE]} isStore={true} isHighlighted={highlightedPit === PLAYER_2_STORE} />
-                    </div>
-                </div>
-                
-                <div className="col-span-6 grid grid-cols-6 gap-2 md:gap-4">
-                    {board.slice(7, 13).reverse().map((_, i) => renderPit(12 - i, true))}
-                    {board.slice(0, 6).map((_, i) => renderPit(i, false))}
-                </div>
-
-                <div className="flex flex-col items-center justify-start gap-1 h-full">
-                    <div className="font-bold text-slate-800 flex items-center gap-1 text-sm"><User className="h-4 w-4" /> You</div>
-                    <div className="w-full flex-grow">
-                        <PitIndicator count={board[PLAYER_1_STORE]} isStore={true} isHighlighted={highlightedPit === PLAYER_1_STORE} />
-                    </div>
-                </div>
-            </div>
-
-            <div className="w-full max-w-4xl grid grid-cols-8 gap-2 md:gap-4 items-center">
-                 <div className="col-start-2 col-span-6 grid grid-cols-6 gap-2 md:gap-4">
-                    {board.slice(0, 6).map((s, i) => <PitIndicator key={i} count={s} isHighlighted={highlightedPit === i} />)}
-                </div>
-            </div>
-
-            <div className="w-full max-w-4xl flex justify-between items-center px-2">
-                <div className="flex items-center gap-2 text-lg font-bold text-slate-700 dark:text-slate-200">
-                    <User className="h-6 w-6" /> <span>You ({scores.player1} wins)</span>
-                </div>
-                <div className="h-10 flex items-center min-w-[120px] justify-center">
+                 <div className="h-10 flex items-center min-w-[120px] justify-center w-40">
                     <p className="text-xl font-bold text-center text-slate-700 dark:text-slate-200 transition-all">
                         {message}
                     </p>
                 </div>
+            </div>
+
+            <div className="relative w-full max-w-4xl p-2 md:p-4 bg-yellow-600 border-4 border-yellow-800/50 rounded-2xl shadow-lg grid grid-cols-8 gap-2 md:gap-4 items-center">
+                {renderStore(1)}
+                
+                <div className="col-span-6 grid grid-rows-2 grid-cols-6 gap-2 md:gap-4">
+                    {board.slice(7, 13).reverse().map((_, i) => renderPit(12 - i, true))}
+                    {board.slice(0, 6).map((_, i) => renderPit(i, false))}
+                </div>
+
+                {renderStore(0)}
+            </div>
+
+            <div className="w-full max-w-4xl flex justify-between items-center px-2">
+                <div className="flex items-center gap-2 text-lg font-bold text-slate-700 dark:text-slate-200 w-40">
+                    <User className="h-6 w-6" /> <span>You: {board[PLAYER_1_STORE]}</span>
+                </div>
+                 <div className="w-40 text-center">
+                   <p className="text-sm text-slate-600 dark:text-slate-400">Wins: {scores.player1} (You) - {scores.cpu} (CPU)</p>
+                </div>
                  <div className="w-40 text-right">
                     <Button onClick={() => resetGame(true)} variant="link" className="text-slate-600 dark:text-slate-400">
-                        Reset Scoreboard
+                        Reset Score
                     </Button>
                 </div>
             </div>
@@ -450,5 +445,3 @@ const Mancala = () => {
 };
 
 export default Mancala;
-
-    

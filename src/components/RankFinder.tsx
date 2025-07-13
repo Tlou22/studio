@@ -13,12 +13,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight, LocateFixed, Map as MapIcon, List, Search, Route, ThumbsUp, ThumbsDown, Trash2 } from 'lucide-react';
+import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight, LocateFixed, Map as MapIcon, List, Search, Route, ThumbsUp, ThumbsDown, Trash2, CheckCircle, Star } from 'lucide-react';
 import { useSettings } from '@/context/SettingsContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import dynamic from 'next/dynamic';
-import { getDistance } from '@/lib/utils';
+import { getDistance, cn } from '@/lib/utils';
 import { useGoogleMapsApi } from '@/context/GoogleMapsApiContext';
 import { Separator } from './ui/separator';
 
@@ -28,6 +28,8 @@ const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffM
 });
 
 const MY_RANKS_KEY = 'my_submitted_ranks';
+const DISCOVERED_RANKS_KEY = 'discovered_taxi_ranks';
+const DISCOVERY_RADIUS_METERS = 50;
 
 interface Rank {
   id: string; // Composite key of lat,lng
@@ -75,6 +77,8 @@ const RankFinder = () => {
     const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
     const [fetchError, setFetchError] = useState<string | null>(null);
     const [myRankIds, setMyRankIds] = useState<string[]>([]);
+    const [discoveredRanks, setDiscoveredRanks] = useState<Set<string>>(new Set());
+
 
     const { toast } = useToast();
     const { currencySymbol } = useSettings();
@@ -87,12 +91,14 @@ const RankFinder = () => {
 
     useEffect(() => {
         try {
-            const storedIds = localStorage.getItem(MY_RANKS_KEY);
-            if (storedIds) {
-                setMyRankIds(JSON.parse(storedIds));
-            }
+            const storedRankIds = localStorage.getItem(MY_RANKS_KEY);
+            if (storedRankIds) setMyRankIds(JSON.parse(storedRankIds));
+
+            const storedDiscoveredIds = localStorage.getItem(DISCOVERED_RANKS_KEY);
+            if(storedDiscoveredIds) setDiscoveredRanks(new Set(JSON.parse(storedDiscoveredIds)));
+
         } catch (error) {
-            console.error("Failed to load rank IDs from local storage", error);
+            console.error("Failed to load IDs from local storage", error);
         }
         const timeoutId = setTimeout(() => setIsMounted(true), 100);
         return () => clearTimeout(timeoutId);
@@ -211,6 +217,19 @@ const RankFinder = () => {
         );
     }, [toast]);
     
+    const handleDiscoverRank = (rank: Rank) => {
+        const newDiscovered = new Set(discoveredRanks);
+        newDiscovered.add(rank.id);
+        setDiscoveredRanks(newDiscovered);
+        localStorage.setItem(DISCOVERED_RANKS_KEY, JSON.stringify(Array.from(newDiscovered)));
+        toast({
+            variant: "success",
+            title: "Rank Discovered!",
+            description: `You've discovered ${rank.name}. Keep exploring!`,
+        });
+        if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
+    };
+
     const handleFindRoute = () => {
         if (!destination.trim() || !userLocation) {
             toast({ title: "Information Missing", description: "Please enter a destination and ensure location services are enabled.", variant: "destructive" });
@@ -241,11 +260,6 @@ const RankFinder = () => {
         }, 500);
     };
 
-    const mapRanks = useMemo(() => {
-        if (!userLocation) return [];
-        return ranks.filter(rank => getDistance(userLocation.lat, userLocation.lng, rank.lat, rank.lng) <= 15000);
-    }, [ranks, userLocation]);
-
     const listRanks = useMemo(() => {
         const ranksWithDistance = ranks.map(rank => ({
             ...rank,
@@ -253,33 +267,8 @@ const RankFinder = () => {
         }));
 
         return ranksWithDistance
-            .filter(rank => rank.distance !== null && rank.distance <= 15000)
-            .sort((a, b) => a.distance! - b.distance!);
+            .sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
     }, [ranks, userLocation]);
-
-    const handleVote = async (rank: Rank, type: 'up' | 'down') => {
-        if (!db) {
-          toast({ title: "Feature Unavailable", description: "Voting is disabled.", variant: "destructive" });
-          return;
-        }
-        const targetDoc = rank.sourceDocs.sort((a, b) => b.score - a.score)[0];
-        if (!targetDoc) return;
-        const rankRef = doc(db, "communityFares", targetDoc.docId);
-        try {
-          await runTransaction(db, async (transaction) => {
-            const fareDoc = await transaction.get(rankRef);
-            if (!fareDoc.exists()) throw new Error("Document does not exist!");
-            const data = fareDoc.data();
-            const upvotes = type === 'up' ? (data.upvotes || 0) + 1 : data.upvotes || 0;
-            const downvotes = type === 'down' ? (data.downvotes || 0) + 1 : data.downvotes || 0;
-            transaction.update(rankRef, { upvotes, downvotes, score: upvotes - downvotes });
-          });
-          fetchRanks();
-        } catch (error) {
-          console.error("Error voting:", error);
-          toast({ title: "Error", description: "Could not register vote.", variant: "destructive" });
-        }
-    };
 
     const handleDeleteRank = async (rank: Rank) => {
         if (!db) return;
@@ -386,9 +375,20 @@ const RankFinder = () => {
             );
         }
 
+        const getRankStatus = (rank: Rank): { status: 'discovered' | 'inRange' | 'undiscovered', distance: number | null } => {
+            if (discoveredRanks.has(rank.id)) return { status: 'discovered', distance: null };
+            if (userLocation) {
+                const distance = getDistance(userLocation.lat, userLocation.lng, rank.lat, rank.lng);
+                if (distance <= DISCOVERY_RADIUS_METERS) return { status: 'inRange', distance };
+                return { status: 'undiscovered', distance };
+            }
+            return { status: 'undiscovered', distance: null };
+        };
+
         return (
             <>
-                 <div className="flex justify-end mb-4">
+                 <div className="flex justify-between items-center mb-4">
+                    <p className="text-sm text-muted-foreground">Discovered Ranks: {discoveredRanks.size} / {ranks.length}</p>
                     <div className="flex items-center gap-1 rounded-md bg-muted p-1">
                         <Button variant={viewMode === 'map' ? 'secondary' : 'ghost'} size="sm" onClick={() => setViewMode('map')} className="h-8 px-3"><MapIcon className="mr-2 h-4 w-4" />Map</Button>
                         <Button variant={viewMode === 'list' ? 'secondary' : 'ghost'} size="sm" onClick={() => setViewMode('list')} className="h-8 px-3"><List className="mr-2 h-4 w-4" />List</Button>
@@ -405,37 +405,64 @@ const RankFinder = () => {
                             options={{ streetViewControl: false, mapTypeControl: false, fullscreenControl: false }}
                         >
                             {userLocation && <Marker position={userLocation} icon={{ url: '/assets/user_location_dot.svg', scaledSize: new window.google.maps.Size(30, 30) }} title="Your Location" />}
-                            {mapRanks.map((rank) => (
-                                <Marker key={rank.id} position={{ lat: rank.lat, lng: rank.lng }} onClick={() => setSelectedRank(rank)} icon={{ url: '/assets/taxi_rank_pin.svg', scaledSize: new window.google.maps.Size(40, 40) }} title={rank.name}/>
-                            ))}
+                            {ranks.map((rank) => {
+                                const { status } = getRankStatus(rank);
+                                const isDiscovered = status === 'discovered';
+                                const isInRange = status === 'inRange';
+                                return (
+                                    <Marker 
+                                        key={rank.id} 
+                                        position={{ lat: rank.lat, lng: rank.lng }} 
+                                        onClick={() => setSelectedRank(rank)} 
+                                        icon={{ url: '/assets/taxi_rank_pin.svg', scaledSize: new window.google.maps.Size(40, 40) }}
+                                        opacity={isDiscovered || isInRange ? 1.0 : 0.4}
+                                        animation={isInRange ? window.google.maps.Animation.BOUNCE : undefined}
+                                        title={rank.name}
+                                    />
+                                );
+                            })}
                             {selectedRank && (
                                 <InfoWindow position={{ lat: selectedRank.lat, lng: selectedRank.lng }} onCloseClick={() => setSelectedRank(null)}>
                                     <div className="p-2 max-w-xs space-y-2">
                                         <div className="flex justify-between items-start">
                                             <h4 className="font-bold text-md text-primary pr-2">{selectedRank.name}</h4>
+                                             {getRankStatus(selectedRank).status === 'discovered' && <CheckCircle className="h-5 w-5 text-green-500" />}
                                         </div>
-                                        {selectedRank.routes.length > 0 ? (
-                                            <div className="mt-2"><p className="text-sm font-semibold text-muted-foreground">Known Routes:</p><ul className="list-disc list-inside mt-1 text-sm max-h-24 overflow-y-auto">{selectedRank.routes.map((route, i) => <li key={i}>{route.to} ({currencySymbol}{route.fare.toFixed(2)})</li>)}</ul></div>
-                                        ) : <p className="text-sm text-muted-foreground mt-2">No specific routes submitted yet.</p>}
+
+                                        {(() => {
+                                            const { status } = getRankStatus(selectedRank);
+                                            if (status === 'inRange') {
+                                                return <Button className="w-full bg-green-600 hover:bg-green-700" onClick={() => handleDiscoverRank(selectedRank)}><Star className="mr-2 h-4 w-4"/>Discover Rank</Button>
+                                            }
+                                            if (status === 'discovered') {
+                                                if(selectedRank.routes.length > 0) {
+                                                    return <div className="mt-2"><p className="text-sm font-semibold text-muted-foreground">Known Routes:</p><ul className="list-disc list-inside mt-1 text-sm max-h-24 overflow-y-auto">{selectedRank.routes.map((route, i) => <li key={i}>{route.to} ({currencySymbol}{route.fare.toFixed(2)})</li>)}</ul></div>
+                                                } else {
+                                                    return <p className="text-sm text-muted-foreground mt-2">No specific routes submitted yet.</p>
+                                                }
+                                            }
+                                            return <p className="text-sm text-muted-foreground">Get closer to discover this rank!</p>
+                                        })()}
+
                                         <Button asChild size="sm" variant="outline" className="w-full"><a href={`https://maps.google.com/?q=${selectedRank.lat},${selectedRank.lng}`} target="_blank" rel="noopener noreferrer"><ArrowUpRight className="mr-2 h-4 w-4" /> View in Maps</a></Button>
-                                        <div className="flex justify-end items-center gap-1 pt-2 border-t">
-                                            <span className="text-xs text-muted-foreground mr-auto">Helpful?</span>
-                                            {selectedRank.sourceDocs.some(d => myRankIds.includes(d.docId) && d.isRankSubmission) && (
-                                                <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => handleDeleteRank(selectedRank)}>
-                                                    <Trash2 className="h-4 w-4" />
-                                                </Button>
-                                            )}
-                                            <Button variant="ghost" size="icon" className='h-7 w-7' onClick={() => handleVote(selectedRank, 'up')}><ThumbsUp className="h-4 w-4 text-green-500" /></Button>
-                                            <Button variant="ghost" size="icon" className='h-7 w-7' onClick={() => handleVote(selectedRank, 'down')}><ThumbsDown className="h-4 w-4 text-red-500" /></Button>
-                                        </div>
+                                        
+                                        {getRankStatus(selectedRank).status === 'discovered' && (
+                                            <div className="flex justify-end items-center gap-1 pt-2 border-t">
+                                                <span className="text-xs text-muted-foreground mr-auto">Helpful?</span>
+                                                {selectedRank.sourceDocs.some(d => myRankIds.includes(d.docId) && d.isRankSubmission) && (
+                                                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => handleDeleteRank(selectedRank)}>
+                                                        <Trash2 className="h-4 w-4" />
+                                                    </Button>
+                                                )}
+                                                <Button variant="ghost" size="icon" className='h-7 w-7'><ThumbsUp className="h-4 w-4 text-green-500" /></Button>
+                                                <Button variant="ghost" size="icon" className='h-7 w-7'><ThumbsDown className="h-4 w-4 text-red-500" /></Button>
+                                            </div>
+                                        )}
                                     </div>
                                 </InfoWindow>
                             )}
                         </GoogleMap>
 
-                        {!isLoading && userLocation && mapRanks.length === 0 && (
-                            <div className="absolute top-4 left-1/2 -translate-x-1/2 z-10 bg-background/80 backdrop-blur-sm p-3 rounded-lg shadow-md text-center"><p className="text-sm font-semibold">No ranks found within 15km.</p><p className="text-xs text-muted-foreground">Try submitting one to help!</p></div>
-                        )}
                         <Button className="absolute bottom-4 left-4 z-10 shadow-lg" size="icon" onClick={reCenterMap} disabled={!userLocation}><LocateFixed className="h-5 w-5" /><span className="sr-only">Center on me</span></Button>
 
                         <Dialog open={isSubmitDialogOpen} onOpenChange={(isOpen) => { setIsSubmitDialogOpen(isOpen); if (!isOpen) { form.reset({ name: '' }); setPinnedLocation(null); } }}>
@@ -464,28 +491,27 @@ const RankFinder = () => {
                     </div>
                 ) : (
                     <div className="space-y-3 max-h-[65vh] overflow-y-auto pr-3">
-                        {listRanks.length > 0 ? (
-                            listRanks.map(rank => (
-                                <Card key={rank.id}>
+                        {listRanks.map(rank => {
+                            const { status, distance } = getRankStatus(rank);
+                            const isDiscovered = status === 'discovered';
+                            const isInRange = status === 'inRange';
+                            return (
+                                <Card key={rank.id} className={cn(!isDiscovered && !isInRange && "bg-muted text-muted-foreground", isInRange && "border-primary")}>
                                     <CardContent className="p-4 flex items-center justify-between">
                                         <div>
-                                            <h4 className="font-bold">{rank.name}</h4>
-                                            {rank.distance !== null && (<p className="text-sm text-muted-foreground">Approx. {(rank.distance / 1000).toFixed(1)} km away</p>)}
+                                            <h4 className={cn("font-bold", isDiscovered && "text-primary")}>{rank.name}</h4>
+                                            {distance !== null && !isDiscovered && (
+                                                <p className="text-sm">{isInRange ? "In range!" : `Approx. ${(distance / 1000).toFixed(1)} km away`}</p>
+                                            )}
                                         </div>
                                         <div className="flex items-center gap-2">
-                                            {rank.sourceDocs.some(d => myRankIds.includes(d.docId) && d.isRankSubmission) && (
-                                                <Button size="sm" variant="destructive" onClick={() => handleDeleteRank(rank)}>
-                                                    <Trash2 className="mr-2 h-4 w-4" /> Delete
-                                                </Button>
-                                            )}
-                                            <Button size="sm" onClick={() => { setViewMode('map'); setSelectedRank(rank); if(map) { map.panTo({ lat: rank.lat, lng: rank.lng }); map.setZoom(16); window.scrollTo({ top: 0, behavior: 'smooth' }); } }}><MapIcon className="mr-2 h-4 w-4" /> View</Button>
+                                            {isInRange && <Button size="sm" onClick={() => handleDiscoverRank(rank)}><Star className="mr-2 h-4 w-4"/>Discover</Button>}
+                                            {isDiscovered && <Button size="sm" onClick={() => { setViewMode('map'); setSelectedRank(rank); if(map) { map.panTo({ lat: rank.lat, lng: rank.lng }); map.setZoom(16); window.scrollTo({ top: 0, behavior: 'smooth' }); } }}><MapIcon className="mr-2 h-4 w-4" /> View</Button>}
                                         </div>
                                     </CardContent>
                                 </Card>
-                            ))
-                        ) : (
-                            <div className="text-center text-muted-foreground py-10"><p>No nearby ranks found within 15km.</p></div>
-                        )}
+                            );
+                        })}
                     </div>
                 )}
             </>
@@ -495,7 +521,7 @@ const RankFinder = () => {
     return (
         <div className="flex flex-col h-full w-full space-y-4">
              <Card>
-                <CardHeader><CardTitle className="flex items-center gap-2"><Route /> Find a Route</CardTitle><CardDescription>Enter your destination to find the nearest rank and fare.</CardDescription></CardHeader>
+                <CardHeader><CardTitle className="flex items-center gap-2"><Route /> Find a Route</CardTitle><CardDescription>Enter your destination to find the nearest *discovered* rank and fare.</CardDescription></CardHeader>
                 <CardContent>
                     <div className="flex gap-2">
                         <Input placeholder="e.g., Sandton" value={destination} onChange={(e) => setDestination(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleFindRoute()} disabled={isSearching || !userLocation}/>
@@ -510,7 +536,7 @@ const RankFinder = () => {
                     <CardHeader><CardTitle className="text-lg">Route Suggestion</CardTitle></CardHeader>
                     <CardContent>
                         {searchResult === 'not_found' ? (
-                            <p className="text-muted-foreground">No ranks found with a route to "{destination}". Try checking the spelling or submitting a new fare.</p>
+                            <p className="text-muted-foreground">No discovered ranks found with a route to "{destination}". Discover more ranks to improve search.</p>
                         ) : (
                             <div className="space-y-3">
                                 <div className="flex justify-between"><span className="text-muted-foreground">Go to:</span><span className="font-bold">{searchResult.rank.name}</span></div>
@@ -531,3 +557,5 @@ const RankFinder = () => {
 };
 
 export default RankFinder;
+
+    

@@ -557,5 +557,3 @@ const RankFinder = () => {
 };
 
 export default RankFinder;
-
-    

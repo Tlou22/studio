@@ -37,7 +37,7 @@ export default function Home() {
       {
         href: "/rank-finder",
         title: "Rank Finder",
-        description: "Find nearby taxi ranks on an interactive map.",
+        description: "Discover nearby taxi ranks on an interactive map.",
         icon: <Search className="w-8 h-8 text-primary" />,
       },
        {

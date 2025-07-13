@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight, LocateFixed, Map as MapIcon, List, Search, Route, ThumbsUp, ThumbsDown, Trash2, CheckCircle, Star } from 'lucide-react';
+import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight, LocateFixed, Map as MapIcon, List, Search, Route, ThumbsUp, ThumbsDown, Trash2, CheckCircle, Star, Camera } from 'lucide-react';
 import { useSettings } from '@/context/SettingsContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -21,6 +21,7 @@ import dynamic from 'next/dynamic';
 import { getDistance, cn } from '@/lib/utils';
 import { useGoogleMapsApi } from '@/context/GoogleMapsApiContext';
 import { Separator } from './ui/separator';
+import Link from 'next/link';
 
 const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffMapPicker'), {
     ssr: false,
@@ -277,6 +278,12 @@ const RankFinder = () => {
             toast({ title: "Cannot Delete", description: "This rank is consolidated from fare data and cannot be deleted directly.", variant: "destructive" });
             return;
         }
+
+        const isOwner = myRankIds.includes(rankSubmissionDoc.docId);
+        if (!isOwner) {
+             toast({ title: "Cannot Delete", description: "You can only delete ranks you have submitted.", variant: "destructive" });
+            return;
+        }
         
         try {
             await deleteDoc(doc(db, "communityFares", rankSubmissionDoc.docId));
@@ -444,7 +451,12 @@ const RankFinder = () => {
                                             return <p className="text-sm text-muted-foreground">Get closer to discover this rank!</p>
                                         })()}
 
-                                        <Button asChild size="sm" variant="outline" className="w-full"><a href={`https://maps.google.com/?q=${selectedRank.lat},${selectedRank.lng}`} target="_blank" rel="noopener noreferrer"><ArrowUpRight className="mr-2 h-4 w-4" /> View in Maps</a></Button>
+                                        <div className="flex gap-2 w-full">
+                                            <Button asChild size="sm" variant="outline" className="flex-1"><a href={`https://maps.google.com/?q=${selectedRank.lat},${selectedRank.lng}`} target="_blank" rel="noopener noreferrer"><ArrowUpRight className="mr-2 h-4 w-4" />View</a></Button>
+                                            {getRankStatus(selectedRank).status === 'discovered' && (
+                                                <Button asChild size="sm" variant="outline" className="flex-1"><Link href={`/ar-view?name=${encodeURIComponent(selectedRank.name)}`}><Camera className="mr-2 h-4 w-4" />AR View</Link></Button>
+                                            )}
+                                        </div>
                                         
                                         {getRankStatus(selectedRank).status === 'discovered' && (
                                             <div className="flex justify-end items-center gap-1 pt-2 border-t">

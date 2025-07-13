@@ -65,6 +65,32 @@ const formSchema = z.object({
     name: z.string().min(2, 'Please enter a rank name.'),
 });
 
+const userAvatarSvg = `
+  <svg width="50" height="50" viewBox="0 0 50 50" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <g filter="url(#filter0_d_1_1)">
+      <circle cx="25" cy="21" r="18" fill="rgba(45, 156, 219, 0.2)"/>
+      <g>
+        <path d="M25 32C28.3137 32 31 29.3137 31 26C31 22.6863 28.3137 20 25 20C21.6863 20 19 22.6863 19 26C19 29.3137 21.6863 32 25 32Z" fill="#2D9CDB"/>
+        <path d="M25 21C26.6569 21 28 19.6569 28 18C28 16.3431 26.6569 15 25 15C23.3431 15 22 16.3431 22 18C22 19.6569 23.3431 21 25 21Z" fill="#2D9CDB"/>
+      </g>
+    </g>
+    <defs>
+      <filter id="filter0_d_1_1" x="0" y="0" width="50" height="50" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+        <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+        <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+        <feOffset dy="4"/>
+        <feGaussianBlur stdDeviation="3.5"/>
+        <feComposite in2="hardAlpha" operator="out"/>
+        <feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.25 0"/>
+        <feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_1_1"/>
+        <feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_1_1" result="shape"/>
+      </filter>
+    </defs>
+  </svg>
+`;
+
+const userAvatarDataUri = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(userAvatarSvg)}`;
+
 const RankFinder = () => {
     const { isLoaded, loadError } = useGoogleMapsApi();
     const [isMounted, setIsMounted] = useState(false);
@@ -443,7 +469,7 @@ const RankFinder = () => {
                             onLoad={onMapLoad}
                             options={{ streetViewControl: false, mapTypeControl: false, fullscreenControl: false }}
                         >
-                            {userLocation && <Marker position={userLocation} icon={{ url: '/assets/user_location_dot.svg', scaledSize: new window.google.maps.Size(30, 30) }} title="Your Location" />}
+                            {userLocation && <Marker position={userLocation} icon={{ url: userAvatarDataUri, anchor: new window.google.maps.Point(25, 25) }} title="Your Location" />}
                             {ranks.map((rank) => {
                                 const { status } = getRankStatus(rank);
                                 const isDiscovered = status === 'discovered';

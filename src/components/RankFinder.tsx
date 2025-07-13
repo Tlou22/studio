@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight, LocateFixed, Map as MapIcon, List, Search, Route, ThumbsUp, ThumbsDown, Trash2, CheckCircle, Star, Camera } from 'lucide-react';
+import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight, LocateFixed, Map as MapIcon, List, Search, Route, ThumbsUp, ThumbsDown, Trash2, CheckCircle, Star, Camera, Check } from 'lucide-react';
 import { useSettings } from '@/context/SettingsContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -22,6 +22,7 @@ import { getDistance, cn } from '@/lib/utils';
 import { useGoogleMapsApi } from '@/context/GoogleMapsApiContext';
 import { Separator } from './ui/separator';
 import Link from 'next/link';
+import type { Quest } from './Quests';
 
 const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffMapPicker'), {
     ssr: false,
@@ -30,7 +31,16 @@ const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffM
 
 const MY_RANKS_KEY = 'my_submitted_ranks';
 const DISCOVERED_RANKS_KEY = 'discovered_taxi_ranks';
+const QUEST_STATUS_KEY = 'quest_status';
 const DISCOVERY_RADIUS_METERS = 50;
+
+// Re-defining sample quests here to avoid circular dependency. In a real app, this would come from a shared source/API.
+const allQuests: Quest[] = [
+    { id: 'quest1', from: 'Rosebank', to: 'Sandton', xp: 100, description: 'Travel the popular commuter route from Rosebank to Sandton.' },
+    { id: 'quest2', from: 'Bree Street Rank', to: 'Fourways Mall', xp: 150, description: 'Take a trip from the bustling Bree Street Rank to the Fourways shopping district.' },
+    { id: 'quest3', from: 'Centurion', to: 'Pretoria CBD', xp: 120, description: 'Journey from the suburban hub of Centurion to the heart of the capital.' },
+    { id: 'quest4', from: 'Mamelodi', to: 'Menlyn', xp: 80, description: 'A classic trip from Mamelodi to the Menlyn shopping centre.' },
+];
 
 interface Rank {
   id: string; // Composite key of lat,lng
@@ -79,6 +89,7 @@ const RankFinder = () => {
     const [fetchError, setFetchError] = useState<string | null>(null);
     const [myRankIds, setMyRankIds] = useState<string[]>([]);
     const [discoveredRanks, setDiscoveredRanks] = useState<Set<string>>(new Set());
+    const [completedQuests, setCompletedQuests] = useState<Set<string>>(new Set());
 
 
     const { toast } = useToast();
@@ -97,6 +108,9 @@ const RankFinder = () => {
 
             const storedDiscoveredIds = localStorage.getItem(DISCOVERED_RANKS_KEY);
             if(storedDiscoveredIds) setDiscoveredRanks(new Set(JSON.parse(storedDiscoveredIds)));
+
+            const storedQuestStatus = localStorage.getItem(QUEST_STATUS_KEY);
+            if(storedQuestStatus) setCompletedQuests(new Set(JSON.parse(storedQuestStatus)));
 
         } catch (error) {
             console.error("Failed to load IDs from local storage", error);
@@ -231,6 +245,19 @@ const RankFinder = () => {
         if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
     };
 
+    const handleCompleteQuest = (quest: Quest) => {
+        const newCompleted = new Set(completedQuests);
+        newCompleted.add(quest.id);
+        setCompletedQuests(newCompleted);
+        localStorage.setItem(QUEST_STATUS_KEY, JSON.stringify(Array.from(newCompleted)));
+        toast({
+            variant: "success",
+            title: "Quest Completed!",
+            description: `You earned ${quest.xp} XP for traveling to ${quest.to}!`,
+        });
+         if (navigator.vibrate) navigator.vibrate([100, 50, 100, 50, 100]);
+    };
+
     const handleFindRoute = () => {
         if (!destination.trim() || !userLocation) {
             toast({ title: "Information Missing", description: "Please enter a destination and ensure location services are enabled.", variant: "destructive" });
@@ -280,8 +307,10 @@ const RankFinder = () => {
         }
 
         const isOwner = myRankIds.includes(rankSubmissionDoc.docId);
-        if (!isOwner) {
-             toast({ title: "Cannot Delete", description: "You can only delete ranks you have submitted.", variant: "destructive" });
+        const canDelete = rankSubmissionDoc.createdAt?.toDate && (Date.now() - rankSubmissionDoc.createdAt.toDate().getTime()) < 5 * 60 * 1000;
+        
+        if (!isOwner || !canDelete) {
+             toast({ title: "Cannot Delete", description: "You can only delete ranks you submitted within 5 minutes.", variant: "destructive" });
             return;
         }
         
@@ -295,7 +324,7 @@ const RankFinder = () => {
             setSelectedRank(null);
         } catch (error) {
             console.error("Error deleting rank:", error);
-            toast({ variant: "destructive", title: "Deletion Failed", description: "Could not delete the rank. The 5-minute window may have passed." });
+            toast({ variant: "destructive", title: "Deletion Failed", description: "Could not delete the rank." });
         }
     };
 
@@ -382,8 +411,11 @@ const RankFinder = () => {
             );
         }
 
-        const getRankStatus = (rank: Rank): { status: 'discovered' | 'inRange' | 'undiscovered', distance: number | null } => {
-            if (discoveredRanks.has(rank.id)) return { status: 'discovered', distance: null };
+        const getRankStatus = (rank: Rank): { status: 'discovered' | 'inRange' | 'undiscovered', distance: number | null, questToComplete?: Quest } => {
+            if (discoveredRanks.has(rank.id)) {
+                const quest = allQuests.find(q => !completedQuests.has(q.id) && q.to.toLowerCase() === rank.name.toLowerCase());
+                return { status: 'discovered', distance: null, questToComplete: quest };
+            }
             if (userLocation) {
                 const distance = getDistance(userLocation.lat, userLocation.lng, rank.lat, rank.lng);
                 if (distance <= DISCOVERY_RADIUS_METERS) return { status: 'inRange', distance };
@@ -437,11 +469,14 @@ const RankFinder = () => {
                                         </div>
 
                                         {(() => {
-                                            const { status } = getRankStatus(selectedRank);
+                                            const { status, questToComplete } = getRankStatus(selectedRank);
                                             if (status === 'inRange') {
                                                 return <Button className="w-full bg-green-600 hover:bg-green-700" onClick={() => handleDiscoverRank(selectedRank)}><Star className="mr-2 h-4 w-4"/>Discover Rank</Button>
                                             }
                                             if (status === 'discovered') {
+                                                if (questToComplete) {
+                                                     return <Button className="w-full bg-yellow-500 hover:bg-yellow-600 text-black" onClick={() => handleCompleteQuest(questToComplete)}><Check className="mr-2 h-4 w-4"/>Complete Quest (+{questToComplete.xp} XP)</Button>
+                                                }
                                                 if(selectedRank.routes.length > 0) {
                                                     return <div className="mt-2"><p className="text-sm font-semibold text-muted-foreground">Known Routes:</p><ul className="list-disc list-inside mt-1 text-sm max-h-24 overflow-y-auto">{selectedRank.routes.map((route, i) => <li key={i}>{route.to} ({currencySymbol}{route.fare.toFixed(2)})</li>)}</ul></div>
                                                 } else {
@@ -461,11 +496,21 @@ const RankFinder = () => {
                                         {getRankStatus(selectedRank).status === 'discovered' && (
                                             <div className="flex justify-end items-center gap-1 pt-2 border-t">
                                                 <span className="text-xs text-muted-foreground mr-auto">Helpful?</span>
-                                                {selectedRank.sourceDocs.some(d => myRankIds.includes(d.docId) && d.isRankSubmission) && (
-                                                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => handleDeleteRank(selectedRank)}>
-                                                        <Trash2 className="h-4 w-4" />
-                                                    </Button>
-                                                )}
+                                                {(() => {
+                                                    const rankSubmissionDoc = selectedRank.sourceDocs.find(d => d.isRankSubmission);
+                                                    if (rankSubmissionDoc) {
+                                                        const isOwner = myRankIds.includes(rankSubmissionDoc.docId);
+                                                        const canDelete = isOwner && rankSubmissionDoc.createdAt?.toDate && (Date.now() - rankSubmissionDoc.createdAt.toDate().getTime()) < 5 * 60 * 1000;
+                                                        if (canDelete) {
+                                                          return (
+                                                            <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => handleDeleteRank(selectedRank)}>
+                                                              <Trash2 className="h-4 w-4" />
+                                                            </Button>
+                                                          );
+                                                        }
+                                                    }
+                                                    return null;
+                                                })()}
                                                 <Button variant="ghost" size="icon" className='h-7 w-7'><ThumbsUp className="h-4 w-4 text-green-500" /></Button>
                                                 <Button variant="ghost" size="icon" className='h-7 w-7'><ThumbsDown className="h-4 w-4 text-red-500" /></Button>
                                             </div>
@@ -483,7 +528,7 @@ const RankFinder = () => {
                                 <DialogHeader><DialogTitle>Submit a New Taxi Rank</DialogTitle><DialogDescription>Help others by adding a new rank. Provide a name and pin its location on the map.</DialogDescription></DialogHeader>
                                 <Form {...form}>
                                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                                        <fieldset className="space-y-4">
+                                        <fieldset disabled={isSubmitting} className="space-y-4">
                                             <FormField control={form.control} name="name" render={({ field }) => (<FormItem><FormLabel>Rank Name</FormLabel><FormControl><Input placeholder="e.g., Bree Street Rank" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                             <div className="flex items-center space-x-4">
                                                 <Dialog open={isSubmitMapOpen} onOpenChange={setIsSubmitMapOpen}>
@@ -504,7 +549,7 @@ const RankFinder = () => {
                 ) : (
                     <div className="space-y-3 max-h-[65vh] overflow-y-auto pr-3">
                         {listRanks.map(rank => {
-                            const { status, distance } = getRankStatus(rank);
+                            const { status, distance, questToComplete } = getRankStatus(rank);
                             const isDiscovered = status === 'discovered';
                             const isInRange = status === 'inRange';
                             return (
@@ -518,7 +563,8 @@ const RankFinder = () => {
                                         </div>
                                         <div className="flex items-center gap-2">
                                             {isInRange && <Button size="sm" onClick={() => handleDiscoverRank(rank)}><Star className="mr-2 h-4 w-4"/>Discover</Button>}
-                                            {isDiscovered && <Button size="sm" onClick={() => { setViewMode('map'); setSelectedRank(rank); if(map) { map.panTo({ lat: rank.lat, lng: rank.lng }); map.setZoom(16); window.scrollTo({ top: 0, behavior: 'smooth' }); } }}><MapIcon className="mr-2 h-4 w-4" /> View</Button>}
+                                            {isDiscovered && questToComplete && <Button size="sm" className="bg-yellow-500 hover:bg-yellow-600 text-black" onClick={() => handleCompleteQuest(questToComplete)}><Check className="mr-2 h-4 w-4"/>Complete</Button>}
+                                            {isDiscovered && !questToComplete && <Button size="sm" onClick={() => { setViewMode('map'); setSelectedRank(rank); if(map) { map.panTo({ lat: rank.lat, lng: rank.lng }); map.setZoom(16); window.scrollTo({ top: 0, behavior: 'smooth' }); } }}><MapIcon className="mr-2 h-4 w-4" /> View</Button>}
                                         </div>
                                     </CardContent>
                                 </Card>
@@ -535,10 +581,10 @@ const RankFinder = () => {
              <Card>
                 <CardHeader><CardTitle className="flex items-center gap-2"><Route /> Find a Route</CardTitle><CardDescription>Enter your destination to find the nearest *discovered* rank and fare.</CardDescription></CardHeader>
                 <CardContent>
-                    <div className="flex gap-2">
-                        <Input placeholder="e.g., Sandton" value={destination} onChange={(e) => setDestination(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleFindRoute()} disabled={isSearching || !userLocation}/>
-                        <Button onClick={handleFindRoute} disabled={isSearching || !destination.trim() || !userLocation}>{isSearching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}<span className="hidden sm:inline ml-2">Find</span></Button>
-                    </div>
+                    <fieldset disabled={isSearching || !userLocation} className="flex gap-2">
+                        <Input placeholder="e.g., Sandton" value={destination} onChange={(e) => setDestination(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleFindRoute()} />
+                        <Button onClick={handleFindRoute} disabled={!destination.trim()}>{isSearching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}<span className="hidden sm:inline ml-2">Find</span></Button>
+                    </fieldset>
                     {!userLocation && <p className="text-xs text-destructive mt-2">Please enable location services to find a route.</p>}
                 </CardContent>
             </Card>

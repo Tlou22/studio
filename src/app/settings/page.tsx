@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useSettings, type Currency } from '@/context/SettingsContext';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -10,6 +10,7 @@ import Header from "@/components/Header";
 import { ArrowLeft, Settings as SettingsIcon, Moon, Sun } from "lucide-react";
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
+import { version } from '../../../package.json';
 
 export default function SettingsPage() {
   const { currency, setCurrency, currencySymbol, theme, toggleTheme } = useSettings();
@@ -124,6 +125,11 @@ export default function SettingsPage() {
                 </div>
               </div>
             </CardContent>
+            <CardFooter>
+                <p className="w-full text-center text-xs text-muted-foreground">
+                    App Version: {version}
+                </p>
+            </CardFooter>
           </Card>
         </div>
       </main>

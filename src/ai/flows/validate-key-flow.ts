@@ -6,7 +6,7 @@
  */
 
 import {ai} from '@/ai/genkit';
-import {googleAI} from '@genkit-ai/googleai';
+import { listModels } from '@genkit-ai/googleai';
 import {z} from 'zod';
 
 export const validateApiKeyFlow = ai.defineFlow(
@@ -28,7 +28,7 @@ export const validateApiKeyFlow = ai.defineFlow(
     }
     try {
       // A lightweight call to check if the API key is valid.
-      await googleAI().listModels();
+      await listModels();
       return {valid: true, message: 'API Key is valid.'};
     } catch (error: any) {
       console.error('API Key validation failed:', error);

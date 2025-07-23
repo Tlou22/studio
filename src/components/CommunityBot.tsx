@@ -75,7 +75,7 @@ export default function CommunityBot() {
     form.reset();
 
     try {
-      const botResponse = await askCommunityBot({ question: values.prompt });
+      const botResponse = await askCommunityBot(values.prompt);
       const botMessage: Message = { role: 'bot', content: botResponse };
       setMessages(prev => [...prev, botMessage]);
     } catch (error) {

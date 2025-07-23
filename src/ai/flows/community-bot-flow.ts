@@ -67,11 +67,13 @@ const searchRanksTool = ai.defineTool(
 );
 
 
+const communityBotInputSchema = z.object({ question: z.string() });
+
 // Define the prompt for the community bot
 const communityBotPrompt = ai.definePrompt({
     name: 'communityBotPrompt',
     model: googleAI.model('gemini-1.5-flash-latest'),
-    input: { schema: z.object({ question: z.string() }) },
+    input: { schema: communityBotInputSchema },
     output: { schema: z.string() },
     tools: [searchRanksTool],
     system: `You are an expert AI assistant for an app called TaxiWav. Your role is to be a friendly and helpful guide for the community.
@@ -105,15 +107,15 @@ const communityBotPrompt = ai.definePrompt({
 const communityBotFlow = ai.defineFlow(
   {
     name: 'communityBotFlow',
-    inputSchema: z.string(),
+    inputSchema: communityBotInputSchema,
     outputSchema: z.string(),
   },
-  async (prompt) => {
+  async (input) => {
     if (!isApiKeyConfigured()) {
         throw new Error("The AI features are not configured. Please set the GEMINI_API_KEY in your environment.");
     }
 
-    const { output } = await communityBotPrompt({ question: prompt });
+    const { output } = await communityBotPrompt(input);
 
     if (output === null || output === undefined) {
         return "I'm sorry, I couldn't generate a response. Please try again.";
@@ -125,5 +127,5 @@ const communityBotFlow = ai.defineFlow(
 
 // Export a wrapper function for the client to call
 export async function askCommunityBot(question: string): Promise<string> {
-    return await communityBotFlow(question);
+    return await communityBotFlow({ question });
 }

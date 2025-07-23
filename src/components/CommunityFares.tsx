@@ -84,6 +84,8 @@ const CommunityFares = () => {
   
   const [validationResult, setValidationResult] = useState<ValidateFareOutput | null>(null);
   const [isValidationDialogOpen, setIsValidationDialogOpen] = useState(false);
+  const [potentialDuplicate, setPotentialDuplicate] = useState<Fare | null>(null);
+  const [isDuplicateDialogOpen, setIsDuplicateDialogOpen] = useState(false);
 
 
   useEffect(() => {
@@ -225,6 +227,7 @@ const CommunityFares = () => {
   };
 
   const proceedWithSubmission = async (values: z.infer<typeof formSchema>) => {
+    setIsSubmitting(true);
     const trimmedFrom = values.from.trim();
     const trimmedTo = values.to.trim();
     const trimmedNotes = values.notes?.trim() || '';
@@ -261,25 +264,17 @@ const CommunityFares = () => {
       setIsSubmitting(false);
       setIsValidationDialogOpen(false);
       setValidationResult(null);
+      setIsDuplicateDialogOpen(false);
+      setPotentialDuplicate(null);
     }
   };
 
-
-  async function onSubmit(values: z.infer<typeof formSchema>) {
-    const trimmedFrom = values.from.trim();
-    const trimmedTo = values.to.trim();
-
-    if (trimmedFrom.toLowerCase() === trimmedTo.toLowerCase()) {
-        toast({ title: "Invalid Route", description: "Origin and destination cannot be the same.", variant: "destructive" });
-        return;
-    }
-
+  const runAIVerification = async (values: z.infer<typeof formSchema>) => {
     setIsSubmitting(true);
-
-    try {
+     try {
       const validation = await validateFareSubmission({
-        from: trimmedFrom,
-        to: trimmedTo,
+        from: values.from.trim(),
+        to: values.to.trim(),
         fare: values.fare,
         currencySymbol: currencySymbol,
       });
@@ -297,6 +292,37 @@ const CommunityFares = () => {
         // If validation fails, proceed with original submission to not block the user.
         await proceedWithSubmission(values);
     }
+  }
+
+
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    const trimmedFrom = values.from.trim().toLowerCase();
+    const trimmedTo = values.to.trim().toLowerCase();
+
+    if (trimmedFrom === trimmedTo) {
+        toast({ title: "Invalid Route", description: "Origin and destination cannot be the same.", variant: "destructive" });
+        return;
+    }
+
+    // Duplicate Detection Logic
+    const fareTolerance = 0.10; // 10%
+    const duplicate = fares.find(fare => {
+        const isSameRoute = fare.from.toLowerCase() === trimmedFrom && fare.to.toLowerCase() === trimmedTo;
+        if (!isSameRoute) return false;
+
+        const priceDifference = Math.abs(fare.fare - values.fare);
+        const toleranceAmount = fare.fare * fareTolerance;
+        
+        return priceDifference <= toleranceAmount;
+    });
+
+    if (duplicate) {
+        setPotentialDuplicate(duplicate);
+        setIsDuplicateDialogOpen(true);
+        return;
+    }
+
+    await runAIVerification(values);
   }
 
   const renderContent = () => {
@@ -483,6 +509,23 @@ const CommunityFares = () => {
 
   return (
     <div className="space-y-8">
+      <AlertDialog open={isDuplicateDialogOpen} onOpenChange={setIsDuplicateDialogOpen}>
+          <AlertDialogContent>
+              <AlertDialogHeader>
+                  <AlertDialogTitle>Possible Duplicate Fare</AlertDialogTitle>
+                  <AlertDialogDescription>
+                      A very similar fare for this route already exists with a price of {currencySymbol}{potentialDuplicate?.fare.toFixed(2)}. Are you sure you want to add this one?
+                  </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                  <AlertDialogCancel onClick={() => setPotentialDuplicate(null)}>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => runAIVerification(form.getValues())}>
+                      Submit Anyway
+                  </AlertDialogAction>
+              </AlertDialogFooter>
+          </AlertDialogContent>
+      </AlertDialog>
+
       <AlertDialog open={isValidationDialogOpen} onOpenChange={setIsValidationDialogOpen}>
         <AlertDialogContent>
             <AlertDialogHeader>

@@ -111,7 +111,15 @@ const communityBotFlow = ai.defineFlow(
         throw new Error("The AI features are not configured. Please set the GEMINI_API_KEY in your environment.");
     }
 
-    const llmResponse = await communityBotPrompt(prompt);
+    const llmResponse = await ai.generate({
+      prompt: communityBotPrompt.compile(prompt),
+      model: "googleai/gemini-2.0-flash",
+      tools: [searchRanksTool],
+      output: {
+          schema: z.string(),
+      }
+    });
+
     return llmResponse.output() || "I'm sorry, I couldn't generate a response. Please try again.";
   }
 );

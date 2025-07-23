@@ -70,7 +70,7 @@ const searchRanksTool = ai.defineTool(
 const communityBotInputSchema = z.object({ question: z.string() });
 
 // Define the prompt for the community bot
-const communityBotPrompt = ai.definePrompt({
+const prompt = ai.definePrompt({
     name: 'communityBotPrompt',
     model: googleAI.model('gemini-1.5-flash-latest'),
     input: { schema: communityBotInputSchema },
@@ -115,7 +115,7 @@ const communityBotFlow = ai.defineFlow(
         throw new Error("The AI features are not configured. Please set the GEMINI_API_KEY in your environment.");
     }
 
-    const { output } = await communityBotPrompt(input);
+    const { output } = await prompt(input);
 
     if (output === null || output === undefined) {
         return "I'm sorry, I couldn't generate a response. Please try again.";

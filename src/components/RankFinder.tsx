@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight, LocateFixed, Map as MapIcon, List, Search, Route, ThumbsUp, ThumbsDown, Trash2, CheckCircle, Star, Camera, Check } from 'lucide-react';
+import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight, LocateFixed, Map as MapIcon, List, Search, Route, ThumbsUp, ThumbsDown, Trash2, CheckCircle, Star, Camera } from 'lucide-react';
 import { useSettings } from '@/context/SettingsContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -22,7 +22,6 @@ import { getDistance, cn } from '@/lib/utils';
 import { useGoogleMapsApi } from '@/context/GoogleMapsApiContext';
 import { Separator } from './ui/separator';
 import Link from 'next/link';
-import type { Quest } from './Quests';
 
 const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffMapPicker'), {
     ssr: false,
@@ -31,16 +30,8 @@ const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffM
 
 const MY_RANKS_KEY = 'my_submitted_ranks';
 const DISCOVERED_RANKS_KEY = 'discovered_taxi_ranks';
-const QUEST_STATUS_KEY = 'quest_status';
 const DISCOVERY_RADIUS_METERS = 50;
 
-// Re-defining sample quests here to avoid circular dependency. In a real app, this would come from a shared source/API.
-const allQuests: Quest[] = [
-    { id: 'quest1', from: 'Rosebank', to: 'Sandton', xp: 100, description: 'Travel the popular commuter route from Rosebank to Sandton.' },
-    { id: 'quest2', from: 'Bree Street Rank', to: 'Fourways Mall', xp: 150, description: 'Take a trip from the bustling Bree Street Rank to the Fourways shopping district.' },
-    { id: 'quest3', from: 'Centurion', to: 'Pretoria CBD', xp: 120, description: 'Journey from the suburban hub of Centurion to the heart of the capital.' },
-    { id: 'quest4', from: 'Mamelodi', to: 'Menlyn', xp: 80, description: 'A classic trip from Mamelodi to the Menlyn shopping centre.' },
-];
 
 interface Rank {
   id: string; // Composite key of lat,lng
@@ -115,7 +106,6 @@ const RankFinder = () => {
     const [fetchError, setFetchError] = useState<string | null>(null);
     const [myRankIds, setMyRankIds] = useState<string[]>([]);
     const [discoveredRanks, setDiscoveredRanks] = useState<Set<string>>(new Set());
-    const [completedQuests, setCompletedQuests] = useState<Set<string>>(new Set());
 
 
     const { toast } = useToast();
@@ -134,9 +124,6 @@ const RankFinder = () => {
 
             const storedDiscoveredIds = localStorage.getItem(DISCOVERED_RANKS_KEY);
             if(storedDiscoveredIds) setDiscoveredRanks(new Set(JSON.parse(storedDiscoveredIds)));
-
-            const storedQuestStatus = localStorage.getItem(QUEST_STATUS_KEY);
-            if(storedQuestStatus) setCompletedQuests(new Set(JSON.parse(storedQuestStatus)));
 
         } catch (error) {
             console.error("Failed to load IDs from local storage", error);
@@ -269,19 +256,6 @@ const RankFinder = () => {
             description: `You've discovered ${rank.name}. Keep exploring!`,
         });
         if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
-    };
-
-    const handleCompleteQuest = (quest: Quest) => {
-        const newCompleted = new Set(completedQuests);
-        newCompleted.add(quest.id);
-        setCompletedQuests(newCompleted);
-        localStorage.setItem(QUEST_STATUS_KEY, JSON.stringify(Array.from(newCompleted)));
-        toast({
-            variant: "success",
-            title: "Quest Completed!",
-            description: `You earned ${quest.xp} XP for traveling to ${quest.to}!`,
-        });
-         if (navigator.vibrate) navigator.vibrate([100, 50, 100, 50, 100]);
     };
 
     const handleFindRoute = () => {
@@ -437,10 +411,9 @@ const RankFinder = () => {
             );
         }
 
-        const getRankStatus = (rank: Rank): { status: 'discovered' | 'inRange' | 'undiscovered', distance: number | null, questToComplete?: Quest } => {
+        const getRankStatus = (rank: Rank): { status: 'discovered' | 'inRange' | 'undiscovered', distance: number | null } => {
             if (discoveredRanks.has(rank.id)) {
-                const quest = allQuests.find(q => !completedQuests.has(q.id) && q.to.toLowerCase() === rank.name.toLowerCase());
-                return { status: 'discovered', distance: null, questToComplete: quest };
+                return { status: 'discovered', distance: null };
             }
             if (userLocation) {
                 const distance = getDistance(userLocation.lat, userLocation.lng, rank.lat, rank.lng);
@@ -495,14 +468,11 @@ const RankFinder = () => {
                                         </div>
 
                                         {(() => {
-                                            const { status, questToComplete } = getRankStatus(selectedRank);
+                                            const { status } = getRankStatus(selectedRank);
                                             if (status === 'inRange') {
                                                 return <Button className="w-full bg-green-600 hover:bg-green-700" onClick={() => handleDiscoverRank(selectedRank)}><Star className="mr-2 h-4 w-4"/>Discover Rank</Button>
                                             }
                                             if (status === 'discovered') {
-                                                if (questToComplete) {
-                                                     return <Button className="w-full bg-yellow-500 hover:bg-yellow-600 text-black" onClick={() => handleCompleteQuest(questToComplete)}><Check className="mr-2 h-4 w-4"/>Complete Quest (+{questToComplete.xp} XP)</Button>
-                                                }
                                                 if(selectedRank.routes.length > 0) {
                                                     return <div className="mt-2"><p className="text-sm font-semibold text-muted-foreground">Known Routes:</p><ul className="list-disc list-inside mt-1 text-sm max-h-24 overflow-y-auto">{selectedRank.routes.map((route, i) => <li key={i}>{route.to} ({currencySymbol}{route.fare.toFixed(2)})</li>)}</ul></div>
                                                 } else {
@@ -575,7 +545,7 @@ const RankFinder = () => {
                 ) : (
                     <div className="space-y-3 max-h-[65vh] overflow-y-auto pr-3">
                         {listRanks.map(rank => {
-                            const { status, distance, questToComplete } = getRankStatus(rank);
+                            const { status, distance } = getRankStatus(rank);
                             const isDiscovered = status === 'discovered';
                             const isInRange = status === 'inRange';
                             return (
@@ -589,8 +559,7 @@ const RankFinder = () => {
                                         </div>
                                         <div className="flex items-center gap-2">
                                             {isInRange && <Button size="sm" onClick={() => handleDiscoverRank(rank)}><Star className="mr-2 h-4 w-4"/>Discover</Button>}
-                                            {isDiscovered && questToComplete && <Button size="sm" className="bg-yellow-500 hover:bg-yellow-600 text-black" onClick={() => handleCompleteQuest(questToComplete)}><Check className="mr-2 h-4 w-4"/>Complete</Button>}
-                                            {isDiscovered && !questToComplete && <Button size="sm" onClick={() => { setViewMode('map'); setSelectedRank(rank); if(map) { map.panTo({ lat: rank.lat, lng: rank.lng }); map.setZoom(16); window.scrollTo({ top: 0, behavior: 'smooth' }); } }}><MapIcon className="mr-2 h-4 w-4" /> View</Button>}
+                                            {isDiscovered && <Button size="sm" onClick={() => { setViewMode('map'); setSelectedRank(rank); if(map) { map.panTo({ lat: rank.lat, lng: rank.lng }); map.setZoom(16); window.scrollTo({ top: 0, behavior: 'smooth' }); } }}><MapIcon className="mr-2 h-4 w-4" /> View</Button>}
                                         </div>
                                     </CardContent>
                                 </Card>

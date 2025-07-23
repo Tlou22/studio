@@ -126,6 +126,12 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
         });
     }
   };
+  
+  const handleSelectDestination = (newDestination: string) => {
+    setDestination(newDestination);
+    setOpen(false);
+  };
+
 
   const renderPlan = () => {
     if (!plan) return null;
@@ -235,7 +241,7 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
                   disabled={isFormDisabled || availableDestinations.length === 0}
                 >
                   {destination
-                    ? availableDestinations.find((d) => d.toLowerCase() === destination.toLowerCase())
+                    ? destination
                     : "Select destination..."}
                   <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                 </Button>
@@ -250,15 +256,12 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
                         <CommandItem
                           key={d}
                           value={d}
-                          onSelect={(currentValue) => {
-                            setDestination(currentValue.toLowerCase() === destination.toLowerCase() ? "" : currentValue)
-                            setOpen(false)
-                          }}
+                          onSelect={() => handleSelectDestination(d)}
                         >
                           <Check
                             className={cn(
                               "mr-2 h-4 w-4",
-                              destination.toLowerCase() === d.toLowerCase() ? "opacity-100" : "opacity-0"
+                              destination === d ? "opacity-100" : "opacity-0"
                             )}
                           />
                           {d}

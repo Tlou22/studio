@@ -74,7 +74,6 @@ const prompt = ai.definePrompt({
     name: 'communityBotPrompt',
     model: googleAI.model('gemini-1.5-flash-latest'),
     input: { schema: communityBotInputSchema },
-    output: { schema: z.string() },
     tools: [searchRanksTool],
     system: `You are an expert AI assistant for an app called TaxiWav. Your role is to be a friendly and helpful guide for the community.
     
@@ -115,7 +114,8 @@ const communityBotFlow = ai.defineFlow(
         throw new Error("The AI features are not configured. Please set the GEMINI_API_KEY in your environment.");
     }
 
-    const { output } = await prompt(input);
+    const response = await prompt(input);
+    const output = response.text;
 
     if (output === null || output === undefined) {
         return "I'm sorry, I couldn't generate a response. Please try again.";

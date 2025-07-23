@@ -22,7 +22,7 @@ export type PlanRouteInput = z.infer<typeof PlanRouteInputSchema>;
 
 const PlanRouteOutputSchema = z.object({
     isPossible: z.boolean().describe("Whether a route could be found with the available data."),
-    reason: z.string().optional().describe("The reason why a route is not possible, if applicable."),
+    reason: z.string().nullable().optional().describe("The reason why a route is not possible, if applicable."),
     plan: z.array(z.object({
         step: z.number(),
         instruction: z.string().describe("A human-readable instruction for this step of the journey."),

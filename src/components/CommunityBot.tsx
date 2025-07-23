@@ -6,14 +6,16 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { askCommunityBot } from '@/ai/flows/community-bot-flow';
+import { validateApiKey } from '@/ai/flows/validate-key-flow';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
-import { Bot, User, Loader2, Send, Sparkles } from 'lucide-react';
+import { Bot, User, Loader2, Send, Sparkles, AlertTriangle } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 const formSchema = z.object({
   prompt: z.string().min(1, 'Please enter a message.'),
@@ -27,6 +29,8 @@ interface Message {
 export default function CommunityBot() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isApiKeyValid, setIsApiKeyValid] = useState<boolean | null>(null);
+  const [apiKeyError, setApiKeyError] = useState<string | null>(null);
   const { toast } = useToast();
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
@@ -34,6 +38,22 @@ export default function CommunityBot() {
     resolver: zodResolver(formSchema),
     defaultValues: { prompt: '' },
   });
+
+  useEffect(() => {
+    async function checkApiKey() {
+      try {
+        const { valid, message } = await validateApiKey();
+        setIsApiKeyValid(valid);
+        if (!valid) {
+          setApiKeyError(message);
+        }
+      } catch (e) {
+        setIsApiKeyValid(false);
+        setApiKeyError("An unexpected error occurred while validating the API key.");
+      }
+    }
+    checkApiKey();
+  }, []);
 
   const scrollToBottom = () => {
     if (scrollAreaRef.current) {
@@ -55,7 +75,7 @@ export default function CommunityBot() {
     form.reset();
 
     try {
-      const botResponse = await askCommunityBot(values.prompt);
+      const botResponse = await askCommunityBot({ question: values.prompt });
       const botMessage: Message = { role: 'bot', content: botResponse };
       setMessages(prev => [...prev, botMessage]);
     } catch (error) {
@@ -74,16 +94,35 @@ export default function CommunityBot() {
     }
   }
 
+  const isFormDisabled = isLoading || isApiKeyValid === false;
+
   return (
     <div className="flex flex-col h-[60vh] space-y-4">
+      {apiKeyError && (
+        <Alert variant="destructive">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertTitle>AI Not Configured</AlertTitle>
+          <AlertDescription>{apiKeyError}</AlertDescription>
+        </Alert>
+      )}
+
       <ScrollArea className="flex-grow p-4 border rounded-lg" ref={scrollAreaRef}>
         <div className="space-y-4">
           {messages.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground">
-              <Sparkles className="h-10 w-10 mb-4" />
-              <p className="text-lg font-medium">Welcome to the AI Community Bot!</p>
-              <p>Ask me anything about taxi ranks, routes, or how to use the app.</p>
-              <p className="text-xs mt-2">e.g., "How do I submit a fare?" or "Is there a rank near Sandton?"</p>
+              {isApiKeyValid === null ? (
+                <>
+                  <Loader2 className="h-10 w-10 animate-spin mb-4" />
+                  <p className="text-lg font-medium">Validating AI Configuration...</p>
+                </>
+              ) : (
+                <>
+                  <Sparkles className="h-10 w-10 mb-4" />
+                  <p className="text-lg font-medium">Welcome to the AI Community Bot!</p>
+                  <p>Ask me anything about taxi ranks, routes, or how to use the app.</p>
+                  <p className="text-xs mt-2">e.g., "How do I submit a fare?" or "Is there a rank near Sandton?"</p>
+                </>
+              )}
             </div>
           ) : (
             messages.map((message, index) => (
@@ -124,13 +163,13 @@ export default function CommunityBot() {
                 render={({ field }) => (
                 <FormItem className="flex-grow">
                     <FormControl>
-                        <Input placeholder="Ask the bot a question..." {...field} disabled={isLoading} />
+                        <Input placeholder={apiKeyError ? "AI is disabled" : "Ask the bot a question..."} {...field} disabled={isFormDisabled} />
                     </FormControl>
                     <FormMessage />
                 </FormItem>
                 )}
             />
-            <Button type="submit" disabled={isLoading}>
+            <Button type="submit" disabled={isFormDisabled}>
                 {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             </Button>
         </form>

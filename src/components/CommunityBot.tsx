@@ -60,10 +60,12 @@ export default function CommunityBot() {
       setMessages(prev => [...prev, botMessage]);
     } catch (error) {
       console.error("Error asking community bot:", error);
+      const errorMessage = error instanceof Error ? error.message : "The AI bot is currently unavailable. Please try again later.";
+      
       toast({
         variant: "destructive",
         title: "AI Error",
-        description: "The AI bot is currently unavailable. Please try again later.",
+        description: errorMessage,
       });
       // Remove the user's message if the bot fails to respond
       setMessages(prev => prev.slice(0, -1));

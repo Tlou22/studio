@@ -6,8 +6,8 @@
  * - askCommunityBot - A function that handles answering user questions.
  */
 
-import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
+import { ai, isApiKeyConfigured } from '@/ai/genkit';
+import { z } from 'zod';
 import { db } from '@/lib/firebase';
 import { collection, getDocs } from 'firebase/firestore';
 
@@ -107,6 +107,10 @@ const communityBotFlow = ai.defineFlow(
     outputSchema: z.string(),
   },
   async (prompt) => {
+    if (!isApiKeyConfigured()) {
+        throw new Error("The AI features are not configured. Please set the GEMINI_API_KEY in your environment.");
+    }
+
     const llmResponse = await communityBotPrompt(prompt);
     return llmResponse.output() || "I'm sorry, I couldn't generate a response. Please try again.";
   }

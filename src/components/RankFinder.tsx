@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight, LocateFixed, Map as MapIcon, List, Search, Route, ThumbsUp, ThumbsDown, Trash2, CheckCircle, Star, Camera } from 'lucide-react';
+import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight, LocateFixed, Map as MapIcon, List, Search, Route, ThumbsUp, ThumbsDown, Trash2, CheckCircle, Star, Camera, Check } from 'lucide-react';
 import { useSettings } from '@/context/SettingsContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -22,6 +22,7 @@ import { getDistance, cn } from '@/lib/utils';
 import { useGoogleMapsApi } from '@/context/GoogleMapsApiContext';
 import { Separator } from './ui/separator';
 import Link from 'next/link';
+import { Badge } from './ui/badge';
 
 const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffMapPicker'), {
     ssr: false,
@@ -32,6 +33,10 @@ const MY_RANKS_KEY = 'my_submitted_ranks';
 const DISCOVERED_RANKS_KEY = 'discovered_taxi_ranks';
 const DISCOVERY_RADIUS_METERS = 50;
 
+// AI-Verified Rank Logic
+const MIN_SUBMISSIONS_FOR_VERIFIED = 5;
+const MIN_SCORE_FOR_VERIFIED = 10;
+
 
 interface Rank {
   id: string; // Composite key of lat,lng
@@ -39,6 +44,7 @@ interface Rank {
   lat: number;
   lng: number;
   routes: { to: string; fare: number }[];
+  isVerified: boolean;
   sourceDocs: {
     docId: string;
     isRankSubmission: boolean;
@@ -190,6 +196,8 @@ const RankFinder = () => {
                 }
                 
                 const representativeDoc = docs[0];
+                const totalScore = docs.reduce((acc, doc) => acc + (doc.score || 0), 0);
+                const isVerified = docs.length >= MIN_SUBMISSIONS_FOR_VERIFIED && totalScore >= MIN_SCORE_FOR_VERIFIED;
 
                 const consolidatedRank: Rank = {
                     id: rankIdentifier,
@@ -197,6 +205,7 @@ const RankFinder = () => {
                     lat: representativeDoc.lat,
                     lng: representativeDoc.lng,
                     routes: [],
+                    isVerified: isVerified,
                     sourceDocs: [],
                 };
 
@@ -462,9 +471,17 @@ const RankFinder = () => {
                             {selectedRank && (
                                 <InfoWindow position={{ lat: selectedRank.lat, lng: selectedRank.lng }} onCloseClick={() => setSelectedRank(null)}>
                                     <div className="p-2 max-w-xs space-y-2">
-                                        <div className="flex justify-between items-start">
+                                        <div className="flex flex-col items-start gap-1">
                                             <h4 className="font-bold text-md text-primary pr-2">{selectedRank.name}</h4>
-                                             {getRankStatus(selectedRank).status === 'discovered' && <CheckCircle className="h-5 w-5 text-green-500" />}
+                                            <div className="flex gap-2 items-center">
+                                                {selectedRank.isVerified && (
+                                                    <Badge variant="secondary" className="bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-300 border-green-500/50">
+                                                        <Check className="h-3 w-3 mr-1" />
+                                                        AI-Verified
+                                                    </Badge>
+                                                )}
+                                                {getRankStatus(selectedRank).status === 'discovered' && <CheckCircle className="h-5 w-5 text-green-500" />}
+                                            </div>
                                         </div>
 
                                         {(() => {
@@ -552,7 +569,15 @@ const RankFinder = () => {
                                 <Card key={rank.id} className={cn(!isDiscovered && !isInRange && "bg-muted text-muted-foreground", isInRange && "border-primary")}>
                                     <CardContent className="p-4 flex items-center justify-between">
                                         <div>
-                                            <h4 className={cn("font-bold", isDiscovered && "text-primary")}>{rank.name}</h4>
+                                            <div className="flex items-center gap-2">
+                                                <h4 className={cn("font-bold", isDiscovered && "text-primary")}>{rank.name}</h4>
+                                                {rank.isVerified && (
+                                                    <Badge variant="secondary" className="bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-300 border-green-500/50">
+                                                        <Check className="h-3 w-3 mr-1" />
+                                                        AI-Verified
+                                                    </Badge>
+                                                )}
+                                            </div>
                                             {distance !== null && !isDiscovered && (
                                                 <p className="text-sm">{isInRange ? "In range!" : `Approx. ${(distance / 1000).toFixed(1)} km away`}</p>
                                             )}
@@ -592,7 +617,18 @@ const RankFinder = () => {
                             <p className="text-muted-foreground">No discovered ranks found with a route to "{destination}". Discover more ranks to improve search.</p>
                         ) : (
                             <div className="space-y-3">
-                                <div className="flex justify-between"><span className="text-muted-foreground">Go to:</span><span className="font-bold">{searchResult.rank.name}</span></div>
+                                <div className="flex justify-between items-center">
+                                    <span className="text-muted-foreground">Go to:</span>
+                                    <div className="flex items-center gap-2">
+                                        <span className="font-bold">{searchResult.rank.name}</span>
+                                        {searchResult.rank.isVerified && (
+                                            <Badge variant="secondary" className="bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-300 border-green-500/50">
+                                                <Check className="h-3 w-3 mr-1" />
+                                                AI-Verified
+                                            </Badge>
+                                        )}
+                                    </div>
+                                </div>
                                 <div className="flex justify-between"><span className="text-muted-foreground">Destination:</span><span className="font-bold">{searchResult.route.to}</span></div>
                                 <div className="flex justify-between"><span className="text-muted-foreground">Est. Fare:</span><span className="font-bold">{currencySymbol}{searchResult.route.fare.toFixed(2)}</span></div>
                                 <Button className="w-full mt-2" onClick={() => { setViewMode('map'); setSelectedRank(searchResult.rank); if(map) { map.panTo({ lat: searchResult.rank.lat, lng: searchResult.rank.lng }); map.setZoom(16); window.scrollTo({ top: 0, behavior: 'smooth' }); } }}><MapIcon className="mr-2 h-4 w-4" /> Show on Map</Button>

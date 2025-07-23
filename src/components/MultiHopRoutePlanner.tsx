@@ -251,7 +251,7 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
                           key={d}
                           value={d}
                           onSelect={(currentValue) => {
-                            setDestination(currentValue === destination ? "" : currentValue)
+                            setDestination(currentValue.toLowerCase() === destination.toLowerCase() ? "" : currentValue)
                             setOpen(false)
                           }}
                         >

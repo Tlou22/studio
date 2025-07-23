@@ -98,7 +98,7 @@ const communityBotPrompt = ai.definePrompt({
     - Keep answers brief and to the point.
     - Do not mention the name of the tool ('searchRanks'). Just present the information naturally. For example, instead of "The searchRanks tool returned...", say "I found a rank called...".
     `,
-    prompt: `The user's question is: {{{input}}}`,
+    prompt: `The user's question is: {{input}}`,
 });
 
 // Define the flow that uses the prompt

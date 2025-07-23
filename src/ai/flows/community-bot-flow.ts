@@ -126,6 +126,6 @@ const communityBotFlow = ai.defineFlow(
 );
 
 // Export a wrapper function for the client to call
-export async function askCommunityBot(question: string): Promise<string> {
-    return await communityBotFlow({ question });
+export async function askCommunityBot(input: { question: string }): Promise<string> {
+    return await communityBotFlow(input);
 }

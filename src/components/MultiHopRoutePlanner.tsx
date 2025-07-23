@@ -2,40 +2,37 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import { planRoute, type PlanRouteOutput } from '@/ai/flows/plan-route-flow';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, Route, AlertTriangle, Wand2, Footprints, LocateFixed, Share2 } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
+import { Loader2, Route, AlertTriangle, Wand2, Footprints, LocateFixed, Share2, Check, ChevronsUpDown } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useSettings } from '@/context/SettingsContext';
 import { useToast } from '@/hooks/use-toast';
-
-const formSchema = z.object({
-  end: z.string().min(3, 'Please enter a destination.'),
-});
+import { cn } from '@/lib/utils';
 
 type LocationStatus = 'idle' | 'loading' | 'success' | 'error';
 
-const MultiHopRoutePlanner = () => {
+interface MultiHopRoutePlannerProps {
+  availableDestinations: string[];
+  allFares: any[]; // We pass all fares to help the AI contextualize, though not strictly required by the prompt
+}
+
+const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoutePlannerProps) => {
   const [plan, setPlan] = useState<PlanRouteOutput | null>(null);
   const [isPlanning, setIsPlanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [locationStatus, setLocationStatus] = useState<LocationStatus>('idle');
   const [locationError, setLocationError] = useState<string | null>(null);
+  
+  const [destination, setDestination] = useState('');
+  const [open, setOpen] = useState(false);
 
   const { currencySymbol } = useSettings();
   const { toast } = useToast();
-
-  const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
-    defaultValues: { end: '' },
-  });
 
   useEffect(() => {
     handleGetUserLocation();
@@ -65,8 +62,7 @@ const MultiHopRoutePlanner = () => {
     );
   };
 
-
-  const onSubmit = async (values: z.infer<typeof formSchema>) => {
+  const onSubmit = async () => {
     if (!userLocation) {
         toast({
             variant: 'destructive',
@@ -74,6 +70,14 @@ const MultiHopRoutePlanner = () => {
             description: 'Could not get your current location. Please allow location access and try again.',
         });
         return;
+    }
+     if (!destination) {
+      toast({
+        variant: "destructive",
+        title: "Destination Required",
+        description: "Please select a destination from the list.",
+      });
+      return;
     }
 
     setIsPlanning(true);
@@ -84,7 +88,7 @@ const MultiHopRoutePlanner = () => {
       const result = await planRoute({
         startLat: userLocation.lat,
         startLng: userLocation.lng,
-        end: values.end,
+        end: destination,
       });
       setPlan(result);
     } catch (e) {
@@ -196,56 +200,88 @@ const MultiHopRoutePlanner = () => {
 
   return (
     <div className="space-y-6">
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <div className='p-3 rounded-md bg-muted/50 flex items-center justify-between'>
-                <div className='flex items-center gap-2 text-sm'>
-                    <LocateFixed className='h-5 w-5 text-primary' />
-                    <span className='font-medium'>Starting From:</span>
-                    {locationStatus === 'loading' && <span className='text-muted-foreground'>Getting your location...</span>}
-                    {locationStatus === 'success' && <span className='text-muted-foreground'>Your current location</span>}
-                    {locationStatus === 'error' && <span className='text-destructive'>Location unavailable</span>}
-                </div>
-                {locationStatus === 'error' && <Button type="button" variant="ghost" size="sm" onClick={handleGetUserLocation}>Retry</Button>}
+      <div className="space-y-4">
+        <div className='p-3 rounded-md bg-muted/50 flex items-center justify-between'>
+            <div className='flex items-center gap-2 text-sm'>
+                <LocateFixed className='h-5 w-5 text-primary' />
+                <span className='font-medium'>Starting From:</span>
+                {locationStatus === 'loading' && <span className='text-muted-foreground'>Getting your location...</span>}
+                {locationStatus === 'success' && <span className='text-muted-foreground'>Your current location</span>}
+                {locationStatus === 'error' && <span className='text-destructive'>Location unavailable</span>}
             </div>
+            {locationStatus === 'error' && <Button type="button" variant="ghost" size="sm" onClick={handleGetUserLocation}>Retry</Button>}
+        </div>
 
-            {locationError && (
-                 <Alert variant="destructive">
-                    <AlertTriangle className="h-4 w-4" />
-                    <AlertTitle>Location Error</AlertTitle>
-                    <AlertDescription>{locationError}</AlertDescription>
-                </Alert>
-            )}
+        {locationError && (
+              <Alert variant="destructive">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertTitle>Location Error</AlertTitle>
+                <AlertDescription>{locationError}</AlertDescription>
+            </Alert>
+        )}
 
-            <FormField
-              control={form.control}
-              name="end"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>To</FormLabel>
-                  <FormControl>
-                    <Input placeholder="e.g., Your final destination" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          
-          <Button type="submit" disabled={isFormDisabled} className="w-full md:w-auto">
-            {isPlanning ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Planning...
-              </>
-            ) : (
-              <>
-                <Wand2 className="mr-2 h-4 w-4" />
-                Generate Plan
-              </>
-            )}
-          </Button>
-        </form>
-      </Form>
+        <div>
+            <label className="text-sm font-medium">To</label>
+            <Popover open={open} onOpenChange={setOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  role="combobox"
+                  aria-expanded={open}
+                  className="w-full justify-between mt-1"
+                  disabled={isFormDisabled || availableDestinations.length === 0}
+                >
+                  {destination
+                    ? availableDestinations.find((d) => d.toLowerCase() === destination.toLowerCase())
+                    : "Select destination..."}
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                <Command>
+                  <CommandInput placeholder="Search destination..." />
+                  <CommandList>
+                    <CommandEmpty>No destinations found.</CommandEmpty>
+                    <CommandGroup>
+                      {availableDestinations.map((d) => (
+                        <CommandItem
+                          key={d}
+                          value={d}
+                          onSelect={(currentValue) => {
+                            setDestination(currentValue === destination ? "" : currentValue)
+                            setOpen(false)
+                          }}
+                        >
+                          <Check
+                            className={cn(
+                              "mr-2 h-4 w-4",
+                              destination.toLowerCase() === d.toLowerCase() ? "opacity-100" : "opacity-0"
+                            )}
+                          />
+                          {d}
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+        </div>
+        
+        <Button onClick={onSubmit} disabled={isFormDisabled} className="w-full md:w-auto">
+          {isPlanning ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              Planning...
+            </>
+          ) : (
+            <>
+              <Wand2 className="mr-2 h-4 w-4" />
+              Generate Plan
+            </>
+          )}
+        </Button>
+      </div>
 
       {error && (
         <Alert variant="destructive">

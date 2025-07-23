@@ -6,7 +6,6 @@
  */
 
 import {ai} from '@/ai/genkit';
-import { listModels } from '@genkit-ai/googleai';
 import {z} from 'zod';
 
 export const validateApiKeyFlow = ai.defineFlow(
@@ -28,7 +27,14 @@ export const validateApiKeyFlow = ai.defineFlow(
     }
     try {
       // A lightweight call to check if the API key is valid.
-      await listModels();
+      // We ask it a simple question and expect a short response.
+      await ai.generate({
+        model: 'gemini-1.5-flash-latest',
+        prompt: 'Is the sky blue?',
+        config: {
+            maxOutputTokens: 5,
+        }
+      });
       return {valid: true, message: 'API Key is valid.'};
     } catch (error: any) {
       console.error('API Key validation failed:', error);

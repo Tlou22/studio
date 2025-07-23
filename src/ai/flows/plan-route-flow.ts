@@ -28,7 +28,7 @@ const PlanRouteOutputSchema = z.object({
         instruction: z.string().describe("A human-readable instruction for this step of the journey."),
         from: z.string().describe("The starting rank or location for this hop."),
         to: z.string().describe("The destination for this hop."),
-        fare: z.string().optional().describe("The estimated fare for this hop, if available."),
+        fare: z.string().optional().nullable().describe("The estimated fare for this hop, if available."),
     })).describe("The sequence of steps to complete the journey."),
     shareableMessage: z.string().optional().describe("A concise, friendly message summarizing the trip details, suitable for sharing via SMS or WhatsApp. Should include start, end, and key steps.")
 });

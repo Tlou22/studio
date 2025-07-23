@@ -74,16 +74,36 @@ const planRouteFlow = ai.defineFlow(
         plan: [],
       };
     }
-    const response = await prompt(input);
-    const output = response.output;
-    if (!output) {
-         return {
+
+    try {
+        const response = await prompt(input);
+        const output = response.output;
+        if (!output) {
+            return {
+                isPossible: false,
+                reason: "The AI failed to generate a plan. This might be a temporary issue. Please try again.",
+                plan: [],
+            };
+        }
+        return output;
+    } catch (e: any) {
+        console.error("Error in planRouteFlow:", e);
+        const errorMessage = e.message || "An unknown error occurred.";
+
+        if (errorMessage.includes("503") || errorMessage.toLowerCase().includes("overloaded")) {
+             return {
+                isPossible: false,
+                reason: "The AI route planner is currently busy. Please try again in a few moments.",
+                plan: [],
+            };
+        }
+
+        return {
             isPossible: false,
-            reason: "The AI failed to generate a plan. This might be a temporary issue. Please try again.",
+            reason: `An unexpected error occurred: ${errorMessage}`,
             plan: [],
         };
     }
-    return output;
   }
 );
 

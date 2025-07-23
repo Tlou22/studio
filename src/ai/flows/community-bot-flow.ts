@@ -10,6 +10,7 @@ import { ai, isApiKeyConfigured } from '@/ai/genkit';
 import { z } from 'zod';
 import { db } from '@/lib/firebase';
 import { collection, getDocs } from 'firebase/firestore';
+import { googleAI } from '@genkit-ai/googleai';
 
 // Define the schema for the rank search tool
 const searchRanksSchema = z.object({
@@ -69,6 +70,7 @@ const searchRanksTool = ai.defineTool(
 // Define the prompt for the community bot
 const communityBotPrompt = ai.definePrompt({
     name: 'communityBotPrompt',
+    model: googleAI.model('gemini-pro'),
     input: { schema: z.string() },
     output: { schema: z.string() },
     tools: [searchRanksTool],

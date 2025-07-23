@@ -14,7 +14,8 @@ import { searchRanksTool } from './community-bot-flow';
 import { googleAI } from '@genkit-ai/googleai';
 
 const PlanRouteInputSchema = z.object({
-  start: z.string().describe('The starting point of the journey.'),
+  startLat: z.number().describe('The latitude of the starting point.'),
+  startLng: z.number().describe('The longitude of the starting point.'),
   end: z.string().describe('The final destination of the journey.'),
 });
 export type PlanRouteInput = z.infer<typeof PlanRouteInputSchema>;
@@ -41,8 +42,8 @@ const prompt = ai.definePrompt({
     system: `You are an expert taxi route planner in South Africa. Your goal is to create a step-by-step plan for a user to get from their start location to their end destination using minibus taxis.
 
     ## Your Process
-    1.  **Analyze Request**: Understand the user's start and end points.
-    2.  **Find Starting Rank**: Use the 'searchRanks' tool to find a taxi rank near the user's starting location.
+    1.  **Analyze Request**: The user's starting point is given as latitude/longitude coordinates. The destination is a text description.
+    2.  **Find Starting Rank**: Use the 'searchRanks' tool to find a taxi rank near the user's starting coordinates. You should search for ranks near their location.
     3.  **Chain the Hops**:
         - From the starting rank, check its available routes. If one goes directly to the final destination, the plan is simple.
         - If not, you must create a multi-hop plan. Find a route that goes to another rank that is closer to the final destination.
@@ -57,7 +58,7 @@ const prompt = ai.definePrompt({
         - In this case, set 'isPossible' to false and provide a clear 'reason', e.g., "I couldn't find any ranks near your starting point," or "I found a rank at Sandton, but couldn't find a route from there to the Airport."
     6.  **Final Output**: Return the complete, structured plan. If a plan is found, 'isPossible' must be true.
     `,
-    prompt: `Plan a route from {{start}} to {{end}}.`,
+    prompt: `Plan a route from my current location (lat: {{startLat}}, lng: {{startLng}}) to {{end}}.`,
 });
 
 const planRouteFlow = ai.defineFlow(

@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -9,40 +9,90 @@ import { planRoute, type PlanRouteOutput } from '@/ai/flows/plan-route-flow';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, Route, ArrowRight, AlertTriangle, Wand2, Footprints } from 'lucide-react';
+import { Loader2, Route, AlertTriangle, Wand2, Footprints, LocateFixed } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useSettings } from '@/context/SettingsContext';
+import { useToast } from '@/hooks/use-toast';
 
 const formSchema = z.object({
-  start: z.string().min(3, 'Please enter a starting point.'),
   end: z.string().min(3, 'Please enter a destination.'),
 });
 
+type LocationStatus = 'idle' | 'loading' | 'success' | 'error';
+
 const MultiHopRoutePlanner = () => {
   const [plan, setPlan] = useState<PlanRouteOutput | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isPlanning, setIsPlanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [locationStatus, setLocationStatus] = useState<LocationStatus>('idle');
+  const [locationError, setLocationError] = useState<string | null>(null);
+
   const { currencySymbol } = useSettings();
+  const { toast } = useToast();
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
-    defaultValues: { start: '', end: '' },
+    defaultValues: { end: '' },
   });
 
+  useEffect(() => {
+    handleGetUserLocation();
+  }, []);
+
+  const handleGetUserLocation = () => {
+    setLocationStatus('loading');
+    setLocationError(null);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setUserLocation({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        });
+        setLocationStatus('success');
+      },
+      (error) => {
+        console.error("Geolocation error:", error);
+        setLocationStatus('error');
+        let message = 'Could not get your location.';
+        if (error.code === error.PERMISSION_DENIED) {
+            message = 'Location access was denied. Please enable it in your browser settings to use this feature.';
+        }
+        setLocationError(message);
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  };
+
+
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
-    setIsLoading(true);
+    if (!userLocation) {
+        toast({
+            variant: 'destructive',
+            title: 'Location Required',
+            description: 'Could not get your current location. Please allow location access and try again.',
+        });
+        return;
+    }
+
+    setIsPlanning(true);
     setPlan(null);
     setError(null);
+
     try {
-      const result = await planRoute(values);
+      const result = await planRoute({
+        startLat: userLocation.lat,
+        startLng: userLocation.lng,
+        end: values.end,
+      });
       setPlan(result);
     } catch (e) {
       console.error('Error planning route:', e);
       const errorMessage = e instanceof Error ? e.message : 'An unexpected error occurred.';
       setError(errorMessage);
     } finally {
-      setIsLoading(false);
+      setIsPlanning(false);
     }
   };
 
@@ -111,25 +161,32 @@ const MultiHopRoutePlanner = () => {
       </Card>
     );
   };
+  
+  const isFormDisabled = isPlanning || locationStatus !== 'success';
 
   return (
     <div className="space-y-6">
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
-            <FormField
-              control={form.control}
-              name="start"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>From</FormLabel>
-                  <FormControl>
-                    <Input placeholder="e.g., Your current location or address" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            <div className='p-3 rounded-md bg-muted/50 flex items-center justify-between'>
+                <div className='flex items-center gap-2 text-sm'>
+                    <LocateFixed className='h-5 w-5 text-primary' />
+                    <span className='font-medium'>Starting From:</span>
+                    {locationStatus === 'loading' && <span className='text-muted-foreground'>Getting your location...</span>}
+                    {locationStatus === 'success' && <span className='text-muted-foreground'>Your current location</span>}
+                    {locationStatus === 'error' && <span className='text-destructive'>Location unavailable</span>}
+                </div>
+                {locationStatus === 'error' && <Button type="button" variant="ghost" size="sm" onClick={handleGetUserLocation}>Retry</Button>}
+            </div>
+
+            {locationError && (
+                 <Alert variant="destructive">
+                    <AlertTriangle className="h-4 w-4" />
+                    <AlertTitle>Location Error</AlertTitle>
+                    <AlertDescription>{locationError}</AlertDescription>
+                </Alert>
+            )}
+
             <FormField
               control={form.control}
               name="end"
@@ -143,9 +200,9 @@ const MultiHopRoutePlanner = () => {
                 </FormItem>
               )}
             />
-          </div>
-          <Button type="submit" disabled={isLoading} className="w-full md:w-auto">
-            {isLoading ? (
+          
+          <Button type="submit" disabled={isFormDisabled} className="w-full md:w-auto">
+            {isPlanning ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 Planning...
@@ -168,7 +225,7 @@ const MultiHopRoutePlanner = () => {
         </Alert>
       )}
       
-      {isLoading && (
+      {isPlanning && (
         <div className="flex flex-col items-center justify-center text-center p-8 bg-muted rounded-lg mt-6">
             <Loader2 className="h-12 w-12 animate-spin text-primary mb-4"/>
             <p className="text-lg font-semibold">The AI is planning your route...</p>

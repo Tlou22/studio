@@ -5,7 +5,8 @@ import { useState, useEffect } from 'react';
 import { planRoute, type PlanRouteOutput } from '@/ai/flows/plan-route-flow';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
+import { Input } from '@/components/ui/input';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { Loader2, Route, AlertTriangle, Wand2, Footprints, LocateFixed, Share2, Check, ChevronsUpDown } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -17,10 +18,10 @@ type LocationStatus = 'idle' | 'loading' | 'success' | 'error';
 
 interface MultiHopRoutePlannerProps {
   availableDestinations: string[];
-  allFares: any[]; // We pass all fares to help the AI contextualize, though not strictly required by the prompt
+  allFares: any[]; 
 }
 
-const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoutePlannerProps) => {
+const MultiHopRoutePlanner = ({ availableDestinations }: MultiHopRoutePlannerProps) => {
   const [plan, setPlan] = useState<PlanRouteOutput | null>(null);
   const [isPlanning, setIsPlanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,6 +31,7 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
   
   const [destination, setDestination] = useState('');
   const [open, setOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const { currencySymbol } = useSettings();
   const { toast } = useToast();
@@ -200,6 +202,7 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
   };
   
   const isFormDisabled = isPlanning || locationStatus !== 'success';
+  const filteredDestinations = availableDestinations.filter(d => d.toLowerCase().includes(searchQuery.toLowerCase()));
 
   return (
     <div className="space-y-6">
@@ -241,32 +244,40 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                <Command>
-                  <CommandInput placeholder="Search destination..." />
-                  <CommandList>
-                    <CommandEmpty>No destinations found.</CommandEmpty>
-                    <CommandGroup>
-                      {availableDestinations.map((d) => (
-                        <CommandItem
-                          key={d}
-                          value={d}
-                          onSelect={() => {
-                            setDestination(d);
-                            setOpen(false);
-                          }}
-                        >
-                          <Check
-                            className={cn(
-                              "mr-2 h-4 w-4",
-                              destination === d ? "opacity-100" : "opacity-0"
-                            )}
-                          />
-                          {d}
-                        </CommandItem>
-                      ))}
-                    </CommandGroup>
-                  </CommandList>
-                </Command>
+                <div className="p-2">
+                    <Input 
+                        placeholder="Search destination..." 
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="w-full"
+                    />
+                </div>
+                <ScrollArea className="h-[200px]">
+                    <div className='p-2 space-y-1'>
+                        {filteredDestinations.length > 0 ? filteredDestinations.map((d) => (
+                            <Button
+                                key={d}
+                                variant="ghost"
+                                className="w-full justify-start"
+                                onClick={() => {
+                                    setDestination(d);
+                                    setOpen(false);
+                                    setSearchQuery('');
+                                }}
+                            >
+                                <Check
+                                className={cn(
+                                    "mr-2 h-4 w-4",
+                                    destination === d ? "opacity-100" : "opacity-0"
+                                )}
+                                />
+                                {d}
+                            </Button>
+                        )) : (
+                            <p className="p-2 text-center text-sm text-muted-foreground">No destinations found.</p>
+                        )}
+                    </div>
+                </ScrollArea>
               </PopoverContent>
             </Popover>
         </div>
@@ -308,3 +319,5 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
 };
 
 export default MultiHopRoutePlanner;
+
+    

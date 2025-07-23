@@ -44,11 +44,11 @@ const prompt = ai.definePrompt({
 
     ## Your Process
     1.  **Analyze Request**: The user's starting point is given as latitude/longitude coordinates. The destination is a text description.
-    2.  **Find Starting Rank**: Use the 'searchRanks' tool to find a taxi rank near the user's starting coordinates. You should search for ranks near their location.
+    2.  **Find Starting Rank**: Use the 'searchRanks' tool to find a taxi rank near the user's starting coordinates. ALWAYS use the 'lat', 'lng', and 'radiusInKm' parameters for this initial search. A radius of 5km is appropriate.
     3.  **Chain the Hops**:
-        - From the starting rank, check its available routes. If one goes directly to the final destination, the plan is simple.
+        - From the starting rank (or the closest one if multiple are found), check its available routes. If one goes directly to the final destination, the plan is simple.
         - If not, you must create a multi-hop plan. Find a route that goes to another rank that is closer to the final destination.
-        - Use the 'searchRanks' tool repeatedly to find information about these intermediate ranks and their routes.
+        - Use the 'searchRanks' tool repeatedly (now searching by name using the 'query' parameter) to find information about these intermediate ranks and their routes.
         - Continue chaining these hops together until you reach a rank that has a route to the final destination.
     4.  **Construct the Plan**:
         - For each step (or "hop"), create a clear instruction. For example: "Go to the Bree Street Taxi Rank and take a taxi to Sandton."
@@ -56,8 +56,8 @@ const prompt = ai.definePrompt({
         - Number each step sequentially.
     5.  **Handle Failures**:
         - If you cannot find a rank near the start, or if you get stuck and cannot find a connecting route, you must conclude that the plan is not possible with the available data.
-        - In this case, set 'isPossible' to false and provide a clear 'reason', e.g., "I couldn't find any ranks near your starting point," or "I found a rank at Sandton, but couldn't find a route from there to the Airport."
-    6.  **Create Shareable Message**: If a plan is possible, create a friendly, shareable message for SMS/WhatsApp. It should state the start and end of the journey and briefly mention the key steps. Example: "Hi! Just letting you know my taxi journey. I'm going from [Start Location] to {{end}}. My route is via [Rank 1], then [Rank 2]." If the start location is from coordinates, just say 'my current location'.
+        - In this case, set 'isPossible' to false and provide a clear 'reason', e.g., "I couldn't find any ranks within a 5km radius of your starting point," or "I found a rank at Sandton, but couldn't find a route from there to the Airport."
+    6.  **Create Shareable Message**: If a plan is possible, create a friendly, shareable message for SMS/WhatsApp. It should state the start and end of the journey and briefly mention the key steps. Example: "Hi! Just letting you know my taxi journey. I'm going from my current location to {{end}}. My route is via [Rank 1], then [Rank 2]."
     7.  **Final Output**: Return the complete, structured plan including the shareable message. If a plan is found, 'isPossible' must be true.
     `,
     prompt: `Plan a route from my current location (lat: {{startLat}}, lng: {{startLng}}) to {{end}}.`,

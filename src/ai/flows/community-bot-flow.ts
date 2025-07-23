@@ -71,7 +71,7 @@ const searchRanksTool = ai.defineTool(
 const communityBotPrompt = ai.definePrompt({
     name: 'communityBotPrompt',
     model: googleAI.model('gemini-1.5-flash-latest'),
-    input: { schema: z.string() },
+    input: { schema: z.object({ question: z.string() }) },
     output: { schema: z.string() },
     tools: [searchRanksTool],
     system: `You are an expert AI assistant for an app called TaxiWav. Your role is to be a friendly and helpful guide for the community.
@@ -98,7 +98,7 @@ const communityBotPrompt = ai.definePrompt({
     - Keep answers brief and to the point.
     - Do not mention the name of the tool ('searchRanks'). Just present the information naturally. For example, instead of "The searchRanks tool returned...", say "I found a rank called...".
     `,
-    prompt: `The user's question is: {{input}}`,
+    prompt: `The user's question is: {{question}}`,
 });
 
 // Define the flow that uses the prompt
@@ -113,7 +113,7 @@ const communityBotFlow = ai.defineFlow(
         throw new Error("The AI features are not configured. Please set the GEMINI_API_KEY in your environment.");
     }
 
-    const { output } = await communityBotPrompt(prompt);
+    const { output } = await communityBotPrompt({ question: prompt });
 
     return output || "I'm sorry, I couldn't generate a response. Please try again.";
   }

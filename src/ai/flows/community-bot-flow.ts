@@ -115,7 +115,11 @@ const communityBotFlow = ai.defineFlow(
 
     const { output } = await communityBotPrompt({ question: prompt });
 
-    return output || "I'm sorry, I couldn't generate a response. Please try again.";
+    if (output === null || output === undefined) {
+        return "I'm sorry, I couldn't generate a response. Please try again.";
+    }
+
+    return output;
   }
 );
 

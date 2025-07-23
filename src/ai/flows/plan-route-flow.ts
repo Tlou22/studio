@@ -75,7 +75,7 @@ const planRouteFlow = ai.defineFlow(
       };
     }
     const response = await prompt(input);
-    const output = response.output();
+    const output = response.output;
     if (!output) {
          return {
             isPossible: false,

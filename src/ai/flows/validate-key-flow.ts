@@ -7,6 +7,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'zod';
+import { googleAI } from '@genkit-ai/googleai';
 
 export const validateApiKeyFlow = ai.defineFlow(
   {
@@ -29,7 +30,7 @@ export const validateApiKeyFlow = ai.defineFlow(
       // A lightweight call to check if the API key is valid.
       // We ask it a simple question and expect a short response.
       await ai.generate({
-        model: 'gemini-1.5-flash-latest',
+        model: googleAI.model('gemini-1.5-flash-latest'),
         prompt: 'Is the sky blue?',
         config: {
             maxOutputTokens: 5,
@@ -47,6 +48,12 @@ export const validateApiKeyFlow = ai.defineFlow(
           message:
             'The provided GEMINI_API_KEY is invalid. Please check the key and try again.',
         };
+      }
+      if (errorMessage.includes('not found')) {
+        return {
+            valid: false,
+            message: `An unexpected error occurred: ${errorMessage}. The model name might be incorrect.`
+        }
       }
       return {
         valid: false,

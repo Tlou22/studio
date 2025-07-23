@@ -91,6 +91,9 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
         end: destination,
       });
       setPlan(result);
+      if (!result.isPossible && result.reason) {
+        setError(result.reason);
+      }
     } catch (e) {
       console.error('Error planning route:', e);
       const errorMessage = e instanceof Error ? e.message : 'An unexpected error occurred.';
@@ -283,7 +286,7 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
         </Button>
       </div>
 
-      {error && (
+      {error && !plan?.isPossible && (
         <Alert variant="destructive">
           <AlertTriangle className="h-4 w-4" />
           <AlertTitle>An Error Occurred</AlertTitle>

@@ -16,8 +16,9 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from '@/hooks/use-toast';
-import { ThumbsUp, ThumbsDown, ArrowRight, ArrowUpRight, Loader2, Send, Search, MapPin, AlertTriangle, ArrowUp, ArrowDown, Trash2 } from "lucide-react";
+import { ThumbsUp, ThumbsDown, ArrowRight, ArrowUpRight, Loader2, Send, Search, MapPin, AlertTriangle, ArrowUp, ArrowDown, Trash2, Wand2 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -29,6 +30,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
+import { validateFareSubmission, type ValidateFareOutput } from '@/ai/flows/validate-fare-submission-flow';
 
 
 const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffMapPicker'), {
@@ -79,6 +81,10 @@ const CommunityFares = () => {
   const isMapsEnabled = !!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [myFareIds, setMyFareIds] = useState<string[]>([]);
+  
+  const [validationResult, setValidationResult] = useState<ValidateFareOutput | null>(null);
+  const [isValidationDialogOpen, setIsValidationDialogOpen] = useState(false);
+
 
   useEffect(() => {
     try {
@@ -218,24 +224,18 @@ const CommunityFares = () => {
     }
   };
 
-  async function onSubmit(values: z.infer<typeof formSchema>) {
+  const proceedWithSubmission = async (values: z.infer<typeof formSchema>) => {
     const trimmedFrom = values.from.trim();
     const trimmedTo = values.to.trim();
     const trimmedNotes = values.notes?.trim() || '';
 
-    if (trimmedFrom.toLowerCase() === trimmedTo.toLowerCase()) {
-        toast({ title: "Invalid Route", description: "Origin and destination cannot be the same.", variant: "destructive" });
-        return;
-    }
-
-    setIsSubmitting(true);
     try {
       if (!db) throw new Error("Database not available.");
       
       const fareData = {
-        ...values,
         from: trimmedFrom,
         to: trimmedTo,
+        fare: values.fare,
         notes: trimmedNotes,
         ...(pinnedLocation && { lat: pinnedLocation.lat, lng: pinnedLocation.lng }),
         createdAt: serverTimestamp(),
@@ -259,6 +259,43 @@ const CommunityFares = () => {
       toast({ title: "Submission Error", description: `Could not submit your fare. ${errorMessage}`, variant: "destructive" });
     } finally {
       setIsSubmitting(false);
+      setIsValidationDialogOpen(false);
+      setValidationResult(null);
+    }
+  };
+
+
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    const trimmedFrom = values.from.trim();
+    const trimmedTo = values.to.trim();
+
+    if (trimmedFrom.toLowerCase() === trimmedTo.toLowerCase()) {
+        toast({ title: "Invalid Route", description: "Origin and destination cannot be the same.", variant: "destructive" });
+        return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      const validation = await validateFareSubmission({
+        from: trimmedFrom,
+        to: trimmedTo,
+        fare: values.fare,
+        currencySymbol: currencySymbol,
+      });
+
+      if (validation.isValid) {
+        await proceedWithSubmission(values);
+      } else {
+        setValidationResult(validation);
+        setIsValidationDialogOpen(true);
+        // Keep isSubmitting true to show loading state on dialog buttons
+      }
+    } catch (error) {
+        console.error("Error during validation:", error);
+        toast({ title: "Validation Error", description: "Could not validate the submission. Submitting as is.", variant: "destructive"});
+        // If validation fails, proceed with original submission to not block the user.
+        await proceedWithSubmission(values);
     }
   }
 
@@ -446,6 +483,43 @@ const CommunityFares = () => {
 
   return (
     <div className="space-y-8">
+      <AlertDialog open={isValidationDialogOpen} onOpenChange={setIsValidationDialogOpen}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle className="flex items-center gap-2">
+                    <Wand2 className="text-primary" />
+                    AI Suggestions
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                    Our AI has a few suggestions. Please review them before submitting.
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <div className="space-y-4 text-sm">
+                {validationResult?.suggestedFrom !== form.getValues('from') || validationResult?.suggestedTo !== form.getValues('to') ? (
+                    <div>
+                        <p className="font-semibold">Did you mean...?</p>
+                        <p className="text-muted-foreground">
+                            From: <span className="text-primary font-medium">{validationResult?.suggestedFrom}</span> to <span className="text-primary font-medium">{validationResult?.suggestedTo}</span>
+                        </p>
+                    </div>
+                ) : null}
+                {validationResult?.warning && (
+                     <div>
+                        <p className="font-semibold">Fare Warning</p>
+                        <p className="text-muted-foreground">{validationResult.warning}</p>
+                    </div>
+                )}
+            </div>
+            <AlertDialogFooter>
+                <AlertDialogCancel onClick={() => setIsSubmitting(false)}>Go Back & Edit</AlertDialogCancel>
+                <AlertDialogAction onClick={() => proceedWithSubmission(form.getValues())} disabled={isSubmitting}>
+                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Submit Anyway
+                </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <Card>
         <CardHeader>
           <CardTitle>Submit a New Fare</CardTitle>
@@ -463,7 +537,7 @@ const CommunityFares = () => {
           )}
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              <fieldset className="space-y-6">
+              <fieldset className="space-y-6" disabled={isSubmitting}>
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <FormField control={form.control} name="from" render={({ field }) => (

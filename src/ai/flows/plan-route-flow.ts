@@ -10,17 +10,17 @@
 
 import { ai, isApiKeyConfigured } from '@/ai/genkit';
 import { z } from 'zod';
-import { searchRanksTool } from './community-bot-flow';
 import { googleAI } from '@genkit-ai/googleai';
+import { searchRanksTool } from '../tools/search-ranks-tool';
 
-export const PlanRouteInputSchema = z.object({
+const PlanRouteInputSchema = z.object({
   startLat: z.number().describe('The latitude of the starting point.'),
   startLng: z.number().describe('The longitude of the starting point.'),
   end: z.string().describe('The final destination of the journey.'),
 });
 export type PlanRouteInput = z.infer<typeof PlanRouteInputSchema>;
 
-export const PlanRouteOutputSchema = z.object({
+const PlanRouteOutputSchema = z.object({
     isPossible: z.boolean().describe("Whether a route could be found with the available data."),
     reason: z.string().optional().describe("The reason why a route is not possible, if applicable."),
     plan: z.array(z.object({

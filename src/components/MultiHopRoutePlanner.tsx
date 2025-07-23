@@ -126,12 +126,6 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
         });
     }
   };
-  
-  const handleSelectDestination = (newDestination: string) => {
-    setDestination(newDestination);
-    setOpen(false);
-  };
-
 
   const renderPlan = () => {
     if (!plan) return null;
@@ -256,7 +250,10 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
                         <CommandItem
                           key={d}
                           value={d}
-                          onSelect={() => handleSelectDestination(d)}
+                          onSelect={() => {
+                            setDestination(d);
+                            setOpen(false);
+                          }}
                         >
                           <Check
                             className={cn(

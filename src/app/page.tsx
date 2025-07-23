@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import Header from "@/components/Header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Mic, Calculator, MessageSquare, Users, ArrowRight, Search, Gamepad2, Bot } from "lucide-react";
+import { Mic, Calculator, MessageSquare, Users, ArrowRight, Search, Gamepad2, Bot, Route } from "lucide-react";
 import { motion } from 'framer-motion';
 
 export default function Home() {
@@ -39,6 +39,12 @@ export default function Home() {
         title: "Rank Finder",
         description: "Discover nearby taxi ranks on an interactive map.",
         icon: <Search className="w-8 h-8 text-primary" />,
+      },
+      {
+        href: "/route-planner",
+        title: "Route Planner",
+        description: "Let the AI plan a multi-hop taxi journey for you.",
+        icon: <Route className="w-8 h-8 text-primary" />,
       },
        {
         href: "/games",

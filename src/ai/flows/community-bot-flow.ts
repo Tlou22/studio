@@ -18,7 +18,7 @@ const searchRanksSchema = z.object({
 });
 
 // Define the tool that searches for ranks in Firestore
-const searchRanksTool = ai.defineTool(
+export const searchRanksTool = ai.defineTool(
   {
     name: 'searchRanks',
     description: 'Search for taxi ranks by name or location to answer questions about routes and availability.',
@@ -87,6 +87,7 @@ const prompt = ai.definePrompt({
     - **Display Message**: Shows a large, high-contrast message on the screen.
     - **Community Fares**: A list where users submit and view taxi fares for different routes.
     - **Rank Finder**: An interactive map to discover and see details about taxi ranks. This is where the gamified "discovery" mechanic lives.
+    - **Route Planner**: An AI-powered tool to plan multi-hop journeys.
     - **Games**: A center with games like Tic-Tac-Toe and Mancala to play during a commute.
     - **AR View**: An augmented reality feature to view rank info through the camera (experimental).
     - **AI Community Bot**: That's you!

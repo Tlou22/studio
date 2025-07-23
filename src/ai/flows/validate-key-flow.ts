@@ -28,7 +28,7 @@ export const validateApiKeyFlow = ai.defineFlow(
     }
     try {
       // A lightweight call to check if the API key is valid.
-      await googleAI.listModels();
+      await googleAI().listModels();
       return {valid: true, message: 'API Key is valid.'};
     } catch (error: any) {
       console.error('API Key validation failed:', error);

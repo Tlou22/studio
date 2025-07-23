@@ -70,7 +70,7 @@ const searchRanksTool = ai.defineTool(
 // Define the prompt for the community bot
 const communityBotPrompt = ai.definePrompt({
     name: 'communityBotPrompt',
-    model: googleAI.model('gemini-pro'),
+    model: googleAI.model('gemini-1.5-flash-latest'),
     input: { schema: z.string() },
     output: { schema: z.string() },
     tools: [searchRanksTool],

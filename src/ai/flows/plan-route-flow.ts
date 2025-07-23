@@ -13,14 +13,14 @@ import { z } from 'zod';
 import { searchRanksTool } from './community-bot-flow';
 import { googleAI } from '@genkit-ai/googleai';
 
-const PlanRouteInputSchema = z.object({
+export const PlanRouteInputSchema = z.object({
   startLat: z.number().describe('The latitude of the starting point.'),
   startLng: z.number().describe('The longitude of the starting point.'),
   end: z.string().describe('The final destination of the journey.'),
 });
 export type PlanRouteInput = z.infer<typeof PlanRouteInputSchema>;
 
-const PlanRouteOutputSchema = z.object({
+export const PlanRouteOutputSchema = z.object({
     isPossible: z.boolean().describe("Whether a route could be found with the available data."),
     reason: z.string().optional().describe("The reason why a route is not possible, if applicable."),
     plan: z.array(z.object({
@@ -44,7 +44,7 @@ const prompt = ai.definePrompt({
 
     ## Your Process
     1.  **Analyze Request**: The user's starting point is given as latitude/longitude coordinates. The destination is a text description.
-    2.  **Find Starting Rank**: Use the 'searchRanks' tool to find a taxi rank near the user's starting coordinates. ALWAYS use the 'lat', 'lng', and 'radiusInKm' parameters for this initial search. A radius of 5km is appropriate.
+    2.  **Find Starting Rank**: Use the 'searchRanks' tool to find taxi ranks near the user's starting coordinates. You should use the 'lat' and 'lng' parameters for this initial search. You can also use 'radiusInKm' to define a reasonable search area, but be prepared to expand the search if nothing is found initially.
     3.  **Chain the Hops**:
         - From the starting rank (or the closest one if multiple are found), check its available routes. If one goes directly to the final destination, the plan is simple.
         - If not, you must create a multi-hop plan. Find a route that goes to another rank that is closer to the final destination.
@@ -56,7 +56,7 @@ const prompt = ai.definePrompt({
         - Number each step sequentially.
     5.  **Handle Failures**:
         - If you cannot find a rank near the start, or if you get stuck and cannot find a connecting route, you must conclude that the plan is not possible with the available data.
-        - In this case, set 'isPossible' to false and provide a clear 'reason', e.g., "I couldn't find any ranks within a 5km radius of your starting point," or "I found a rank at Sandton, but couldn't find a route from there to the Airport."
+        - In this case, set 'isPossible' to false and provide a clear 'reason', e.g., "I couldn't find any ranks near your starting point," or "I found a rank at Sandton, but couldn't find a route from there to the Airport."
     6.  **Create Shareable Message**: If a plan is possible, create a friendly, shareable message for SMS/WhatsApp. It should state the start and end of the journey and briefly mention the key steps. Example: "Hi! Just letting you know my taxi journey. I'm going from my current location to {{end}}. My route is via [Rank 1], then [Rank 2]."
     7.  **Final Output**: Return the complete, structured plan including the shareable message. If a plan is found, 'isPossible' must be true.
     `,

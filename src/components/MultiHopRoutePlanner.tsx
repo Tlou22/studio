@@ -9,7 +9,7 @@ import { planRoute, type PlanRouteOutput } from '@/ai/flows/plan-route-flow';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, Route, AlertTriangle, Wand2, Footprints, LocateFixed } from 'lucide-react';
+import { Loader2, Route, AlertTriangle, Wand2, Footprints, LocateFixed, Share2 } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useSettings } from '@/context/SettingsContext';
@@ -96,6 +96,30 @@ const MultiHopRoutePlanner = () => {
     }
   };
 
+  const handleShare = async () => {
+    if (plan?.shareableMessage && navigator.share) {
+      try {
+        await navigator.share({
+          title: 'My Taxi Route',
+          text: plan.shareableMessage,
+        });
+      } catch (error) {
+        console.error('Error sharing:', error);
+        toast({
+          variant: 'destructive',
+          title: 'Sharing Failed',
+          description: 'Could not open the share dialog.',
+        });
+      }
+    } else {
+        toast({
+            variant: 'destructive',
+            title: 'Sharing Not Available',
+            description: 'Your browser does not support the Web Share API, or there is no message to share.',
+        });
+    }
+  };
+
   const renderPlan = () => {
     if (!plan) return null;
 
@@ -121,8 +145,14 @@ const MultiHopRoutePlanner = () => {
 
     return (
       <Card className="mt-6 bg-primary/5 border-primary/20">
-        <CardHeader>
+        <CardHeader className="flex flex-row items-start justify-between">
           <CardTitle>Your Route Plan</CardTitle>
+           {plan.shareableMessage && (
+            <Button variant="outline" size="sm" onClick={handleShare}>
+              <Share2 className="mr-2 h-4 w-4" />
+              Share Ride
+            </Button>
+          )}
         </CardHeader>
         <CardContent className="space-y-4">
           <ol className="relative border-l border-primary/30 space-y-6 ml-2">

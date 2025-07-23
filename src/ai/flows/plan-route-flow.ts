@@ -29,7 +29,8 @@ const PlanRouteOutputSchema = z.object({
         from: z.string().describe("The starting rank or location for this hop."),
         to: z.string().describe("The destination for this hop."),
         fare: z.string().optional().describe("The estimated fare for this hop, if available."),
-    })).describe("The sequence of steps to complete the journey.")
+    })).describe("The sequence of steps to complete the journey."),
+    shareableMessage: z.string().optional().describe("A concise, friendly message summarizing the trip details, suitable for sharing via SMS or WhatsApp. Should include start, end, and key steps.")
 });
 export type PlanRouteOutput = z.infer<typeof PlanRouteOutputSchema>;
 
@@ -56,7 +57,8 @@ const prompt = ai.definePrompt({
     5.  **Handle Failures**:
         - If you cannot find a rank near the start, or if you get stuck and cannot find a connecting route, you must conclude that the plan is not possible with the available data.
         - In this case, set 'isPossible' to false and provide a clear 'reason', e.g., "I couldn't find any ranks near your starting point," or "I found a rank at Sandton, but couldn't find a route from there to the Airport."
-    6.  **Final Output**: Return the complete, structured plan. If a plan is found, 'isPossible' must be true.
+    6.  **Create Shareable Message**: If a plan is possible, create a friendly, shareable message for SMS/WhatsApp. It should state the start and end of the journey and briefly mention the key steps. Example: "Hi! Just letting you know my taxi journey. I'm going from [Start Location] to {{end}}. My route is via [Rank 1], then [Rank 2]." If the start location is from coordinates, just say 'my current location'.
+    7.  **Final Output**: Return the complete, structured plan including the shareable message. If a plan is found, 'isPossible' must be true.
     `,
     prompt: `Plan a route from my current location (lat: {{startLat}}, lng: {{startLng}}) to {{end}}.`,
 });

@@ -20,7 +20,7 @@ export default function CommunityPage() {
           <Card className="bg-card">
             <CardHeader>
               <CardTitle className="text-primary flex items-center"><Users className="w-6 h-6 mr-2" />Community Fares</CardTitle>
-              <CardDescription>Browse and submit taxi fares sourced from the community. Admins can delete submissions.</CardDescription>
+              <CardDescription>Browse and submit taxi fares sourced from the community.</CardDescription>
             </CardHeader>
             <CardContent>
               <CommunityFares />

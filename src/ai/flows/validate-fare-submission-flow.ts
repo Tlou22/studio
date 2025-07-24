@@ -70,7 +70,7 @@ const validateFareSubmissionFlow = ai.defineFlow(
     }
 
     const response = await prompt(input);
-    const output = response.output();
+    const output = response.output;
     
     if (!output) {
       // On failure, bypass validation

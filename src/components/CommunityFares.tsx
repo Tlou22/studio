@@ -2,11 +2,12 @@
 "use client";
 
 import { useState, useEffect, useMemo } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import dynamic from 'next/dynamic';
 import { db } from '@/lib/firebase';
+import { writeBatch } from "firebase/firestore";
 import { collection, addDoc, query, orderBy, onSnapshot, doc, updateDoc, serverTimestamp, deleteDoc, runTransaction } from "firebase/firestore";
 import { useSettings } from '@/context/SettingsContext';
 import { formatDistanceToNow } from 'date-fns';
@@ -18,7 +19,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from '@/hooks/use-toast';
-import { ThumbsUp, ThumbsDown, ArrowRight, ArrowUpRight, Loader2, Send, Search, MapPin, AlertTriangle, ArrowUp, ArrowDown, Trash2, Wand2 } from "lucide-react";
+import { ThumbsUp, ThumbsDown, ArrowRight, ArrowUpRight, Loader2, Send, Search, MapPin, AlertTriangle, ArrowUp, ArrowDown, Trash2, Wand2, PlusCircle, MinusCircle } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -60,9 +61,11 @@ interface Fare {
 
 const formSchema = z.object({
   from: z.string().min(2, 'Please enter an origin.'),
-  to: z.string().min(2, 'Please enter a destination.'),
-  fare: z.coerce.number().positive('Fare must be a positive number.'),
   notes: z.string().optional(),
+  routes: z.array(z.object({
+    to: z.string().min(2, 'Please enter a destination.'),
+    fare: z.coerce.number().positive('Fare must be a positive number.'),
+  })).min(1, 'Please add at least one destination.'),
 });
 
 type SortKey = 'score' | 'createdAt' | 'fare';
@@ -103,10 +106,14 @@ const CommunityFares = () => {
     resolver: zodResolver(formSchema),
     defaultValues: {
       from: '',
-      to: '',
-      fare: undefined,
       notes: '',
+      routes: [{ to: '', fare: undefined }],
     },
+  });
+
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: "routes",
   });
 
   useEffect(() => {
@@ -228,54 +235,71 @@ const CommunityFares = () => {
 
   const proceedWithSubmission = async (values: z.infer<typeof formSchema>) => {
     setIsSubmitting(true);
+    if (!db) {
+      toast({ title: "Database Error", description: "Cannot connect to the database.", variant: "destructive" });
+      setIsSubmitting(false);
+      return;
+    }
+
     const trimmedFrom = values.from.trim();
-    const trimmedTo = values.to.trim();
     const trimmedNotes = values.notes?.trim() || '';
+    const newDocIds: string[] = [];
 
     try {
-      if (!db) throw new Error("Database not available.");
-      
-      const fareData = {
-        from: trimmedFrom,
-        to: trimmedTo,
-        fare: values.fare,
-        notes: trimmedNotes,
-        ...(pinnedLocation && { lat: pinnedLocation.lat, lng: pinnedLocation.lng }),
-        createdAt: serverTimestamp(),
-        upvotes: 0,
-        downvotes: 0,
-        score: 0,
-      };
+        const batch = writeBatch(db);
 
-      const docRef = await addDoc(collection(db, "communityFares"), fareData);
-      
-      const newIds = [...myFareIds, docRef.id];
-      setMyFareIds(newIds);
-      localStorage.setItem(MY_FARES_KEY, JSON.stringify(newIds));
+        values.routes.forEach(route => {
+            const trimmedTo = route.to.trim();
+            if (!trimmedTo) return;
 
-      toast({ variant: "success", title: "Success!", description: "Your fare has been submitted to the community." });
-      form.reset();
-      setPinnedLocation(null);
+            const newFareRef = doc(collection(db, "communityFares"));
+            newDocIds.push(newFareRef.id);
+            
+            const fareData = {
+                from: trimmedFrom,
+                to: trimmedTo,
+                fare: route.fare,
+                notes: trimmedNotes,
+                ...(pinnedLocation && { lat: pinnedLocation.lat, lng: pinnedLocation.lng }),
+                createdAt: serverTimestamp(),
+                upvotes: 0,
+                downvotes: 0,
+                score: 0,
+            };
+            batch.set(newFareRef, fareData);
+        });
+
+        await batch.commit();
+
+        const newIds = [...myFareIds, ...newDocIds];
+        setMyFareIds(newIds);
+        localStorage.setItem(MY_FARES_KEY, JSON.stringify(newIds));
+
+        toast({ variant: "success", title: "Success!", description: `Submitted ${values.routes.length} new fare(s) to the community.` });
+        form.reset({ from: '', notes: '', routes: [{ to: '', fare: undefined }]});
+        setPinnedLocation(null);
     } catch (error) {
-      console.error("Error during form submission:", error);
-      const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
-      toast({ title: "Submission Error", description: `Could not submit your fare. ${errorMessage}`, variant: "destructive" });
+        console.error("Error during batch submission:", error);
+        const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
+        toast({ title: "Submission Error", description: `Could not submit your fares. ${errorMessage}`, variant: "destructive" });
     } finally {
-      setIsSubmitting(false);
-      setIsValidationDialogOpen(false);
-      setValidationResult(null);
-      setIsDuplicateDialogOpen(false);
-      setPotentialDuplicate(null);
+        setIsSubmitting(false);
+        setIsValidationDialogOpen(false);
+        setValidationResult(null);
+        setIsDuplicateDialogOpen(false);
+        setPotentialDuplicate(null);
     }
   };
 
   const runAIVerification = async (values: z.infer<typeof formSchema>) => {
     setIsSubmitting(true);
+    // For now, let's validate the first route as a sample.
+    const firstRoute = values.routes[0];
      try {
       const validation = await validateFareSubmission({
         from: values.from.trim(),
-        to: values.to.trim(),
-        fare: values.fare,
+        to: firstRoute.to.trim(),
+        fare: firstRoute.fare,
         currencySymbol: currencySymbol,
       });
 
@@ -289,7 +313,6 @@ const CommunityFares = () => {
     } catch (error) {
         console.error("Error during validation:", error);
         toast({ title: "Validation Error", description: "Could not validate the submission. Submitting as is.", variant: "destructive"});
-        // If validation fails, proceed with original submission to not block the user.
         await proceedWithSubmission(values);
     }
   }
@@ -297,20 +320,22 @@ const CommunityFares = () => {
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     const trimmedFrom = values.from.trim().toLowerCase();
-    const trimmedTo = values.to.trim().toLowerCase();
-
-    if (trimmedFrom === trimmedTo) {
+    
+    // Check for self-referential routes
+    if (values.routes.some(r => r.to.trim().toLowerCase() === trimmedFrom)) {
         toast({ title: "Invalid Route", description: "Origin and destination cannot be the same.", variant: "destructive" });
         return;
     }
-
-    // Duplicate Detection Logic
+    
+    // Simple duplicate check on the first route entered
+    const firstRoute = values.routes[0];
+    const trimmedTo = firstRoute.to.trim().toLowerCase();
     const fareTolerance = 0.10; // 10%
     const duplicate = fares.find(fare => {
         const isSameRoute = fare.from.toLowerCase() === trimmedFrom && fare.to.toLowerCase() === trimmedTo;
         if (!isSameRoute) return false;
 
-        const priceDifference = Math.abs(fare.fare - values.fare);
+        const priceDifference = Math.abs(fare.fare - firstRoute.fare);
         const toleranceAmount = fare.fare * fareTolerance;
         
         return priceDifference <= toleranceAmount;
@@ -534,11 +559,11 @@ const CommunityFares = () => {
                     AI Suggestions
                 </AlertDialogTitle>
                 <AlertDialogDescription>
-                    Our AI has a few suggestions. Please review them before submitting.
+                    Our AI has a few suggestions for your first route. Please review them before submitting.
                 </AlertDialogDescription>
             </AlertDialogHeader>
             <div className="space-y-4 text-sm">
-                {validationResult?.suggestedFrom !== form.getValues('from') || validationResult?.suggestedTo !== form.getValues('to') ? (
+                {validationResult?.suggestedFrom !== form.getValues('from') || validationResult?.suggestedTo !== form.getValues('routes.0.to') ? (
                     <div>
                         <p className="font-semibold">Did you mean...?</p>
                         <p className="text-muted-foreground">
@@ -565,8 +590,8 @@ const CommunityFares = () => {
 
       <Card>
         <CardHeader>
-          <CardTitle>Submit a New Fare</CardTitle>
-          <CardDescription>Help the community by adding a fare you've paid. You can optionally pin the location on a map.</CardDescription>
+          <CardTitle>Submit New Fares</CardTitle>
+          <CardDescription>Help the community by adding fares. Add multiple destinations for the same origin rank.</CardDescription>
         </CardHeader>
         <CardContent>
            {!isMapsEnabled && (
@@ -581,24 +606,58 @@ const CommunityFares = () => {
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
               <fieldset className="space-y-6" disabled={isSubmitting}>
-                <div className="space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <FormField control={form.control} name="from" render={({ field }) => (
-                      <FormItem><FormLabel>Origin</FormLabel><FormControl><Input placeholder="e.g., Rosebank" {...field} /></FormControl><FormMessage /></FormItem>
+                <div className="space-y-4 p-4 border rounded-md">
+                     <FormField control={form.control} name="from" render={({ field }) => (
+                      <FormItem><FormLabel>Origin (Rank Location)</FormLabel><FormControl><Input placeholder="e.g., Rosebank" {...field} /></FormControl><FormMessage /></FormItem>
                     )} />
-                    <FormField control={form.control} name="to" render={({ field }) => (
-                      <FormItem><FormLabel>Destination</FormLabel><FormControl><Input placeholder="e.g., Sandton" {...field} /></FormControl><FormMessage /></FormItem>
-                    )} />
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <FormField control={form.control} name="fare" render={({ field }) => (
-                      <FormItem><FormLabel>Fare Price ({currencySymbol})</FormLabel><FormControl><Input type="number" step="0.01" placeholder="e.g., 52.00" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
-                    )} />
-                    <FormField control={form.control} name="notes" render={({ field }) => (
+                     <FormField control={form.control} name="notes" render={({ field }) => (
                       <FormItem><FormLabel>Rank Name (Optional)</FormLabel><FormControl><Input placeholder="e.g., Bree St Taxi Rank" {...field} /></FormControl><FormMessage /></FormItem>
                     )} />
-                  </div>
                 </div>
+                
+                <div className="space-y-4">
+                  <FormLabel>Routes</FormLabel>
+                   {fields.map((field, index) => (
+                    <div key={field.id} className="flex items-end gap-2 p-4 border rounded-md relative">
+                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-grow">
+                            <FormField
+                                control={form.control}
+                                name={`routes.${index}.to`}
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Destination</FormLabel>
+                                        <FormControl><Input placeholder="e.g., Sandton" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                             <FormField
+                                control={form.control}
+                                name={`routes.${index}.fare`}
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Fare Price ({currencySymbol})</FormLabel>
+                                        <FormControl><Input type="number" step="0.01" placeholder="e.g., 52.00" {...field} value={field.value ?? ''} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                       </div>
+                        {fields.length > 1 && (
+                            <Button type="button" variant="ghost" size="icon" className="text-destructive" onClick={() => remove(index)}>
+                                <MinusCircle className="h-5 w-5" />
+                                <span className="sr-only">Remove route</span>
+                            </Button>
+                        )}
+                    </div>
+                  ))}
+                  <Button type="button" variant="outline" size="sm" onClick={() => append({ to: '', fare: undefined })}>
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    Add Another Destination
+                  </Button>
+                  <FormMessage>{form.formState.errors.routes?.message}</FormMessage>
+                </div>
+
 
                 <div className="flex items-center space-x-4">
                   <Dialog open={isMapOpen} onOpenChange={setIsMapOpen}>
@@ -631,7 +690,7 @@ const CommunityFares = () => {
 
                 <Button type="submit" disabled={isSubmitting}>
                   {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
-                  Submit Fare
+                  Submit Fare(s)
                 </Button>
               </fieldset>
             </form>

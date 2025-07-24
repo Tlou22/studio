@@ -25,6 +25,7 @@ import { Badge } from './ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription } from "@/components/ui/alert-dialog";
 import { validateFareSubmission, type ValidateFareOutput } from '@/ai/flows/validate-fare-submission-flow';
+import { consolidateRanks } from '@/ai/flows/consolidate-ranks-flow';
 
 const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffMapPicker'), {
     ssr: false,
@@ -180,18 +181,13 @@ const RankFinder = () => {
             }
             
             const rankMap = new Map<string, Rank>();
-            for (const [rankIdentifier, docs] of locationGroups.entries()) {
-                 const nameCounts = new Map<string, { count: number, score: number }>();
-                for (const doc of docs) {
-                    const rankName = doc.notes || doc.from;
-                    if (!rankName) continue;
-                    if (!nameCounts.has(rankName)) nameCounts.set(rankName, { count: 0, score: 0 });
-                    const entry = nameCounts.get(rankName)!;
-                    entry.count++;
-                    entry.score += (doc.score || 0);
-                }
-                if (nameCounts.size === 0) continue;
-                let canonicalName = [...nameCounts.entries()].sort((a,b) => b[1].count - a[1].count || b[1].score - a[1].score)[0][0];
+            // Use Promise.all to run consolidation for all ranks in parallel
+            await Promise.all(
+                Array.from(locationGroups.entries()).map(async ([rankIdentifier, docs]) => {
+                const rankNames = docs.map(d => d.notes || d.from).filter(Boolean);
+                if (rankNames.length === 0) return;
+
+                const { canonicalName } = await consolidateRanks({ rankNames });
 
                 const representativeDoc = docs[0];
                 const totalScore = docs.reduce((acc, doc) => acc + (doc.score || 0), 0);
@@ -215,7 +211,9 @@ const RankFinder = () => {
                     }
                 }
                 rankMap.set(rankIdentifier, consolidatedRank);
-            }
+                })
+            );
+
             setRanks(Array.from(rankMap.values()));
             setFetchError(null);
         } catch (error) {

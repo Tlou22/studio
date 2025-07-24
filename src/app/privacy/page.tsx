@@ -63,7 +63,7 @@ export default function PrivacyPolicyPage() {
 
               <h2 className="text-xl font-semibold">Contact Us</h2>
               <p>
-                If you have questions or comments about this Privacy Policy, please contact us at: [Your Contact Email]
+                If you have questions or comments about this Privacy Policy, please contact us at: info@taxiwav.co.za
               </p>
 
             </CardContent>

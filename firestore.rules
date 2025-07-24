@@ -3,24 +3,25 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // Allow public read access for community-generated content
+    // This allows anyone, even non-logged-in users, to view ranks and fares.
     match /communityFares/{fareId} {
-      // Allow anyone to read community fares and ranks.
       allow read: if true;
-
-      // Allow anyone to create new fares.
-      allow create: if true;
-
-      // Allow anyone to delete a fare within 5 minutes of its creation.
-      allow delete: if request.time < resource.data.createdAt + duration.value(5, 'm');
-      
-      // Allow upvotes/downvotes, but prevent other updates.
-      // This allows voting while protecting other fields.
-      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['upvotes', 'downvotes', 'score']);
+      // Writes should be restricted in a real app, e.g., allow write: if request.auth != null;
+      // For now, we will disallow writes from the client to prevent unauthorized modification.
+      allow write: if false; 
     }
 
-    // Subscriptions are no longer used in the app, but the rule is kept for reference.
-    match /subscriptions/{subscriptionId} {
-       allow read, create, delete: if request.auth != null && request.auth.uid == resource.data.userId;
+    match /rankAmenities/{rankId} {
+      allow read: if true;
+      // Allow writes to encourage community voting, but in a real app you might want to restrict this further.
+      allow write: if true; 
+    }
+
+    // Default deny for all other collections
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

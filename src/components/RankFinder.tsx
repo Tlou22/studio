@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { GoogleMap, Marker, InfoWindow } from '@react-google-maps/api';
 import { db } from '@/lib/firebase';
 import { collection, query, getDocs, addDoc, serverTimestamp, deleteDoc, doc, runTransaction, writeBatch } from "firebase/firestore";
@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, MapPin, Send, AlertTriangle, ArrowRight, LocateFixed, Map as MapIcon, List, Search, Route, ThumbsUp, ThumbsDown, Trash2, CheckCircle, Star, Camera, Check, PlusCircle, MinusCircle, Wand2 } from 'lucide-react';
+import { Loader2, MapPin, Send, AlertTriangle, ArrowRight, LocateFixed, Map as MapIcon, List, Search, Route, ThumbsUp, ThumbsDown, Trash2, Check, PlusCircle, MinusCircle, Wand2 } from 'lucide-react';
 import { useSettings } from '@/context/SettingsContext';
 import { Alert, AlertDescription, AlertTitle as UIAlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -21,11 +21,9 @@ import dynamic from 'next/dynamic';
 import { getDistance, cn } from '@/lib/utils';
 import { useGoogleMapsApi } from '@/context/GoogleMapsApiContext';
 import { Separator } from './ui/separator';
-import Link from 'next/link';
 import { Badge } from './ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription } from "@/components/ui/alert-dialog";
-import { formatDistanceToNow } from 'date-fns';
 import { validateFareSubmission, type ValidateFareOutput } from '@/ai/flows/validate-fare-submission-flow';
 
 const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffMapPicker'), {
@@ -343,10 +341,7 @@ const RankFinder = () => {
     }
     
     const reCenterMap = () => { if (userLocation && map) { map.panTo(userLocation); map.setZoom(14); } };
-
-    if (loadError || !isMapsEnabled) return <Alert variant="destructive"><UIAlertTitle>Map Feature Disabled</UIAlertTitle><AlertDescription>This feature is unavailable. Please configure your Google Maps API key.</AlertDescription></Alert>;
-    if (!isMounted) return <div className="flex justify-center items-center h-[65vh]"><Loader2 className="h-8 w-8 animate-spin" /></div>;
-
+    
     const filteredFares = useMemo(() => {
         if (!listSearchTerm) {
             return [...fares].sort((a,b) => (b.score || 0) - (a.score || 0));
@@ -372,10 +367,12 @@ const RankFinder = () => {
                     if (a.distance < b.distance) return -1;
                     if (a.distance > b.distance) return 1;
                 }
-                // Fallback to score if distances are equal or not available
                 return (b.score || 0) - (a.score || 0);
             });
     }, [listSearchTerm, fares, userLocation]);
+
+    if (loadError || !isMapsEnabled) return <Alert variant="destructive"><UIAlertTitle>Map Feature Disabled</UIAlertTitle><AlertDescription>This feature is unavailable. Please configure your Google Maps API key.</AlertDescription></Alert>;
+    if (!isMounted) return <div className="flex justify-center items-center h-[65vh]"><Loader2 className="h-8 w-8 animate-spin" /></div>;
 
     const renderListView = () => (
         <div className="space-y-4">
@@ -504,5 +501,3 @@ const RankFinder = () => {
 };
 
 export default RankFinder;
-
-    

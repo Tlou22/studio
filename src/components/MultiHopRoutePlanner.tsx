@@ -6,15 +6,12 @@ import { planRoute, type PlanRouteOutput } from '@/ai/flows/plan-route-flow';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2, Route, AlertTriangle, Wand2, Footprints, LocateFixed, Share2 } from 'lucide-react';
+import { Loader2, Route, AlertTriangle, Wand2, Footprints, LocateFixed, Share2, Search } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useSettings } from '@/context/SettingsContext';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import { cn } from '@/lib/utils';
-import { Check } from 'lucide-react';
 
 
 type LocationStatus = 'idle' | 'loading' | 'success' | 'error';
@@ -34,6 +31,7 @@ const MultiHopRoutePlanner = ({ availableDestinations }: MultiHopRoutePlannerPro
   
   const [destination, setDestination] = useState('');
   const [open, setOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const { currencySymbol } = useSettings();
   const { toast } = useToast();
@@ -108,14 +106,14 @@ const MultiHopRoutePlanner = ({ availableDestinations }: MultiHopRoutePlannerPro
   };
 
   const handleShare = async () => {
-    // Generate a fallback message if the AI didn't provide one
     const getShareMessage = (): string | null => {
-        if (plan?.shareableMessage) {
-            return plan.shareableMessage;
-        }
-        if (plan?.isPossible && destination) {
+        if (plan?.isPossible) {
+             if (plan.shareableMessage) {
+                return plan.shareableMessage;
+            }
+            // Fallback message generator
             const viaRanks = plan.plan.map(p => p.from).filter(name => !name.toLowerCase().includes('current location'));
-            const viaText = viaRanks.length > 0 ? ` My route is via ${viaRanks.join(', then ')}.` : '';
+            const viaText = viaRanks.length > 0 ? ` My route is via ${[...new Set(viaRanks)].join(', then ')}.` : '';
             return `Hi! Just letting you know my taxi journey. I'm going from my current location to ${destination}.${viaText}`;
         }
         return null;
@@ -132,7 +130,6 @@ const MultiHopRoutePlanner = ({ availableDestinations }: MultiHopRoutePlannerPro
         return;
     }
 
-    // Check if the Web Share API is supported by the browser/webview
     if (!navigator.share) {
         toast({
             variant: 'destructive',
@@ -149,7 +146,6 @@ const MultiHopRoutePlanner = ({ availableDestinations }: MultiHopRoutePlannerPro
         });
     } catch (error) {
         console.error('Error sharing:', error);
-        // User might have cancelled the share dialog, so we don't always show an error.
         if (error instanceof Error && error.name !== 'AbortError') {
              toast({
               variant: 'destructive',
@@ -234,10 +230,9 @@ const MultiHopRoutePlanner = ({ availableDestinations }: MultiHopRoutePlannerPro
   
   const isFormDisabled = isPlanning || locationStatus !== 'success';
   
-  const handleSelectDestination = (destinationName: string) => {
-    setDestination(destinationName);
-    setOpen(false);
-  };
+  const filteredDestinations = availableDestinations.filter(d => 
+    d.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
   return (
     <div className="space-y-6">
@@ -276,32 +271,37 @@ const MultiHopRoutePlanner = ({ availableDestinations }: MultiHopRoutePlannerPro
                     </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                   <Command>
-                        <CommandInput placeholder="Search destination..." />
-                        <CommandList>
-                            <CommandEmpty>No destinations found.</CommandEmpty>
-                            <CommandGroup>
-                                {availableDestinations.map((d) => (
-                                    <CommandItem
-                                        key={d}
-                                        value={d}
-                                        onSelect={(currentValue) => {
-                                            setDestination(currentValue === destination ? "" : currentValue);
-                                            setOpen(false);
-                                        }}
-                                    >
-                                        <Check
-                                            className={cn(
-                                                "mr-2 h-4 w-4",
-                                                destination === d ? "opacity-100" : "opacity-0"
-                                            )}
-                                        />
-                                        {d}
-                                    </CommandItem>
-                                ))}
-                            </CommandGroup>
-                        </CommandList>
-                    </Command>
+                   <div className="p-2">
+                       <div className="relative">
+                            <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Input 
+                                placeholder="Search destination..." 
+                                className="pl-8" 
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                            />
+                       </div>
+                   </div>
+                   <ScrollArea className="h-[200px]">
+                        <div className="p-2 space-y-1">
+                            {filteredDestinations.length > 0 ? filteredDestinations.map((d) => (
+                                <Button
+                                    key={d}
+                                    variant="ghost"
+                                    className="w-full justify-start font-normal"
+                                    onClick={() => {
+                                        setDestination(d);
+                                        setOpen(false);
+                                        setSearchQuery('');
+                                    }}
+                                >
+                                    {d}
+                                </Button>
+                            )) : (
+                                <p className="p-4 text-center text-sm text-muted-foreground">No destinations found.</p>
+                            )}
+                        </div>
+                   </ScrollArea>
                 </PopoverContent>
             </Popover>
         </div>

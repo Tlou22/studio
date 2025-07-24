@@ -505,5 +505,3 @@ const VoiceSigns = () => {
 };
 
 export default VoiceSigns;
-
-    

@@ -28,7 +28,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle as UIAlertTitle } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
@@ -336,7 +336,7 @@ const VoiceSigns = () => {
       {showVolumeWarning && (
         <Alert className="relative bg-blue-900/20 dark:bg-blue-900/30 border-blue-500/50">
           <Volume2 className="h-4 w-4" />
-          <AlertTitle>Check Your Volume</AlertTitle>
+          <UIAlertTitle>Check Your Volume</UIAlertTitle>
           <AlertDescription>
             For the best experience, please make sure your device's volume is turned up.
           </AlertDescription>
@@ -505,3 +505,5 @@ const VoiceSigns = () => {
 };
 
 export default VoiceSigns;
+
+    

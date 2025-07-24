@@ -1,3 +1,4 @@
+
 /**
  * @fileOverview A Genkit tool for searching taxi ranks.
  * This file defines the `searchRanksTool` used by AI flows. It does NOT
@@ -7,7 +8,7 @@
 import { ai } from '@/ai/genkit';
 import { db } from '@/lib/firebase';
 import { getDistance } from '@/lib/utils';
-import { collection, getDocs } from 'firebase/firestore';
+import { collection, getDocs, doc, getDoc } from 'firebase/firestore';
 import { z } from 'zod';
 
 // Define the schema for the rank search tool
@@ -18,15 +19,24 @@ const searchRanksSchema = z.object({
   radiusInKm: z.number().optional().describe("The search radius in kilometers for location-based searches."),
 });
 
+const amenitySchema = z.object({
+    hasShelter: z.boolean(),
+    hasFoodStalls: z.boolean(),
+    hasRestroom: z.boolean(),
+    isWellLit: z.boolean(),
+}).describe("A list of amenities available at the rank based on community votes.");
+
+
 // Define the tool that searches for ranks in Firestore
 export const searchRanksTool = ai.defineTool(
   {
     name: 'searchRanks',
-    description: 'Search for taxi ranks by name or location to answer questions about routes and availability. Can also search for ranks within a specific radius of a given lat/lng coordinate.',
+    description: 'Search for taxi ranks by name or location to answer questions about routes and availability. Can also search for ranks within a specific radius of a given lat/lng coordinate. Also provides information on available amenities at the rank.',
     inputSchema: searchRanksSchema,
     outputSchema: z.array(z.object({
         name: z.string(),
         routes: z.array(z.string()),
+        amenities: amenitySchema,
         distanceKm: z.number().optional().describe("The distance in kilometers from the user's location, if provided."),
     })),
   },
@@ -59,7 +69,7 @@ export const searchRanksTool = ai.defineTool(
     });
 
     let rankList = Array.from(rankMap.values());
-    let results: { name: string, routes: string[], distanceKm?: number }[] = [];
+    let results: { name: string, routes: string[], distanceKm?: number, lat: number, lng: number }[] = [];
 
     // Then, filter based on the input
     if (input.lat && input.lng) {
@@ -75,6 +85,8 @@ export const searchRanksTool = ai.defineTool(
                 name: r.name,
                 routes: Array.from(r.routes),
                 distanceKm: r.distance / 1000,
+                lat: r.lat,
+                lng: r.lng,
             }))
             .sort((a, b) => (a.distanceKm || 0) - (b.distanceKm || 0)); // Sort by distance
             
@@ -83,13 +95,37 @@ export const searchRanksTool = ai.defineTool(
         const searchTerm = input.query.toLowerCase();
         results = rankList
             .filter(r => r.name.toLowerCase().includes(searchTerm))
-            .map(r => ({ name: r.name, routes: Array.from(r.routes) }));
+            .map(r => ({ name: r.name, routes: Array.from(r.routes), lat: r.lat, lng: r.lng }));
     } else {
         // No input provided, this shouldn't happen with a good prompt, but handle it.
         return [];
     }
+    
+    // Finally, fetch amenities for each result
+    const resultsWithAmenities = await Promise.all(results.map(async (rank) => {
+        const rankIdentifier = `${rank.lat.toFixed(4)},${rank.lng.toFixed(4)}`;
+        const amenityDoc = await getDoc(doc(db, "rankAmenities", rankIdentifier));
+        const amenities = {
+            hasShelter: false,
+            hasFoodStalls: false,
+            hasRestroom: false,
+            isWellLit: false,
+        };
+        if (amenityDoc.exists()) {
+            const data = amenityDoc.data();
+            amenities.hasShelter = (data.shelter?.up || 0) > (data.shelter?.down || 0);
+            amenities.hasFoodStalls = (data.foodStalls?.up || 0) > (data.foodStalls?.down || 0);
+            amenities.hasRestroom = (data.restroom?.up || 0) > (data.restroom?.down || 0);
+            amenities.isWellLit = (data.wellLit?.up || 0) > (data.wellLit?.down || 0);
+        }
+        return {
+            ...rank,
+            amenities
+        };
+    }));
 
-    console.log(`Found ${results.length} ranks matching query.`);
-    return results;
+
+    console.log(`Found ${resultsWithAmenities.length} ranks matching query.`);
+    return resultsWithAmenities;
   }
 );

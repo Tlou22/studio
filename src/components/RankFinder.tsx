@@ -4,7 +4,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { GoogleMap, Marker, InfoWindow } from '@react-google-maps/api';
 import { db } from '@/lib/firebase';
-import { collection, query, getDocs, addDoc, serverTimestamp, deleteDoc, doc, runTransaction, writeBatch } from "firebase/firestore";
+import { collection, query, getDocs, addDoc, serverTimestamp, deleteDoc, doc, runTransaction, writeBatch, setDoc, increment } from "firebase/firestore";
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, MapPin, Send, AlertTriangle, ArrowRight, LocateFixed, Map as MapIcon, List, Search, Route, ThumbsUp, ThumbsDown, Trash2, Check, PlusCircle, MinusCircle, Wand2 } from 'lucide-react';
+import { Loader2, MapPin, Send, AlertTriangle, ArrowRight, LocateFixed, Map as MapIcon, List, Search, Route, ThumbsUp, ThumbsDown, Trash2, Check, PlusCircle, MinusCircle, Wand2, ShieldCheck, SquareParking, Utensils, Home, Lightbulb, Users } from 'lucide-react';
 import { useSettings } from '@/context/SettingsContext';
 import { Alert, AlertDescription, AlertTitle as UIAlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -35,6 +35,14 @@ const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffM
 const MY_FARES_KEY = 'my_community_fares';
 const MIN_SUBMISSIONS_FOR_VERIFIED = 5;
 const MIN_SCORE_FOR_VERIFIED = 10;
+
+const amenitiesConfig = {
+    shelter: { label: "Shelter", icon: Home },
+    foodStalls: { label: "Food Stalls", icon: Utensils },
+    restroom: { label: "Restroom", icon: Users },
+    wellLit: { label: "Well Lit", icon: Lightbulb },
+};
+type Amenity = keyof typeof amenitiesConfig;
 
 interface Fare {
   id: string;
@@ -58,6 +66,7 @@ interface Rank {
   lng: number;
   routes: { to: string; fare: number }[];
   isVerified: boolean;
+  amenities: Record<Amenity, { up: number, down: number }>;
   sourceDocs: {
     docId: string;
     isRankSubmission: boolean;
@@ -126,6 +135,8 @@ const RankFinder = () => {
     const [isValidationDialogOpen, setIsValidationDialogOpen] = useState(false);
     const [potentialDuplicate, setPotentialDuplicate] = useState<Fare | null>(null);
     const [isDuplicateDialogOpen, setIsDuplicateDialogOpen] = useState(false);
+    const [isAmenityVoteDialogOpen, setIsAmenityVoteDialogOpen] = useState(false);
+    const [amenityVotes, setAmenityVotes] = useState<Partial<Record<Amenity, 'up' | 'down'>>>({});
 
     const { toast } = useToast();
     const { currencySymbol } = useSettings();
@@ -156,12 +167,19 @@ const RankFinder = () => {
         }
         setIsLoading(true);
         try {
-            const q = query(collection(db, "communityFares"));
-            const querySnapshot = await getDocs(q);
+            const [faresSnapshot, amenitiesSnapshot] = await Promise.all([
+                getDocs(query(collection(db, "communityFares"))),
+                getDocs(query(collection(db, "rankAmenities")))
+            ]);
+
+            const amenitiesData: Record<string, any> = {};
+            amenitiesSnapshot.forEach(doc => {
+                amenitiesData[doc.id] = doc.data();
+            });
             
             const faresData: Fare[] = [];
             const rawDocs: any[] = [];
-            querySnapshot.forEach((doc) => {
+            faresSnapshot.forEach((doc) => {
                 const data = doc.data();
                 rawDocs.push({ id: doc.id, ...data });
                 if (data.to && data.to !== 'N/A' && data.fare > 0) {
@@ -184,40 +202,48 @@ const RankFinder = () => {
 
             await Promise.all(
                 Array.from(locationGroups.entries()).map(async ([rankIdentifier, docs]) => {
-                const rankNames = docs.map(d => d.notes || d.from).filter(Boolean);
-                if (rankNames.length === 0) return;
+                    const rankNames = docs.map(d => d.notes || d.from).filter(Boolean);
+                    if (rankNames.length === 0) return;
 
-                let canonicalName;
-                try {
-                    const consolidationResult = await consolidateRanks({ rankNames });
-                    canonicalName = consolidationResult.canonicalName;
-                } catch (e) {
-                    console.error("AI Consolidation failed, using fallback for rank:", rankIdentifier, e);
-                    canonicalName = rankNames.sort((a, b) => rankNames.filter(v => v === a).length - rankNames.filter(v => v === b).length).pop()!;
-                }
+                    let canonicalName;
+                    try {
+                        const consolidationResult = await consolidateRanks({ rankNames });
+                        canonicalName = consolidationResult.canonicalName;
+                    } catch (e) {
+                        console.error("AI Consolidation failed, using fallback for rank:", rankIdentifier, e);
+                        canonicalName = rankNames.sort((a, b) => rankNames.filter(v => v === a).length - rankNames.filter(v => v === b).length).pop()!;
+                    }
 
-                const representativeDoc = docs[0];
-                const totalScore = docs.reduce((acc, doc) => acc + (doc.score || 0), 0);
-                const isVerified = docs.length >= MIN_SUBMISSIONS_FOR_VERIFIED && totalScore >= MIN_SCORE_FOR_VERIFIED;
+                    const representativeDoc = docs[0];
+                    const totalScore = docs.reduce((acc, doc) => acc + (doc.score || 0), 0);
+                    const isVerified = docs.length >= MIN_SUBMISSIONS_FOR_VERIFIED && totalScore >= MIN_SCORE_FOR_VERIFIED;
 
-                const consolidatedRank: Rank = {
-                    id: rankIdentifier,
-                    name: canonicalName,
-                    lat: representativeDoc.lat,
-                    lng: representativeDoc.lng,
-                    routes: [],
-                    isVerified: isVerified,
-                    sourceDocs: docs.map(d => ({ docId: d.id, isRankSubmission: d.to === 'N/A', score: d.score || 0, createdAt: d.createdAt }))
-                };
+                    const rankAmenities = amenitiesData[rankIdentifier] || {};
 
-                for (const doc of docs) {
-                    if (doc.to && doc.fare > 0 && doc.to !== 'N/A') {
-                        if (!consolidatedRank.routes.some(r => r.to.toLowerCase() === doc.to.toLowerCase())) {
-                            consolidatedRank.routes.push({ to: doc.to, fare: doc.fare });
+                    const consolidatedRank: Rank = {
+                        id: rankIdentifier,
+                        name: canonicalName,
+                        lat: representativeDoc.lat,
+                        lng: representativeDoc.lng,
+                        routes: [],
+                        isVerified: isVerified,
+                        amenities: {
+                            shelter: rankAmenities.shelter || { up: 0, down: 0 },
+                            foodStalls: rankAmenities.foodStalls || { up: 0, down: 0 },
+                            restroom: rankAmenities.restroom || { up: 0, down: 0 },
+                            wellLit: rankAmenities.wellLit || { up: 0, down: 0 },
+                        },
+                        sourceDocs: docs.map(d => ({ docId: d.id, isRankSubmission: d.to === 'N/A', score: d.score || 0, createdAt: d.createdAt }))
+                    };
+
+                    for (const doc of docs) {
+                        if (doc.to && doc.fare > 0 && doc.to !== 'N/A') {
+                            if (!consolidatedRank.routes.some(r => r.to.toLowerCase() === doc.to.toLowerCase())) {
+                                consolidatedRank.routes.push({ to: doc.to, fare: doc.fare });
+                            }
                         }
                     }
-                }
-                rankMap.set(rankIdentifier, consolidatedRank);
+                    rankMap.set(rankIdentifier, consolidatedRank);
                 })
             );
 
@@ -344,6 +370,34 @@ const RankFinder = () => {
         if (duplicate) { setPotentialDuplicate(duplicate); setIsDuplicateDialogOpen(true); return; }
         await runAIVerification(values);
     }
+
+    const handleAmenityVote = (amenity: Amenity, vote: 'up' | 'down') => {
+        setAmenityVotes(prev => ({ ...prev, [amenity]: vote }));
+    };
+
+    const submitAmenityVotes = async () => {
+        if (!selectedRank || Object.keys(amenityVotes).length === 0 || !db) return;
+        setIsSubmitting(true);
+        const rankId = selectedRank.id;
+        const amenityRef = doc(db, "rankAmenities", rankId);
+
+        try {
+            const updates: Record<string, any> = {};
+            for (const [amenity, vote] of Object.entries(amenityVotes)) {
+                updates[`${amenity}.${vote}`] = increment(1);
+            }
+            await setDoc(amenityRef, updates, { merge: true });
+            toast({ variant: "success", title: "Votes Submitted", description: "Thank you for improving community data!"});
+            fetchData();
+        } catch (e) {
+            toast({ variant: "destructive", title: "Error", description: "Could not submit your votes."});
+            console.error(e);
+        } finally {
+            setIsSubmitting(false);
+            setIsAmenityVoteDialogOpen(false);
+            setAmenityVotes({});
+        }
+    };
     
     const reCenterMap = () => { if (userLocation && map) { map.panTo(userLocation); map.setZoom(14); } };
     
@@ -475,11 +529,32 @@ const RankFinder = () => {
                     <InfoWindow position={{ lat: selectedRank.lat, lng: selectedRank.lng }} onCloseClick={() => setSelectedRank(null)}>
                         <div className="p-2 max-w-xs space-y-2">
                             <h4 className="font-bold text-md text-primary pr-2">{selectedRank.name}</h4>
-                            {selectedRank.isVerified && <Badge variant="secondary" className="bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-300 border-green-500/50"><Check className="h-3 w-3 mr-1" /> AI-Verified</Badge>}
-                            {selectedRank.routes.length > 0 ? (
-                                <div className="mt-2"><p className="text-sm font-semibold text-muted-foreground">Known Routes:</p><ul className="list-disc list-inside mt-1 text-sm max-h-24 overflow-y-auto">{selectedRank.routes.map((route, i) => <li key={i}>{route.to} ({currencySymbol}{route.fare.toFixed(2)})</li>)}</ul></div>
-                            ) : <p className="text-sm text-muted-foreground mt-2">No routes submitted for this rank yet.</p>}
-                            <Button asChild size="sm" variant="outline" className="w-full"><a href={`https://maps.google.com/?q=${selectedRank.lat},${selectedRank.lng}`} target="_blank" rel="noopener noreferrer"><ArrowRight className="mr-2 h-4 w-4" />View in Google Maps</a></Button>
+                            <div className='space-y-2'>
+                                {selectedRank.isVerified && <Badge variant="secondary" className="bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-300 border-green-500/50"><Check className="h-3 w-3 mr-1" /> AI-Verified</Badge>}
+                                <div className="space-y-1">
+                                    <p className="text-sm font-semibold text-muted-foreground">Amenities:</p>
+                                    <div className="flex flex-wrap gap-2">
+                                        {Object.entries(amenitiesConfig).map(([key, {label, icon: Icon}]) => {
+                                            const amenity = selectedRank.amenities[key as Amenity];
+                                            const isPresent = amenity.up > amenity.down;
+                                            return (
+                                                <Badge key={key} variant={isPresent ? "default" : "outline"} className={cn("border-dashed", isPresent && "bg-blue-600")}>
+                                                    <Icon className="h-3 w-3 mr-1.5" /> {label}
+                                                </Badge>
+                                            )
+                                        })}
+                                    </div>
+                                </div>
+
+                                {selectedRank.routes.length > 0 ? (
+                                    <div className="mt-2"><p className="text-sm font-semibold text-muted-foreground">Known Routes:</p><ul className="list-disc list-inside mt-1 text-sm max-h-24 overflow-y-auto">{selectedRank.routes.map((route, i) => <li key={i}>{route.to} ({currencySymbol}{route.fare.toFixed(2)})</li>)}</ul></div>
+                                ) : <p className="text-sm text-muted-foreground mt-2">No routes submitted for this rank yet.</p>}
+                            </div>
+                            <Separator />
+                            <div className='flex gap-2 flex-wrap'>
+                                <Button size="sm" variant="outline" className="flex-1" onClick={() => setIsAmenityVoteDialogOpen(true)}>Vote on Amenities</Button>
+                                <Button asChild size="sm" variant="outline" className="flex-1"><a href={`https://maps.google.com/?q=${selectedRank.lat},${selectedRank.lng}`} target="_blank" rel="noopener noreferrer"><ArrowRight className="mr-2 h-4 w-4" />Directions</a></Button>
+                            </div>
                         </div>
                     </InfoWindow>
                 )}
@@ -490,6 +565,36 @@ const RankFinder = () => {
 
     return (
         <div className="flex flex-col h-full w-full space-y-4">
+            {/* Amenity Voting Dialog */}
+            <Dialog open={isAmenityVoteDialogOpen} onOpenChange={setIsAmenityVoteDialogOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Vote on Amenities at {selectedRank?.name}</DialogTitle>
+                        <DialogDescription>Does this rank have the following? Your vote helps everyone.</DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4 py-4">
+                        {Object.entries(amenitiesConfig).map(([key, {label, icon: Icon}]) => (
+                            <div key={key} className="flex justify-between items-center bg-muted/50 p-3 rounded-md">
+                                <div className="flex items-center gap-3">
+                                    <Icon className="h-5 w-5 text-primary" />
+                                    <span className="font-medium">{label}</span>
+                                </div>
+                                <div className="flex gap-2">
+                                    <Button variant={amenityVotes[key as Amenity] === 'up' ? 'default' : 'outline'} size="icon" className="h-9 w-9 bg-green-500/20 border-green-500/50 hover:bg-green-500/40" onClick={() => handleAmenityVote(key as Amenity, 'up')}><ThumbsUp className="h-4 w-4 text-green-600" /></Button>
+                                    <Button variant={amenityVotes[key as Amenity] === 'down' ? 'destructive' : 'outline'} size="icon" className="h-9 w-9 bg-red-500/20 border-red-500/50 hover:bg-red-500/40" onClick={() => handleAmenityVote(key as Amenity, 'down')}><ThumbsDown className="h-4 w-4 text-red-600" /></Button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                    <DialogFooter>
+                        <Button variant="ghost" onClick={() => setIsAmenityVoteDialogOpen(false)}>Cancel</Button>
+                        <Button onClick={submitAmenityVotes} disabled={isSubmitting || Object.keys(amenityVotes).length === 0}>
+                            {isSubmitting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null} Submit Votes
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
             <AlertDialog open={isDuplicateDialogOpen} onOpenChange={setIsDuplicateDialogOpen}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Possible Duplicate Fare</AlertDialogTitle><AlertDialogDescription>A similar fare already exists. Are you sure you want to add this one?</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel onClick={() => setPotentialDuplicate(null)}>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => runAIVerification(form.getValues())}>Submit Anyway</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
             <AlertDialog open={isValidationDialogOpen} onOpenChange={setIsValidationDialogOpen}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle className="flex items-center gap-2"><Wand2 className="text-primary"/>AI Suggestions</AlertDialogTitle><AlertDialogDescription>Our AI has a few suggestions. Please review them.</AlertDialogDescription></AlertDialogHeader><div className="space-y-4 text-sm">{validationResult?.suggestedFrom !== form.getValues('from') || validationResult?.suggestedTo !== form.getValues('routes.0.to') ? (<div><p className="font-semibold">Did you mean...?</p><p className="text-muted-foreground">From: <span className="text-primary font-medium">{validationResult?.suggestedFrom}</span> to <span className="text-primary font-medium">{validationResult?.suggestedTo}</span></p></div>) : null}{validationResult?.warning && (<div><p className="font-semibold">Fare Warning</p><p className="text-muted-foreground">{validationResult.warning}</p></div>)}</div><AlertDialogFooter><AlertDialogCancel onClick={() => setIsSubmitting(false)}>Go Back & Edit</AlertDialogCancel><AlertDialogAction onClick={() => proceedWithSubmission(form.getValues())} disabled={isSubmitting}>{isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}Submit Anyway</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
 

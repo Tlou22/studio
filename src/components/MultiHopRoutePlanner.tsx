@@ -106,11 +106,26 @@ const MultiHopRoutePlanner = ({ availableDestinations }: MultiHopRoutePlannerPro
   };
 
   const handleShare = async () => {
-    if (plan?.shareableMessage && navigator.share) {
+    // Fallback message generator
+    const getShareMessage = () => {
+        if (plan?.shareableMessage) {
+            return plan.shareableMessage;
+        }
+        if (plan?.isPossible && destination) {
+            const viaRanks = plan.plan.map(p => p.from).filter(name => !name.toLowerCase().includes('current location'));
+            const viaText = viaRanks.length > 0 ? ` My route is via ${viaRanks.join(', then ')}.` : '';
+            return `Hi! Just letting you know my taxi journey. I'm going from my current location to ${destination}.${viaText}`;
+        }
+        return null;
+    }
+    
+    const messageToShare = getShareMessage();
+
+    if (messageToShare && navigator.share) {
       try {
         await navigator.share({
           title: 'My Taxi Route',
-          text: plan.shareableMessage,
+          text: messageToShare,
         });
       } catch (error) {
         console.error('Error sharing:', error);
@@ -124,7 +139,7 @@ const MultiHopRoutePlanner = ({ availableDestinations }: MultiHopRoutePlannerPro
         toast({
             variant: 'destructive',
             title: 'Sharing Not Available',
-            description: 'Your browser does not support the Web Share API, or there is no message to share.',
+            description: 'Your browser may not support the Web Share API, or there is no message to share.',
         });
     }
   };
@@ -156,7 +171,7 @@ const MultiHopRoutePlanner = ({ availableDestinations }: MultiHopRoutePlannerPro
       <Card className="mt-6 bg-primary/5 border-primary/20">
         <CardHeader className="flex flex-row items-start justify-between">
           <CardTitle>Your Route Plan</CardTitle>
-           {plan.shareableMessage && (
+           {plan.isPossible && (
             <Button variant="outline" size="sm" onClick={handleShare}>
               <Share2 className="mr-2 h-4 w-4" />
               Share Ride
@@ -203,6 +218,12 @@ const MultiHopRoutePlanner = ({ availableDestinations }: MultiHopRoutePlannerPro
   
   const isFormDisabled = isPlanning || locationStatus !== 'success';
   const filteredDestinations = availableDestinations.filter(d => d.toLowerCase().includes(searchQuery.toLowerCase()));
+
+  const handleDestinationSelect = (destinationName: string) => {
+    setDestination(destinationName);
+    setOpen(false);
+    setSearchQuery('');
+  }
 
   return (
     <div className="space-y-6">
@@ -259,11 +280,7 @@ const MultiHopRoutePlanner = ({ availableDestinations }: MultiHopRoutePlannerPro
                                 key={d}
                                 variant="ghost"
                                 className="w-full justify-start"
-                                onClick={() => {
-                                    setDestination(d);
-                                    setOpen(false);
-                                    setSearchQuery('');
-                                }}
+                                onClick={() => handleDestinationSelect(d)}
                             >
                                 <Check
                                 className={cn(
@@ -319,5 +336,3 @@ const MultiHopRoutePlanner = ({ availableDestinations }: MultiHopRoutePlannerPro
 };
 
 export default MultiHopRoutePlanner;
-
-    

@@ -30,7 +30,7 @@ const PlanRouteOutputSchema = z.object({
         to: z.string().describe("The destination for this hop."),
         fare: z.string().optional().nullable().describe("The estimated fare for this hop, if available."),
     })).describe("The sequence of steps to complete the journey."),
-    shareableMessage: z.string().optional().describe("A concise, friendly message summarizing the trip details, suitable for sharing via SMS or WhatsApp. Should include start, end, and key steps.")
+    shareableMessage: z.string().describe("A concise, friendly message summarizing the trip details, suitable for sharing via SMS or WhatsApp. This is REQUIRED if isPossible is true.")
 });
 export type PlanRouteOutput = z.infer<typeof PlanRouteOutputSchema>;
 
@@ -56,9 +56,9 @@ const prompt = ai.definePrompt({
         - Number each step sequentially.
     5.  **Handle Failures**:
         - If you cannot find a rank near the start, or if you get stuck and cannot find a connecting route, you must conclude that the plan is not possible with the available data.
-        - In this case, set 'isPossible' to false and provide a clear 'reason', e.g., "I couldn't find any ranks near your starting point," or "I found a rank at Sandton, but couldn't find a route from there to the Airport."
-    6.  **Create Shareable Message**: If a plan is possible, create a friendly, shareable message for SMS/WhatsApp. It should state the start and end of the journey and briefly mention the key steps. Example: "Hi! Just letting you know my taxi journey. I'm going from my current location to {{end}}. My route is via [Rank 1], then [Rank 2]."
-    7.  **Final Output**: Return the complete, structured plan including the shareable message. If a plan is found, 'isPossible' must be true.
+        - In this case, set 'isPossible' to false and provide a clear 'reason', e.g., "I couldn't find any ranks near your starting point," or "I found a rank at Sandton, but couldn't find a route from there to the Airport." If isPossible is false, 'shareableMessage' should be an empty string.
+    6.  **Create Shareable Message**: If a plan is possible, you MUST create a friendly, shareable message for SMS/WhatsApp. It should state the start and end of the journey and briefly mention the key steps. Example: "Hi! Just letting you know my taxi journey. I'm going from my current location to {{end}}. My route is via [Rank 1], then [Rank 2]." This field is mandatory for successful plans.
+    7.  **Final Output**: Return the complete, structured plan. If a plan is found, 'isPossible' must be true.
     `,
     prompt: `Plan a route from my current location (lat: {{startLat}}, lng: {{startLng}}) to {{end}}.`,
 });
@@ -75,6 +75,7 @@ const planRouteFlow = ai.defineFlow(
         isPossible: false,
         reason: "The AI features are not configured. Please set the GEMINI_API_KEY in your environment.",
         plan: [],
+        shareableMessage: "",
       };
     }
 
@@ -86,6 +87,7 @@ const planRouteFlow = ai.defineFlow(
                 isPossible: false,
                 reason: "The AI failed to generate a plan. This might be a temporary issue. Please try again.",
                 plan: [],
+                shareableMessage: "",
             };
         }
         return output;
@@ -98,6 +100,7 @@ const planRouteFlow = ai.defineFlow(
                 isPossible: false,
                 reason: "The AI route planner is currently busy. Please try again in a few moments.",
                 plan: [],
+                shareableMessage: "",
             };
         }
 
@@ -105,6 +108,7 @@ const planRouteFlow = ai.defineFlow(
             isPossible: false,
             reason: `An unexpected error occurred: ${errorMessage}`,
             plan: [],
+            shareableMessage: "",
         };
     }
   }

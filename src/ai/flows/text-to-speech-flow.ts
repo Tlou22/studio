@@ -47,32 +47,45 @@ const textToSpeechFlow = ai.defineFlow(
         throw new Error("The AI features are not configured. Please set the GEMINI_API_KEY in your environment.");
     }
     
-    const { media } = await ai.generate({
-      model: googleAI.model('gemini-2.5-flash-preview-tts'),
-      config: {
-        responseModalities: ['AUDIO'],
-        speechConfig: {
-          voiceConfig: {
-            // Using a South African accent where available can improve local comprehension.
-            // For now, we use a standard, clear voice. 'Algenib' is a good choice.
-            prebuiltVoiceConfig: { voiceName: 'Algenib' },
-          },
-        },
-      },
-      prompt: text,
-    });
+    const maxRetries = 3;
+    for (let i = 0; i < maxRetries; i++) {
+        try {
+            const { media } = await ai.generate({
+                model: googleAI.model('gemini-2.5-flash-preview-tts'),
+                config: {
+                    responseModalities: ['AUDIO'],
+                    speechConfig: {
+                    voiceConfig: {
+                        prebuiltVoiceConfig: { voiceName: 'Algenib' },
+                    },
+                    },
+                },
+                prompt: text,
+            });
 
-    if (!media) {
-      throw new Error('No audio data was returned from the AI model.');
+            if (media) {
+                 const audioBuffer = Buffer.from(
+                    media.url.substring(media.url.indexOf(',') + 1),
+                    'base64'
+                );
+                
+                const wavBase64 = await toWav(audioBuffer);
+                return 'data:audio/wav;base64,' + wavBase64;
+            }
+        
+        } catch (e: any) {
+            console.error(`Attempt ${i + 1} failed:`, e.message);
+            if (i === maxRetries - 1) {
+                // If this was the last retry, rethrow the error.
+                throw new Error(`Failed to generate audio after ${maxRetries} attempts: ${e.message}`);
+            }
+            // Wait for a short period before retrying
+            await new Promise(resolve => setTimeout(resolve, 500));
+        }
     }
-
-    const audioBuffer = Buffer.from(
-      media.url.substring(media.url.indexOf(',') + 1),
-      'base64'
-    );
     
-    const wavBase64 = await toWav(audioBuffer);
-    return 'data:audio/wav;base64,' + wavBase64;
+    // If the loop completes without returning, it means media was null every time.
+    throw new Error(`No audio data was returned from the AI model after ${maxRetries} attempts.`);
   }
 );
 

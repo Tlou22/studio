@@ -57,7 +57,7 @@ const prompt = ai.definePrompt({
     5.  **Handle Failures**:
         - If you cannot find a rank near the start, or if you get stuck and cannot find a connecting route, you must conclude that the plan is not possible with the available data.
         - In this case, set 'isPossible' to false and provide a clear 'reason', e.g., "I couldn't find any ranks near your starting point," or "I found a rank at Sandton, but couldn't find a route from there to the Airport." If isPossible is false, 'shareableMessage' should be an empty string.
-    6.  **Create Shareable Message**: If a plan is possible, you MUST create a friendly, shareable message for SMS/WhatsApp. It should state the start and end of the journey and briefly mention the key steps. Example: "Hi! Just letting you know my taxi journey. I'm going from my current location to {{end}}. My route is via [Rank 1], then [Rank 2]." This field is mandatory for successful plans.
+    6.  **Create Shareable Message**: If a plan is possible, you MUST create a friendly, shareable message for SMS/WhatsApp. It should state the start and end of the journey and briefly mention the key steps. Example: "Hi! Just letting you know my taxi journey. I'm going from my current location to {{end}}. My route is via [Rank 1], then [Rank 2]." This field is MANDATORY for successful plans.
     7.  **Final Output**: Return the complete, structured plan. If a plan is found, 'isPossible' must be true.
     `,
     prompt: `Plan a route from my current location (lat: {{startLat}}, lng: {{startLng}}) to {{end}}.`,

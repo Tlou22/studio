@@ -11,6 +11,11 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useSettings } from '@/context/SettingsContext';
 import { useToast } from '@/hooks/use-toast';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { cn } from '@/lib/utils';
+import { Check } from 'lucide-react';
+
 
 type LocationStatus = 'idle' | 'loading' | 'success' | 'error';
 
@@ -29,7 +34,6 @@ const MultiHopRoutePlanner = ({ availableDestinations }: MultiHopRoutePlannerPro
   
   const [destination, setDestination] = useState('');
   const [open, setOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
 
   const { currencySymbol } = useSettings();
   const { toast } = useToast();
@@ -104,18 +108,8 @@ const MultiHopRoutePlanner = ({ availableDestinations }: MultiHopRoutePlannerPro
   };
 
   const handleShare = async () => {
-    // First, check if sharing is supported at all
-    if (!navigator.share) {
-        toast({
-            variant: 'destructive',
-            title: 'Sharing Not Available',
-            description: 'Your browser does not support the Web Share API.',
-        });
-        return;
-    }
-
-    // Next, generate the message, with a fallback
-    const getShareMessage = () => {
+    // Generate a fallback message if the AI didn't provide one
+    const getShareMessage = (): string | null => {
         if (plan?.shareableMessage) {
             return plan.shareableMessage;
         }
@@ -129,14 +123,31 @@ const MultiHopRoutePlanner = ({ availableDestinations }: MultiHopRoutePlannerPro
     
     const messageToShare = getShareMessage();
 
-    // Finally, try to share if a message exists
-    if (messageToShare) {
-      try {
-        await navigator.share({
-          title: 'My Taxi Route',
-          text: messageToShare,
+    if (!messageToShare) {
+        toast({
+            variant: 'destructive',
+            title: 'Nothing to Share',
+            description: 'A shareable message could not be generated for this route.',
         });
-      } catch (error) {
+        return;
+    }
+
+    // Check if the Web Share API is supported by the browser/webview
+    if (!navigator.share) {
+        toast({
+            variant: 'destructive',
+            title: 'Sharing Not Available',
+            description: 'Your browser or app does not support this feature.',
+        });
+        return;
+    }
+
+    try {
+        await navigator.share({
+            title: 'My Taxi Route',
+            text: messageToShare,
+        });
+    } catch (error) {
         console.error('Error sharing:', error);
         // User might have cancelled the share dialog, so we don't always show an error.
         if (error instanceof Error && error.name !== 'AbortError') {
@@ -146,16 +157,8 @@ const MultiHopRoutePlanner = ({ availableDestinations }: MultiHopRoutePlannerPro
               description: 'Could not open the share dialog.',
             });
         }
-      }
-    } else {
-        toast({
-            variant: 'destructive',
-            title: 'Nothing to Share',
-            description: 'A shareable message could not be generated for this route.',
-        });
     }
   };
-
 
   const renderPlan = () => {
     if (!plan) return null;
@@ -230,13 +233,11 @@ const MultiHopRoutePlanner = ({ availableDestinations }: MultiHopRoutePlannerPro
   };
   
   const isFormDisabled = isPlanning || locationStatus !== 'success';
-  const filteredDestinations = availableDestinations.filter(d => d.toLowerCase().includes(searchQuery.toLowerCase()));
-
-  const handleDestinationSelect = (destinationName: string) => {
+  
+  const handleSelectDestination = (destinationName: string) => {
     setDestination(destinationName);
     setOpen(false);
-    setSearchQuery('');
-  }
+  };
 
   return (
     <div className="space-y-6">
@@ -262,40 +263,47 @@ const MultiHopRoutePlanner = ({ availableDestinations }: MultiHopRoutePlannerPro
 
         <div>
             <label className="text-sm font-medium">To</label>
-            <div className="relative mt-1">
-                <Input 
-                    placeholder="Select destination..."
-                    value={destination}
-                    onFocus={() => setOpen(true)}
-                    onChange={(e) => {
-                        setDestination(e.target.value);
-                        setSearchQuery(e.target.value);
-                        if (!open) setOpen(true);
-                    }}
-                    onBlur={() => setTimeout(() => setOpen(false), 150)}
-                    disabled={isFormDisabled || availableDestinations.length === 0}
-                />
-                {open && (
-                     <Card className="absolute z-10 w-full mt-1 max-h-60 overflow-y-auto">
-                        <ScrollArea className="h-full">
-                           <div className='p-2 space-y-1'>
-                                {filteredDestinations.length > 0 ? filteredDestinations.map((d) => (
-                                    <Button
+            <Popover open={open} onOpenChange={setOpen}>
+                <PopoverTrigger asChild>
+                    <Button
+                        variant="outline"
+                        role="combobox"
+                        aria-expanded={open}
+                        className="w-full justify-between mt-1"
+                        disabled={isFormDisabled || availableDestinations.length === 0}
+                    >
+                        {destination || "Select destination..."}
+                    </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                   <Command>
+                        <CommandInput placeholder="Search destination..." />
+                        <CommandList>
+                            <CommandEmpty>No destinations found.</CommandEmpty>
+                            <CommandGroup>
+                                {availableDestinations.map((d) => (
+                                    <CommandItem
                                         key={d}
-                                        variant="ghost"
-                                        className="w-full justify-start"
-                                        onClick={() => handleDestinationSelect(d)}
+                                        value={d}
+                                        onSelect={(currentValue) => {
+                                            setDestination(currentValue === destination ? "" : currentValue);
+                                            setOpen(false);
+                                        }}
                                     >
+                                        <Check
+                                            className={cn(
+                                                "mr-2 h-4 w-4",
+                                                destination === d ? "opacity-100" : "opacity-0"
+                                            )}
+                                        />
                                         {d}
-                                    </Button>
-                                )) : (
-                                    <p className="p-2 text-center text-sm text-muted-foreground">No destinations found.</p>
-                                )}
-                            </div>
-                        </ScrollArea>
-                    </Card>
-                )}
-            </div>
+                                    </CommandItem>
+                                ))}
+                            </CommandGroup>
+                        </CommandList>
+                    </Command>
+                </PopoverContent>
+            </Popover>
         </div>
         
         <Button onClick={onSubmit} disabled={isFormDisabled} className="w-full md:w-auto">

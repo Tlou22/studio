@@ -13,9 +13,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, MapPin, Send, AlertTriangle, ArrowUpRight, LocateFixed, Map as MapIcon, List, Search, Route, ThumbsUp, ThumbsDown, Trash2, CheckCircle, Star, Camera, Check, PlusCircle, MinusCircle, Wand2 } from 'lucide-react';
+import { Loader2, MapPin, Send, AlertTriangle, ArrowRight, LocateFixed, Map as MapIcon, List, Search, Route, ThumbsUp, ThumbsDown, Trash2, CheckCircle, Star, Camera, Check, PlusCircle, MinusCircle, Wand2 } from 'lucide-react';
 import { useSettings } from '@/context/SettingsContext';
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle as UIAlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import dynamic from 'next/dynamic';
 import { getDistance, cn } from '@/lib/utils';
@@ -24,7 +24,7 @@ import { Separator } from './ui/separator';
 import Link from 'next/link';
 import { Badge } from './ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogHeader } from "@/components/ui/alert-dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription } from "@/components/ui/alert-dialog";
 import { formatDistanceToNow } from 'date-fns';
 import { validateFareSubmission, type ValidateFareOutput } from '@/ai/flows/validate-fare-submission-flow';
 
@@ -116,7 +116,6 @@ const RankFinder = () => {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [pinnedLocation, setPinnedLocation] = useState<{ lat: number; lng: number } | null>(null);
     const [isSubmitMapOpen, setIsSubmitMapOpen] = useState(false);
-    const [isSubmitDialogOpen, setIsSubmitDialogOpen] = useState(false);
     
     const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
     const [fetchError, setFetchError] = useState<string | null>(null);
@@ -344,7 +343,7 @@ const RankFinder = () => {
     
     const reCenterMap = () => { if (userLocation && map) { map.panTo(userLocation); map.setZoom(14); } };
 
-    if (loadError || !isMapsEnabled) return <Alert variant="destructive"><AlertTriangle className="h-4 w-4" /><AlertTitle>Map Feature Disabled</AlertTitle><AlertDescription>This feature is unavailable. Please configure your Google Maps API key.</AlertDescription></Alert>;
+    if (loadError || !isMapsEnabled) return <Alert variant="destructive"><UIAlertTitle>Map Feature Disabled</UIAlertTitle><AlertDescription>This feature is unavailable. Please configure your Google Maps API key.</AlertDescription></Alert>;
     if (!isMounted) return <div className="flex justify-center items-center h-[65vh]"><Loader2 className="h-8 w-8 animate-spin" /></div>;
 
     const filteredFares = listSearchTerm ? fares.filter(fare =>
@@ -443,7 +442,7 @@ const RankFinder = () => {
                             {selectedRank.routes.length > 0 ? (
                                 <div className="mt-2"><p className="text-sm font-semibold text-muted-foreground">Known Routes:</p><ul className="list-disc list-inside mt-1 text-sm max-h-24 overflow-y-auto">{selectedRank.routes.map((route, i) => <li key={i}>{route.to} ({currencySymbol}{route.fare.toFixed(2)})</li>)}</ul></div>
                             ) : <p className="text-sm text-muted-foreground mt-2">No routes submitted for this rank yet.</p>}
-                            <Button asChild size="sm" variant="outline" className="w-full"><a href={`https://maps.google.com/?q=${selectedRank.lat},${selectedRank.lng}`} target="_blank" rel="noopener noreferrer"><ArrowUpRight className="mr-2 h-4 w-4" />View in Google Maps</a></Button>
+                            <Button asChild size="sm" variant="outline" className="w-full"><a href={`https://maps.google.com/?q=${selectedRank.lat},${selectedRank.lng}`} target="_blank" rel="noopener noreferrer"><ArrowRight className="mr-2 h-4 w-4" />View in Google Maps</a></Button>
                         </div>
                     </InfoWindow>
                 )}
@@ -464,7 +463,7 @@ const RankFinder = () => {
                 </div>
             </div>
 
-            {isLoading ? <div className="flex justify-center items-center h-[65vh]"><Loader2 className="h-8 w-8 animate-spin" /></div> : fetchError ? <Alert variant="destructive"><AlertTriangle className="h-4 w-4" /><AlertTitle>Data Error</AlertTitle><AlertDescription>{fetchError}</AlertDescription></Alert> : viewMode === 'map' ? renderMapView() : renderListView()}
+            {isLoading ? <div className="flex justify-center items-center h-[65vh]"><Loader2 className="h-8 w-8 animate-spin" /></div> : fetchError ? <Alert variant="destructive"><UIAlertTitle>Data Error</UIAlertTitle><AlertDescription>{fetchError}</AlertDescription></Alert> : viewMode === 'map' ? renderMapView() : renderListView()}
         </div>
     );
 };

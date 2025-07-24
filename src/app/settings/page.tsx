@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import Header from "@/components/Header";
-import { ArrowLeft, Settings as SettingsIcon, Moon, Sun } from "lucide-react";
+import { ArrowLeft, Settings as SettingsIcon, Moon, Sun, Shield } from "lucide-react";
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { version } from '../../../package.json';
@@ -122,6 +122,17 @@ export default function SettingsPage() {
                   <p className="text-sm text-muted-foreground px-4">
                       Current symbol: <span className="font-bold">{currencySymbol}</span>. This will be used in the Fare Calculator and Community Fares.
                   </p>
+                </div>
+                 <Separator />
+                <div className="space-y-4">
+                  <h3 className="text-lg font-medium">Legal</h3>
+                   <Link href="/privacy" className="flex items-center justify-between rounded-lg border p-4 hover:bg-accent transition-colors">
+                        <div className="flex items-center space-x-2">
+                           <Shield className="h-5 w-5" />
+                           <Label>Privacy Policy</Label>
+                        </div>
+                        <ArrowLeft className="w-4 h-4 mr-2 transform rotate-180" />
+                    </Link>
                 </div>
               </div>
             </CardContent>

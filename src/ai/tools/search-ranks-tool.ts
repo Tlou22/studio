@@ -19,24 +19,15 @@ const searchRanksSchema = z.object({
   radiusInKm: z.number().optional().describe("The search radius in kilometers for location-based searches."),
 });
 
-const amenitySchema = z.object({
-    hasShelter: z.boolean(),
-    hasFoodStalls: z.boolean(),
-    hasRestroom: z.boolean(),
-    isWellLit: z.boolean(),
-}).describe("A list of amenities available at the rank based on community votes.");
-
-
 // Define the tool that searches for ranks in Firestore
 export const searchRanksTool = ai.defineTool(
   {
     name: 'searchRanks',
-    description: 'Search for taxi ranks by name or location to answer questions about routes and availability. Can also search for ranks within a specific radius of a given lat/lng coordinate. Also provides information on available amenities at the rank.',
+    description: 'Search for taxi ranks by name or location to answer questions about routes and availability. Can also search for ranks within a specific radius of a given lat/lng coordinate.',
     inputSchema: searchRanksSchema,
     outputSchema: z.array(z.object({
         name: z.string(),
         routes: z.array(z.string()),
-        amenities: amenitySchema,
         distanceKm: z.number().optional().describe("The distance in kilometers from the user's location, if provided."),
     })),
   },
@@ -101,37 +92,8 @@ export const searchRanksTool = ai.defineTool(
         return [];
     }
     
-    // Finally, fetch amenities for each result
-    const resultsWithAmenities = await Promise.all(results.map(async (rank) => {
-        const rankIdentifier = `${rank.lat.toFixed(4)},${rank.lng.toFixed(4)}`;
-        const amenities = {
-            hasShelter: false,
-            hasFoodStalls: false,
-            hasRestroom: false,
-            isWellLit: false,
-        };
-
-        try {
-            const amenityDoc = await getDoc(doc(db, "rankAmenities", rankIdentifier));
-            if (amenityDoc.exists()) {
-                const data = amenityDoc.data();
-                amenities.hasShelter = (data.shelter?.up || 0) > (data.shelter?.down || 0);
-                amenities.hasFoodStalls = (data.foodStalls?.up || 0) > (data.foodStalls?.down || 0);
-                amenities.hasRestroom = (data.restroom?.up || 0) > (data.restroom?.down || 0);
-                amenities.isWellLit = (data.wellLit?.up || 0) > (data.wellLit?.down || 0);
-            }
-        } catch (e) {
-            console.error(`Could not fetch amenities for rank ${rank.name}`, e);
-        }
-
-        return {
-            ...rank,
-            amenities
-        };
-    }));
-
-
-    console.log(`Found ${resultsWithAmenities.length} ranks matching query.`);
-    return resultsWithAmenities;
+    console.log(`Found ${results.length} ranks matching query.`);
+    // Map to final output schema, removing lat/lng
+    return results.map(({ name, routes, distanceKm }) => ({ name, routes, distanceKm }));
   }
 );

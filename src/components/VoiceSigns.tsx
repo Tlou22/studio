@@ -40,7 +40,7 @@ import { textToSpeech } from '@/ai/flows/text-to-speech-flow';
 const phrases = [
   { id: "short-right", text: "Short Right", iconSrc: "/assets/short_right.png" },
   { id: "short-left", text: "Short Left", iconSrc: "/assets/short_left.png" },
-  { id: "short-left-2", text: "Short Left", iconSrc: "/assets/short_left.png" },
+  { id: "short-right-2", text: "Short Right", iconSrc: "/assets/short_right.png" },
   { id: "after-robot", text: "After Robot", iconSrc: "/assets/after_robot.png" },
   { id: "circle", text: "Circle", iconSrc: "/assets/circle.png" },
   { id: "bridge", text: "Bridge", iconSrc: "/assets/bridge.png" },

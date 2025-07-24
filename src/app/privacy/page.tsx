@@ -20,13 +20,8 @@ export default function PrivacyPolicyPage() {
           <Card className="bg-card">
             <CardHeader>
               <CardTitle className="text-primary flex items-center"><Shield className="w-6 h-6 mr-2" />Privacy Policy</CardTitle>
-              <CardDescription>Last Updated: [Date]</CardDescription>
             </CardHeader>
             <CardContent className="prose prose-sm dark:prose-invert max-w-none space-y-4">
-              <p className="text-destructive font-bold">
-                Disclaimer: This is a template and not legal advice. You must consult with a legal professional to create a privacy policy that is compliant with the laws in your jurisdiction and accurately reflects your data practices.
-              </p>
-              
               <h2 className="text-xl font-semibold">Introduction</h2>
               <p>
                 Welcome to TaxiWav. We are committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our application.

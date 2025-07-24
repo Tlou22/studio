@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Mic, StopCircle, Play, Trash2, Save, X, AlertTriangle,
-  PlusCircle, Pencil, Volume2
+  PlusCircle, Pencil, Volume2, Loader2
 } from "lucide-react";
 import {
     AlertDialog,
@@ -34,17 +34,19 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import * as idb from '@/lib/idb';
+import { textToSpeech } from '@/ai/flows/text-to-speech-flow';
+
 
 const phrases = [
-  { id: "short-right", text: "Short Right", iconSrc: "/assets/short_right.png", audioSrc: "/audio/short_right.mp3" },
-  { id: "short-left", text: "Short Left", iconSrc: "/assets/short_left.png", audioSrc: "/audio/short_left.mp3" },
-  { id: "after-robot", text: "After Robot", iconSrc: "/assets/after_robot.png", audioSrc: "/audio/after_robot.mp3" },
-  { id: "circle", text: "Circle", iconSrc: "/assets/circle.png", audioSrc: "/audio/circle.mp3" },
-  { id: "bridge", text: "Bridge", iconSrc: "/assets/bridge.png", audioSrc: "/audio/bridge.mp3" },
-  { id: "stop-sign", text: "Stop Sign", iconSrc: "/assets/stop_sign.png", audioSrc: "/audio/stop_sign.mp3" },
-  { id: "market", text: "Market", iconSrc: "/assets/market.png", audioSrc: "/audio/market.mp3" },
-  { id: "bus-stop", text: "Bus Stop", iconSrc: "/assets/bus_stop.png", audioSrc: "/audio/bus_stop.mp3" },
-  { id: "dankie-driver", text: "Dankie Driver", iconSrc: "/assets/Dankie_driver.png", audioSrc: "/audio/dankie_driver.mp3" },
+  { id: "short-right", text: "Short Right", iconSrc: "/assets/short_right.png" },
+  { id: "short-left", text: "Short Left", iconSrc: "/assets/short_left.png" },
+  { id: "after-robot", text: "After Robot", iconSrc: "/assets/after_robot.png" },
+  { id: "circle", text: "Circle", iconSrc: "/assets/circle.png" },
+  { id: "bridge", text: "Bridge", iconSrc: "/assets/bridge.png" },
+  { id: "stop-sign", text: "Stop Sign", iconSrc: "/assets/stop_sign.png" },
+  { id: "market", text: "Market", iconSrc: "/assets/market.png" },
+  { id: "bus-stop", text: "Bus Stop", iconSrc: "/assets/bus_stop.png" },
+  { id: "dankie-driver", text: "Dankie Driver", iconSrc: "/assets/Dankie_driver.png" },
 ];
 
 const VoiceSigns = () => {
@@ -53,6 +55,7 @@ const VoiceSigns = () => {
   const [customRecordings, setCustomRecordings] = useState<Record<string, Blob>>({});
   const [isRecordingId, setIsRecordingId] = useState<string | null>(null);
   const [isPlayingId, setIsPlayingId] = useState<string | null>(null);
+  const [isLoadingAudio, setIsLoadingAudio] = useState<string | null>(null);
   const [pendingReview, setPendingReview] = useState<{ id: string; url: string; blob: Blob } | null>(null);
   
   const [userPhrases, setUserPhrases] = useState<idb.UserPhrase[]>([]);
@@ -111,7 +114,7 @@ const VoiceSigns = () => {
         toast({
           variant: 'destructive',
           title: 'Audio Playback Error',
-          description: `Could not play the audio file. Please check that it exists at ${src} inside the public folder.`
+          description: `Could not play the audio file.`
         });
       });
     } catch (error) {
@@ -140,12 +143,29 @@ const VoiceSigns = () => {
     }
   };
 
-  const playPredefinedSound = (id: string, audioSrc: string) => {
+  const playPredefinedSound = async (id: string, text: string) => {
+    if (isLoadingAudio || isPlayingId) return;
+
     const customAudio = customRecordings[id];
     if (customAudio) {
       playBlob(id, customAudio);
-    } else {
-      playAudioSrc(id, audioSrc);
+      return;
+    }
+
+    setIsLoadingAudio(id);
+    try {
+        const audioDataUri = await textToSpeech(text);
+        playAudioSrc(id, audioDataUri);
+    } catch (error) {
+        console.error("Error generating speech:", error);
+        const errorMessage = error instanceof Error ? error.message : "Could not generate audio.";
+        toast({
+            variant: "destructive",
+            title: "AI Audio Error",
+            description: errorMessage,
+        });
+    } finally {
+        setIsLoadingAudio(null);
     }
   };
   
@@ -337,6 +357,7 @@ const VoiceSigns = () => {
             {phrases.map((phrase) => {
             const isCurrentlyRecording = isRecordingId === phrase.id;
             const isCurrentlyPlaying = isPlayingId === phrase.id;
+            const isCurrentlyLoading = isLoadingAudio === phrase.id;
             const isPending = pendingReview?.id === phrase.id;
             const hasCustom = !!customRecordings[phrase.id];
 
@@ -347,15 +368,15 @@ const VoiceSigns = () => {
                     "relative transition-all duration-300 group",
                     hasCustom && !isPending && "bg-teal-900/50 border-teal-500/50",
                     isCurrentlyRecording && "animate-pulse border-red-500 ring-2 ring-red-500 ring-offset-2 ring-offset-background",
-                    isCurrentlyPlaying && "animate-pulse border-green-500 ring-2 ring-green-500 ring-offset-2 ring-offset-background",
+                    (isCurrentlyPlaying || isCurrentlyLoading) && "animate-pulse border-green-500 ring-2 ring-green-500 ring-offset-2 ring-offset-background",
                     isPending && "border-purple-500"
                 )}
                 >
                 <CardContent className="p-4 flex flex-col items-center justify-center h-32 gap-3 text-center">
                     {!isPending ? (
                         <>
-                            <div className="flex-grow flex flex-col items-center justify-center gap-2 cursor-pointer w-full" onClick={() => playPredefinedSound(phrase.id, phrase.audioSrc)}>
-                                <Image src={phrase.iconSrc} alt={phrase.text} width={32} height={32} className="h-8 w-8" />
+                            <div className="flex-grow flex flex-col items-center justify-center gap-2 cursor-pointer w-full" onClick={() => playPredefinedSound(phrase.id, phrase.text)}>
+                               {isCurrentlyLoading ? <Loader2 className="h-8 w-8 animate-spin" /> : <Image src={phrase.iconSrc} alt={phrase.text} width={32} height={32} className="h-8 w-8" />}
                                 <p className="font-semibold">{phrase.text}</p>
                             </div>
                             <div className="absolute bottom-2 right-2 flex items-center gap-1">
@@ -368,7 +389,7 @@ const VoiceSigns = () => {
                                     <AlertDialog>
                                         <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"><Trash2 className="h-5 w-5" /></Button></AlertDialogTrigger>
                                         <AlertDialogContent>
-                                            <AlertDialogHeader><AlertDialogTitle>Delete this recording?</AlertDialogTitle><AlertDialogDescription>This will permanently delete your custom recording for "{phrase.text}". The default voice will be used instead.</AlertDialogDescription></AlertDialogHeader>
+                                            <AlertDialogHeader><AlertDialogTitle>Delete this recording?</AlertDialogTitle><AlertDialogDescription>This will permanently delete your custom recording for "{phrase.text}". The default AI voice will be used instead.</AlertDialogDescription></AlertDialogHeader>
                                             <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction className="bg-destructive" onClick={() => deletePredefinedRecording(phrase.id)}>Delete</AlertDialogAction></AlertDialogFooter>
                                         </AlertDialogContent>
                                     </AlertDialog>

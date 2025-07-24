@@ -1,3 +1,4 @@
+
 import Link from 'next/link';
 import Header from "@/components/Header";
 import RankFinder from "@/components/RankFinder";
@@ -12,8 +13,8 @@ export default function RankFinderPage() {
         <div className="max-w-7xl mx-auto w-full flex-grow flex flex-col">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 gap-4">
               <div>
-                <h2 className="text-3xl font-bold text-primary flex items-center"><Search className="w-8 h-8 mr-3" />Rank Finder</h2>
-                <p className="text-muted-foreground">Find or submit taxi ranks.</p>
+                <h2 className="text-3xl font-bold text-primary flex items-center"><Search className="w-8 h-8 mr-3" />Ranks & Fares</h2>
+                <p className="text-muted-foreground">Find ranks, browse community fares, and submit new ones.</p>
               </div>
                <Button asChild variant="ghost">
                   <Link href="/">

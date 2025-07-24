@@ -29,15 +29,9 @@ export default function Home() {
         icon: <MessageSquare className="w-8 h-8 text-primary" />,
       },
       {
-        href: "/community",
-        title: "Community Fares",
-        description: "Browse and submit taxi fares sourced from the community.",
-        icon: <Users className="w-8 h-8 text-primary" />,
-      },
-      {
         href: "/rank-finder",
-        title: "Rank Finder",
-        description: "Discover nearby taxi ranks on an interactive map.",
+        title: "Ranks & Fares",
+        description: "Find ranks on a map, browse community fares, and submit your own.",
         icon: <Search className="w-8 h-8 text-primary" />,
       },
       {

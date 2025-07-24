@@ -44,6 +44,18 @@ const prompt = ai.definePrompt({
     `,
 });
 
+// Helper function for the fallback logic
+const getFallbackConsolidation = (rankNames: string[]) => {
+    if (!rankNames || rankNames.length === 0) {
+        return { canonicalName: 'Unknown Rank', duplicateNames: [] };
+    }
+    const mostFrequentName = rankNames.sort((a,b) => rankNames.filter(v => v===a).length - rankNames.filter(v => v===b).length).pop()!;
+    return {
+        canonicalName: mostFrequentName,
+        duplicateNames: rankNames.filter(name => name !== mostFrequentName),
+    };
+};
+
 // Define the main flow
 const consolidateRanksFlow = ai.defineFlow(
   {
@@ -52,7 +64,6 @@ const consolidateRanksFlow = ai.defineFlow(
     outputSchema: ConsolidateRanksOutputSchema,
   },
   async (input) => {
-    // If only one name is provided, there's nothing to consolidate.
     if (input.rankNames.length <= 1) {
       return {
         canonicalName: input.rankNames[0] || 'Unknown Rank',
@@ -61,12 +72,7 @@ const consolidateRanksFlow = ai.defineFlow(
     }
 
     if (!isApiKeyConfigured()) {
-        // Fallback to simple logic if AI is not configured
-        const mostFrequentName = input.rankNames.sort((a,b) => input.rankNames.filter(v => v===a).length - input.rankNames.filter(v => v===b).length).pop()!;
-        return {
-            canonicalName: mostFrequentName,
-            duplicateNames: input.rankNames.filter(name => name !== mostFrequentName),
-        };
+        return getFallbackConsolidation(input.rankNames);
     }
 
     try {
@@ -78,12 +84,7 @@ const consolidateRanksFlow = ai.defineFlow(
         return output;
     } catch (e) {
         console.error("Error in consolidateRanksFlow, using fallback:", e);
-        // Fallback to simple logic on AI error
-        const mostFrequentName = input.rankNames.sort((a,b) => input.rankNames.filter(v => v===a).length - input.rankNames.filter(v => v===b).length).pop()!;
-        return {
-            canonicalName: mostFrequentName,
-            duplicateNames: input.rankNames.filter(name => name !== mostFrequentName),
-        };
+        return getFallbackConsolidation(input.rankNames);
     }
   }
 );

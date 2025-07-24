@@ -181,13 +181,20 @@ const RankFinder = () => {
             }
             
             const rankMap = new Map<string, Rank>();
-            // Use Promise.all to run consolidation for all ranks in parallel
+
             await Promise.all(
                 Array.from(locationGroups.entries()).map(async ([rankIdentifier, docs]) => {
                 const rankNames = docs.map(d => d.notes || d.from).filter(Boolean);
                 if (rankNames.length === 0) return;
 
-                const { canonicalName } = await consolidateRanks({ rankNames });
+                let canonicalName;
+                try {
+                    const consolidationResult = await consolidateRanks({ rankNames });
+                    canonicalName = consolidationResult.canonicalName;
+                } catch (e) {
+                    console.error("AI Consolidation failed, using fallback for rank:", rankIdentifier, e);
+                    canonicalName = rankNames.sort((a, b) => rankNames.filter(v => v === a).length - rankNames.filter(v => v === b).length).pop()!;
+                }
 
                 const representativeDoc = docs[0];
                 const totalScore = docs.reduce((acc, doc) => acc + (doc.score || 0), 0);

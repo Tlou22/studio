@@ -49,6 +49,7 @@ interface Fare {
   createdAt: any;
   lat?: number;
   lng?: number;
+  distance?: number;
 }
 
 interface Rank {
@@ -346,11 +347,35 @@ const RankFinder = () => {
     if (loadError || !isMapsEnabled) return <Alert variant="destructive"><UIAlertTitle>Map Feature Disabled</UIAlertTitle><AlertDescription>This feature is unavailable. Please configure your Google Maps API key.</AlertDescription></Alert>;
     if (!isMounted) return <div className="flex justify-center items-center h-[65vh]"><Loader2 className="h-8 w-8 animate-spin" /></div>;
 
-    const filteredFares = listSearchTerm ? fares.filter(fare =>
-        fare.from.toLowerCase().includes(listSearchTerm.toLowerCase()) ||
-        fare.to.toLowerCase().includes(listSearchTerm.toLowerCase()) ||
-        (fare.notes && fare.notes.toLowerCase().includes(listSearchTerm.toLowerCase()))
-    ).sort((a, b) => (b.score || 0) - (a.score || 0)) : [...fares].sort((a,b) => (b.score || 0) - (a.score || 0));
+    const filteredFares = useMemo(() => {
+        if (!listSearchTerm) {
+            return [...fares].sort((a,b) => (b.score || 0) - (a.score || 0));
+        }
+
+        const lowercasedTerm = listSearchTerm.toLowerCase();
+        
+        return fares
+            .filter(fare =>
+                fare.from.toLowerCase().includes(lowercasedTerm) ||
+                fare.to.toLowerCase().includes(lowercasedTerm) ||
+                (fare.notes && fare.notes.toLowerCase().includes(lowercasedTerm))
+            )
+            .map(fare => {
+                let distance = Infinity;
+                if (userLocation && fare.lat && fare.lng) {
+                    distance = getDistance(userLocation.lat, userLocation.lng, fare.lat, fare.lng);
+                }
+                return { ...fare, distance };
+            })
+            .sort((a, b) => {
+                if (a.distance !== undefined && b.distance !== undefined) {
+                    if (a.distance < b.distance) return -1;
+                    if (a.distance > b.distance) return 1;
+                }
+                // Fallback to score if distances are equal or not available
+                return (b.score || 0) - (a.score || 0);
+            });
+    }, [listSearchTerm, fares, userLocation]);
 
     const renderListView = () => (
         <div className="space-y-4">
@@ -410,7 +435,17 @@ const RankFinder = () => {
                                 const canDelete = isOwner && fare.createdAt?.toDate && (Date.now() - fare.createdAt.toDate().getTime()) < 5 * 60 * 1000;
                                 return (
                                 <TableRow key={fare.id}>
-                                    <TableCell className="font-medium">{fare.from} <ArrowRight className="inline h-4 w-4 text-primary"/> {fare.to}</TableCell>
+                                    <TableCell>
+                                      <div className="font-medium">{fare.from} <ArrowRight className="inline h-4 w-4 text-primary"/> {fare.to}</div>
+                                      {fare.distance !== undefined && listSearchTerm && (
+                                          <div className="text-xs text-muted-foreground">
+                                              {fare.distance < 1000
+                                                  ? `${fare.distance.toFixed(0)} m`
+                                                  : `${(fare.distance / 1000).toFixed(1)} km`
+                                              } away
+                                          </div>
+                                      )}
+                                    </TableCell>
                                     <TableCell className="text-muted-foreground">{fare.notes || '–'}</TableCell>
                                     <TableCell className="text-right font-mono">{currencySymbol}{Number(fare.fare || 0).toFixed(2)}</TableCell>
                                     <TableCell className={cn("text-center font-bold", fare.score > 0 && "text-green-600", fare.score < 0 && "text-red-600")}>{fare.score}</TableCell>
@@ -469,3 +504,5 @@ const RankFinder = () => {
 };
 
 export default RankFinder;
+
+    

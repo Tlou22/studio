@@ -217,9 +217,15 @@ const RankFinder = () => {
                     const representativeDoc = docs[0];
                     const totalScore = docs.reduce((acc, doc) => acc + (doc.score || 0), 0);
                     const isVerified = docs.length >= MIN_SUBMISSIONS_FOR_VERIFIED && totalScore >= MIN_SCORE_FOR_VERIFIED;
-
-                    const rankAmenities = amenitiesData[rankIdentifier] || {};
-
+                    
+                    const rankAmenitiesData = amenitiesData[rankIdentifier] || {};
+                    const defaultAmenities = {
+                        shelter: { up: 0, down: 0 },
+                        foodStalls: { up: 0, down: 0 },
+                        restroom: { up: 0, down: 0 },
+                        wellLit: { up: 0, down: 0 },
+                    };
+                    
                     const consolidatedRank: Rank = {
                         id: rankIdentifier,
                         name: canonicalName,
@@ -228,10 +234,10 @@ const RankFinder = () => {
                         routes: [],
                         isVerified: isVerified,
                         amenities: {
-                            shelter: rankAmenities.shelter || { up: 0, down: 0 },
-                            foodStalls: rankAmenities.foodStalls || { up: 0, down: 0 },
-                            restroom: rankAmenities.restroom || { up: 0, down: 0 },
-                            wellLit: rankAmenities.wellLit || { up: 0, down: 0 },
+                            shelter: rankAmenitiesData.shelter || defaultAmenities.shelter,
+                            foodStalls: rankAmenitiesData.foodStalls || defaultAmenities.foodStalls,
+                            restroom: rankAmenitiesData.restroom || defaultAmenities.restroom,
+                            wellLit: rankAmenitiesData.wellLit || defaultAmenities.wellLit,
                         },
                         sourceDocs: docs.map(d => ({ docId: d.id, isRankSubmission: d.to === 'N/A', score: d.score || 0, createdAt: d.createdAt }))
                     };

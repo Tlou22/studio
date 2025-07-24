@@ -104,20 +104,26 @@ export const searchRanksTool = ai.defineTool(
     // Finally, fetch amenities for each result
     const resultsWithAmenities = await Promise.all(results.map(async (rank) => {
         const rankIdentifier = `${rank.lat.toFixed(4)},${rank.lng.toFixed(4)}`;
-        const amenityDoc = await getDoc(doc(db, "rankAmenities", rankIdentifier));
         const amenities = {
             hasShelter: false,
             hasFoodStalls: false,
             hasRestroom: false,
             isWellLit: false,
         };
-        if (amenityDoc.exists()) {
-            const data = amenityDoc.data();
-            amenities.hasShelter = (data.shelter?.up || 0) > (data.shelter?.down || 0);
-            amenities.hasFoodStalls = (data.foodStalls?.up || 0) > (data.foodStalls?.down || 0);
-            amenities.hasRestroom = (data.restroom?.up || 0) > (data.restroom?.down || 0);
-            amenities.isWellLit = (data.wellLit?.up || 0) > (data.wellLit?.down || 0);
+
+        try {
+            const amenityDoc = await getDoc(doc(db, "rankAmenities", rankIdentifier));
+            if (amenityDoc.exists()) {
+                const data = amenityDoc.data();
+                amenities.hasShelter = (data.shelter?.up || 0) > (data.shelter?.down || 0);
+                amenities.hasFoodStalls = (data.foodStalls?.up || 0) > (data.foodStalls?.down || 0);
+                amenities.hasRestroom = (data.restroom?.up || 0) > (data.restroom?.down || 0);
+                amenities.isWellLit = (data.wellLit?.up || 0) > (data.wellLit?.down || 0);
+            }
+        } catch (e) {
+            console.error(`Could not fetch amenities for rank ${rank.name}`, e);
         }
+
         return {
             ...rank,
             amenities

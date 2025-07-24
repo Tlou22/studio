@@ -12,7 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Loader2, MapPin, Send, AlertTriangle, ArrowRight, LocateFixed, Map as MapIcon, List, Search, Route, ThumbsUp, ThumbsDown, Trash2, Check, PlusCircle, MinusCircle, Wand2, ShieldCheck, SquareParking, Utensils, Home, Lightbulb, Users } from 'lucide-react';
 import { useSettings } from '@/context/SettingsContext';
 import { Alert, AlertDescription, AlertTitle as UIAlertTitle } from "@/components/ui/alert";
@@ -26,6 +26,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription } from "@/components/ui/alert-dialog";
 import { validateFareSubmission, type ValidateFareOutput } from '@/ai/flows/validate-fare-submission-flow';
 import { consolidateRanks } from '@/ai/flows/consolidate-ranks-flow';
+import { Checkbox } from './ui/checkbox';
 
 const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffMapPicker'), {
     ssr: false,
@@ -82,6 +83,12 @@ const formSchema = z.object({
     to: z.string().min(2, 'Please enter a destination.'),
     fare: z.coerce.number().positive('Fare must be a positive number.'),
   })).min(1, 'Please add at least one destination.'),
+  amenities: z.object({
+      shelter: z.boolean().optional(),
+      foodStalls: z.boolean().optional(),
+      restroom: z.boolean().optional(),
+      wellLit: z.boolean().optional(),
+  }).optional(),
 });
 
 const userAvatarSvg = `
@@ -144,7 +151,7 @@ const RankFinder = () => {
 
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
-        defaultValues: { from: '', notes: '', routes: [{ to: '', fare: undefined }] },
+        defaultValues: { from: '', notes: '', routes: [{ to: '', fare: undefined }], amenities: { shelter: false, foodStalls: false, restroom: false, wellLit: false } },
     });
      const { fields, append, remove } = useFieldArray({ control: form.control, name: "routes" });
 
@@ -315,12 +322,21 @@ const RankFinder = () => {
 
     const proceedWithSubmission = async (values: z.infer<typeof formSchema>) => {
         setIsSubmitting(true);
-        if (!db) { toast({ title: "Database Error", variant: "destructive" }); setIsSubmitting(false); return; }
+        if (!db || !pinnedLocation) { 
+            toast({ title: "Database or Location Error", variant: "destructive" }); 
+            setIsSubmitting(false); 
+            return; 
+        }
+
         const trimmedFrom = values.from.trim();
         const trimmedNotes = values.notes?.trim() || '';
         const newDocIds: string[] = [];
+        const rankIdentifier = `${pinnedLocation.lat.toFixed(4)},${pinnedLocation.lng.toFixed(4)}`;
+
         try {
             const batch = writeBatch(db);
+
+            // Add fare documents
             values.routes.forEach(route => {
                 if (!route.to.trim()) return;
                 const newFareRef = doc(collection(db, "communityFares"));
@@ -330,17 +346,34 @@ const RankFinder = () => {
                     to: route.to.trim(),
                     fare: route.fare,
                     notes: trimmedNotes,
-                    ...(pinnedLocation && { lat: pinnedLocation.lat, lng: pinnedLocation.lng }),
+                    lat: pinnedLocation.lat,
+                    lng: pinnedLocation.lng,
                     createdAt: serverTimestamp(),
                     upvotes: 0, downvotes: 0, score: 0,
                 };
                 batch.set(newFareRef, fareData);
             });
+
+            // Update amenities
+            if (values.amenities) {
+                const amenityRef = doc(db, "rankAmenities", rankIdentifier);
+                const updates: Record<string, any> = {};
+                for (const [key, value] of Object.entries(values.amenities)) {
+                    if (value) { // Only increment 'up' if the user checked the box
+                        updates[`${key}.up`] = increment(1);
+                    }
+                }
+                 if (Object.keys(updates).length > 0) {
+                    batch.set(amenityRef, updates, { merge: true });
+                }
+            }
+
             await batch.commit();
+
             setMyFareIds([...myFareIds, ...newDocIds]);
             localStorage.setItem(MY_FARES_KEY, JSON.stringify([...myFareIds, ...newDocIds]));
             toast({ variant: "success", title: "Success!", description: `Submitted ${values.routes.length} new fare(s).` });
-            form.reset({ from: '', notes: '', routes: [{ to: '', fare: undefined }]});
+            form.reset({ from: '', notes: '', routes: [{ to: '', fare: undefined }], amenities: { shelter: false, foodStalls: false, restroom: false, wellLit: false }});
             setPinnedLocation(null);
             fetchData();
         } catch (error) {
@@ -454,8 +487,36 @@ const RankFinder = () => {
                              <FormField control={form.control} name="from" render={({ field }) => (<FormItem><FormLabel>Origin (Rank Location)</FormLabel><FormControl><Input placeholder="e.g., Rosebank" {...field} /></FormControl><FormMessage /></FormItem>)} />
                              <FormField control={form.control} name="notes" render={({ field }) => (<FormItem><FormLabel>Rank Name (Optional)</FormLabel><FormControl><Input placeholder="e.g., Bree St Taxi Rank" {...field} /></FormControl><FormMessage /></FormItem>)} />
                         </div>
+
+                         <div className="space-y-4 p-4 border rounded-md">
+                            <FormLabel>Amenities at this Rank</FormLabel>
+                            <FormDescription>Check all the amenities that are available here.</FormDescription>
+                             <div className="grid grid-cols-2 gap-4">
+                                {Object.entries(amenitiesConfig).map(([key, { label, icon: Icon }]) => (
+                                <FormField
+                                    key={key}
+                                    control={form.control}
+                                    name={`amenities.${key as Amenity}`}
+                                    render={({ field }) => (
+                                    <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                                        <FormControl>
+                                        <Checkbox
+                                            checked={field.value}
+                                            onCheckedChange={field.onChange}
+                                        />
+                                        </FormControl>
+                                        <FormLabel className="font-normal flex items-center gap-2">
+                                            <Icon className="h-4 w-4 text-muted-foreground"/> {label}
+                                        </FormLabel>
+                                    </FormItem>
+                                    )}
+                                />
+                                ))}
+                            </div>
+                        </div>
+
                         <div className="space-y-4">
-                          <FormLabel>Routes</FormLabel>
+                          <FormLabel>Routes from this Rank</FormLabel>
                            {fields.map((field, index) => (
                             <div key={field.id} className="flex items-end gap-2 p-4 border rounded-md relative">
                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-grow">

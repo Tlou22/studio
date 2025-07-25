@@ -40,7 +40,15 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
   const { currencySymbol } = useSettings();
   const { toast } = useToast();
   const locationWatcherId = useRef<number | null>(null);
-  const [playAlertSound] = useSound('/audio/alert.mp3');
+
+  // Lazy-initialize the sound hook to prevent SSR issues
+  const [playAlertSound, setPlayAlertSound] = useState<(() => void) | null>(null);
+  const [useSoundHook] = useSound('/audio/alert.mp3');
+
+  useEffect(() => {
+    // Assign the hook function once the component has mounted on the client
+    setPlayAlertSound(() => useSoundHook);
+  }, [useSoundHook]);
 
   useEffect(() => {
     handleGetUserLocation();
@@ -51,30 +59,36 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
         navigator.geolocation.clearWatch(locationWatcherId.current);
       }
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   
   const handleGetUserLocation = () => {
     setLocationStatus('loading');
     setLocationError(null);
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setUserLocation({
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-        });
-        setLocationStatus('success');
-      },
-      (error) => {
-        console.error("Geolocation error:", error);
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setUserLocation({
+            lat: position.coords.latitude,
+            lng: position.coords.longitude,
+          });
+          setLocationStatus('success');
+        },
+        (error) => {
+          console.error("Geolocation error:", error);
+          setLocationStatus('error');
+          let message = 'Could not get your location.';
+          if (error.code === error.PERMISSION_DENIED) {
+              message = 'Location access was denied. Please enable it in your browser settings to use this feature.';
+          }
+          setLocationError(message);
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
+    } else {
         setLocationStatus('error');
-        let message = 'Could not get your location.';
-        if (error.code === error.PERMISSION_DENIED) {
-            message = 'Location access was denied. Please enable it in your browser settings to use this feature.';
-        }
-        setLocationError(message);
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
-    );
+        setLocationError("Geolocation is not supported by this browser.");
+    }
   };
   
   const startProximityWatcher = (destinationName: string) => {
@@ -104,7 +118,7 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
             description: `You are now less than ${PROXIMITY_THRESHOLD_METERS}m away from ${destinationName}.`,
             duration: 10000,
           });
-          playAlertSound();
+          if (playAlertSound) playAlertSound();
           setNotificationShown(true);
           // Stop watching once the notification is shown
           if (locationWatcherId.current) {

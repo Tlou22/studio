@@ -16,10 +16,10 @@ import { getDistance } from '@/lib/utils';
 import useSound from 'use-sound';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
+import { Slider } from '@/components/ui/slider';
 
 
 type LocationStatus = 'idle' | 'loading' | 'success' | 'error';
-const PROXIMITY_THRESHOLD_METERS = 500; // 500 meters
 
 interface MultiHopRoutePlannerProps {
   availableDestinations: string[];
@@ -39,6 +39,7 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
   const [searchQuery, setSearchQuery] = useState('');
   
   const [isProximityAlertEnabled, setIsProximityAlertEnabled] = useState(false);
+  const [proximityDistance, setProximityDistance] = useState(500); // Default to 500m
   const [wasAlertEnabledForPlan, setWasAlertEnabledForPlan] = useState(false);
   const [notificationShown, setNotificationShown] = useState(false);
 
@@ -95,7 +96,7 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
     }
   };
   
-  const startProximityWatcher = (destinationName: string) => {
+  const startProximityWatcher = (destinationName: string, alertDistance: number) => {
     // Clear any existing watcher
     if (locationWatcherId.current) {
       navigator.geolocation.clearWatch(locationWatcherId.current);
@@ -115,11 +116,11 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
         const currentLng = position.coords.longitude;
         const distance = getDistance(currentLat, currentLng, destCoords.lat, destCoords.lng);
 
-        if (distance < PROXIMITY_THRESHOLD_METERS && !notificationShown) {
+        if (distance < alertDistance && !notificationShown) {
           toast({
             variant: "success",
             title: "Approaching Destination!",
-            description: `You are now less than ${PROXIMITY_THRESHOLD_METERS}m away from ${destinationName}.`,
+            description: `You are now less than ${alertDistance}m away from ${destinationName}.`,
             duration: 10000,
           });
           if (playAlertSoundRef.current) playAlertSoundRef.current();
@@ -173,7 +174,7 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
       if (!result.isPossible && result.reason) {
         setError(result.reason);
       } else if (result.isPossible && isProximityAlertEnabled) {
-        startProximityWatcher(destination);
+        startProximityWatcher(destination, proximityDistance);
       }
     } catch (e) {
       console.error('Error planning route:', e);
@@ -344,6 +345,27 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
           <Label htmlFor="proximity-alert" className="flex-grow">Enable Proximity Alert</Label>
           {isProximityAlertEnabled ? <BellRing className="h-4 w-4 text-green-500"/> : <BellOff className="h-4 w-4 text-muted-foreground"/>}
         </div>
+        
+        {isProximityAlertEnabled && (
+            <div className="p-4 rounded-md bg-muted/50 space-y-3">
+                <div className="flex justify-between items-center">
+                    <Label htmlFor="distance-slider">Alert Distance</Label>
+                    <span className="text-sm font-medium text-primary">
+                        {proximityDistance < 1000 ? `${proximityDistance}m` : `${proximityDistance/1000}km`}
+                    </span>
+                </div>
+                <Slider
+                    id="distance-slider"
+                    defaultValue={[500]}
+                    min={250}
+                    max={2000}
+                    step={250}
+                    onValueChange={(value) => setProximityDistance(value[0])}
+                    disabled={isFormDisabled}
+                    className="w-full"
+                />
+            </div>
+        )}
         
         <Button onClick={onSubmit} disabled={isFormDisabled} className="w-full md:w-auto">
           {isPlanning ? (

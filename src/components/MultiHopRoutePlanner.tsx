@@ -6,7 +6,7 @@ import { planRoute, type PlanRouteOutput } from '@/ai/flows/plan-route-flow';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2, Route, AlertTriangle, Wand2, Footprints, LocateFixed, Search, BellRing } from 'lucide-react';
+import { Loader2, Route, AlertTriangle, Wand2, Footprints, LocateFixed, Search, BellRing, BellOff } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useSettings } from '@/context/SettingsContext';
@@ -14,6 +14,8 @@ import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { getDistance } from '@/lib/utils';
 import useSound from 'use-sound';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
 
 
 type LocationStatus = 'idle' | 'loading' | 'success' | 'error';
@@ -35,6 +37,9 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
   const [destination, setDestination] = useState('');
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  
+  const [isProximityAlertEnabled, setIsProximityAlertEnabled] = useState(false);
+  const [wasAlertEnabledForPlan, setWasAlertEnabledForPlan] = useState(false);
   const [notificationShown, setNotificationShown] = useState(false);
 
   const { currencySymbol } = useSettings();
@@ -42,13 +47,12 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
   const locationWatcherId = useRef<number | null>(null);
 
   // Lazy-initialize the sound hook to prevent SSR issues
-  const [playAlertSound, setPlayAlertSound] = useState<(() => void) | null>(null);
-  const [useSoundHook] = useSound('/audio/alert.mp3');
+  const playAlertSoundRef = useRef<(() => void) | null>(null);
+  const [play] = useSound('/audio/alert.mp3', { soundEnabled: typeof window !== 'undefined' });
 
   useEffect(() => {
-    // Assign the hook function once the component has mounted on the client
-    setPlayAlertSound(() => useSoundHook);
-  }, [useSoundHook]);
+    playAlertSoundRef.current = play;
+  }, [play]);
 
   useEffect(() => {
     handleGetUserLocation();
@@ -118,7 +122,7 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
             description: `You are now less than ${PROXIMITY_THRESHOLD_METERS}m away from ${destinationName}.`,
             duration: 10000,
           });
-          if (playAlertSound) playAlertSound();
+          if (playAlertSoundRef.current) playAlertSoundRef.current();
           setNotificationShown(true);
           // Stop watching once the notification is shown
           if (locationWatcherId.current) {
@@ -157,6 +161,7 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
     setPlan(null);
     setError(null);
     setNotificationShown(false); // Reset notification status for new trip
+    setWasAlertEnabledForPlan(isProximityAlertEnabled); // Lock in the choice for this plan
 
     try {
       const result = await planRoute({
@@ -167,7 +172,7 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
       setPlan(result);
       if (!result.isPossible && result.reason) {
         setError(result.reason);
-      } else if (result.isPossible) {
+      } else if (result.isPossible && isProximityAlertEnabled) {
         startProximityWatcher(destination);
       }
     } catch (e) {
@@ -206,10 +211,12 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
       <Card className="mt-6 bg-primary/5 border-primary/20">
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>Your Route Plan</CardTitle>
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <BellRing className="h-4 w-4" />
-            <span>Proximity Alert Active</span>
-          </div>
+          {wasAlertEnabledForPlan && (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <BellRing className="h-4 w-4 text-green-500" />
+              <span>Proximity Alert Active</span>
+            </div>
+          )}
         </CardHeader>
         <CardContent className="space-y-4">
           <ol className="relative border-l border-primary/30 space-y-6 ml-2">
@@ -325,6 +332,17 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
                    </ScrollArea>
                 </PopoverContent>
             </Popover>
+        </div>
+
+        <div className="flex items-center space-x-2 rounded-lg border p-3">
+          <Switch 
+            id="proximity-alert"
+            checked={isProximityAlertEnabled}
+            onCheckedChange={setIsProximityAlertEnabled}
+            disabled={isFormDisabled}
+          />
+          <Label htmlFor="proximity-alert" className="flex-grow">Enable Proximity Alert</Label>
+          {isProximityAlertEnabled ? <BellRing className="h-4 w-4 text-green-500"/> : <BellOff className="h-4 w-4 text-muted-foreground"/>}
         </div>
         
         <Button onClick={onSubmit} disabled={isFormDisabled} className="w-full md:w-auto">

@@ -11,9 +11,7 @@ To solve this, we use a tool called **Capacitor**. Capacitor wraps our web app i
 
 ---
 
-## Step-by-Step Process
-
-### Step 1: Prepare the Next.js App for Export
+## Step 1: Prepare the Next.js App for Export
 
 Our Next.js app needs to be exported as a static site, which Capacitor can then use.
 
@@ -34,7 +32,7 @@ Our Next.js app needs to be exported as a static site, which Capacitor can then 
     npm run build
     ```
 
-### Step 2: Add Capacitor to the Project
+## Step 2: Add Capacitor to the Project
 
 1.  **Install Capacitor CLI and Core**: Run the following command in your terminal.
 
@@ -47,7 +45,7 @@ Our Next.js app needs to be exported as a static site, which Capacitor can then 
     npm install @capacitor/android
     ```
 
-### Step 3: Initialize Capacitor
+## Step 3: Initialize Capacitor
 
 This command configures your project for Capacitor. It will ask for an "App Name" and a "Package ID".
 
@@ -60,7 +58,7 @@ npx cap init TaxiWav com.taxiwav.app --web-dir "out"
 ```
 The `--web-dir "out"` part is crucial—it tells Capacitor where our static Next.js app is located.
 
-### Step 4: Add the Native Android Platform
+## Step 4: Add the Native Android Platform
 
 This command creates the actual Android project in a new `android` directory.
 
@@ -68,7 +66,37 @@ This command creates the actual Android project in a new `android` directory.
 npx cap add android
 ```
 
-### Step 5: Sync Your Web App with the Android Shell
+## Step 5: Handling Permissions
+
+**This is a critical step.** For features like location, microphone, and vibration to work in the native app, you must declare them in the Android configuration. Capacitor helps manage this.
+
+When your web code calls a browser API (like `navigator.geolocation` or `navigator.mediaDevices.getUserMedia`), Capacitor's webview needs to have permission from the Android OS.
+
+The best practice is to use Capacitor's official plugins, which handle the permissions automatically.
+
+1.  **Install Required Plugins**: For our app, we need plugins for Geolocation, Microphone (via the Voice Recorder plugin), and Haptics (vibration).
+
+    ```bash
+    # For Location
+    npm install @capacitor/geolocation
+
+    # For Microphone (This is a community plugin, as Capacitor has no official voice recorder)
+    # The web implementation should still work, but for robust permissions, a native plugin is best.
+    # We will rely on the webview's default permission prompt for the mic for now.
+
+    # For Vibration/Haptics
+    npm install @capacitor/haptics
+    ```
+
+2.  **Sync Your Project**: After installing plugins, you must sync your project. This command reads the plugins you've installed and automatically adds the necessary permissions (like `ACCESS_FINE_LOCATION`, `RECORD_AUDIO`, `VIBRATE`) to the `AndroidManifest.xml` file inside your `android` project.
+
+    ```bash
+    npx cap sync android
+    ```
+
+    By doing this, Capacitor ensures that when your app is installed from the Play Store, it will correctly ask the user for Location, Microphone, and other required permissions.
+
+## Step 6: Sync Your Web App with the Android Shell
 
 If you ever make changes to your Next.js app, you'll need to rebuild and sync it.
 
@@ -80,7 +108,7 @@ npm run build
 npx cap sync android
 ```
 
-### Step 6: Open the Project in Android Studio
+## Step 7: Open the Project in Android Studio
 
 This command will automatically open the native Android project in Android Studio (if it's installed).
 
@@ -88,7 +116,7 @@ This command will automatically open the native Android project in Android Studi
 npx cap open android
 ```
 
-### Step 7: Build the Signed App Bundle (AAB) in Android Studio
+## Step 8: Build the Signed App Bundle (AAB) in Android Studio
 
 Inside Android Studio, you will perform the final steps:
 
@@ -99,7 +127,7 @@ Inside Android Studio, you will perform the final steps:
     *   If you don't have a keystore, click **Create new...** and follow the prompts to create one. **SAVE THIS FILE AND REMEMBER THE PASSWORDS! You will need it for every future update.**
     *   Once you have a keystore, select it, enter the passwords, and follow the wizard to build the signed `release` version of your app.
 
-### Step 8: Publish to the Google Play Store
+## Step 9: Publish to the Google Play Store
 
 1.  **Go to the Google Play Console**: [https://play.google.com/console/](https://play.google.com/console/)
 2.  **Create a New App**: Fill out the required store listing details (app name, descriptions, screenshots, privacy policy, etc.).

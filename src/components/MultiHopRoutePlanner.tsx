@@ -1,27 +1,30 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { planRoute, type PlanRouteOutput } from '@/ai/flows/plan-route-flow';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2, Route, AlertTriangle, Wand2, Footprints, LocateFixed, Search } from 'lucide-react';
+import { Loader2, Route, AlertTriangle, Wand2, Footprints, LocateFixed, Search, BellRing } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useSettings } from '@/context/SettingsContext';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { getDistance } from '@/lib/utils';
+import useSound from 'use-sound';
 
 
 type LocationStatus = 'idle' | 'loading' | 'success' | 'error';
+const PROXIMITY_THRESHOLD_METERS = 500; // 500 meters
 
 interface MultiHopRoutePlannerProps {
   availableDestinations: string[];
   allFares: any[]; 
 }
 
-const MultiHopRoutePlanner = ({ availableDestinations }: MultiHopRoutePlannerProps) => {
+const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoutePlannerProps) => {
   const [plan, setPlan] = useState<PlanRouteOutput | null>(null);
   const [isPlanning, setIsPlanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,14 +35,24 @@ const MultiHopRoutePlanner = ({ availableDestinations }: MultiHopRoutePlannerPro
   const [destination, setDestination] = useState('');
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [notificationShown, setNotificationShown] = useState(false);
 
   const { currencySymbol } = useSettings();
   const { toast } = useToast();
+  const locationWatcherId = useRef<number | null>(null);
+  const [playAlertSound] = useSound('/audio/alert.mp3');
 
   useEffect(() => {
     handleGetUserLocation();
-  }, []);
 
+    // Clean up watcher on component unmount
+    return () => {
+      if (locationWatcherId.current) {
+        navigator.geolocation.clearWatch(locationWatcherId.current);
+      }
+    };
+  }, []);
+  
   const handleGetUserLocation = () => {
     setLocationStatus('loading');
     setLocationError(null);
@@ -63,6 +76,50 @@ const MultiHopRoutePlanner = ({ availableDestinations }: MultiHopRoutePlannerPro
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
   };
+  
+  const startProximityWatcher = (destinationName: string) => {
+    // Clear any existing watcher
+    if (locationWatcherId.current) {
+      navigator.geolocation.clearWatch(locationWatcherId.current);
+    }
+    
+    // Find the coordinates of the destination rank
+    const destinationRank = allFares.find(fare => fare.to === destinationName);
+    if (!destinationRank || !destinationRank.lat || !destinationRank.lng) {
+      console.warn("Could not find coordinates for destination:", destinationName);
+      return;
+    }
+    const destCoords = { lat: destinationRank.lat, lng: destinationRank.lng };
+
+    locationWatcherId.current = navigator.geolocation.watchPosition(
+      (position) => {
+        const currentLat = position.coords.latitude;
+        const currentLng = position.coords.longitude;
+        const distance = getDistance(currentLat, currentLng, destCoords.lat, destCoords.lng);
+
+        if (distance < PROXIMITY_THRESHOLD_METERS && !notificationShown) {
+          toast({
+            variant: "success",
+            title: "Approaching Destination!",
+            description: `You are now less than ${PROXIMITY_THRESHOLD_METERS}m away from ${destinationName}.`,
+            duration: 10000,
+          });
+          playAlertSound();
+          setNotificationShown(true);
+          // Stop watching once the notification is shown
+          if (locationWatcherId.current) {
+            navigator.geolocation.clearWatch(locationWatcherId.current);
+            locationWatcherId.current = null;
+          }
+        }
+      },
+      (error) => {
+        console.error("Error watching position:", error);
+      },
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 }
+    );
+  };
+
 
   const onSubmit = async () => {
     if (!userLocation) {
@@ -85,6 +142,7 @@ const MultiHopRoutePlanner = ({ availableDestinations }: MultiHopRoutePlannerPro
     setIsPlanning(true);
     setPlan(null);
     setError(null);
+    setNotificationShown(false); // Reset notification status for new trip
 
     try {
       const result = await planRoute({
@@ -95,6 +153,8 @@ const MultiHopRoutePlanner = ({ availableDestinations }: MultiHopRoutePlannerPro
       setPlan(result);
       if (!result.isPossible && result.reason) {
         setError(result.reason);
+      } else if (result.isPossible) {
+        startProximityWatcher(destination);
       }
     } catch (e) {
       console.error('Error planning route:', e);
@@ -130,8 +190,12 @@ const MultiHopRoutePlanner = ({ availableDestinations }: MultiHopRoutePlannerPro
 
     return (
       <Card className="mt-6 bg-primary/5 border-primary/20">
-        <CardHeader className="flex flex-row items-start justify-between">
+        <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>Your Route Plan</CardTitle>
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <BellRing className="h-4 w-4" />
+            <span>Proximity Alert Active</span>
+          </div>
         </CardHeader>
         <CardContent className="space-y-4">
           <ol className="relative border-l border-primary/30 space-y-6 ml-2">

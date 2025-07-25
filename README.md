@@ -1,4 +1,4 @@
-# TaxiWav App - Full Specifications
+# TaxiWav App - Full Specifications & Technical Guide
 
 ## App Name
 TaxiWav
@@ -40,6 +40,7 @@ To be a friendly and powerful communication and utility assistant for taxi commu
     *   Leverage the `searchRanks` AI tool to find nearby ranks and chain together routes from community-submitted data.
     *   Present the final plan as a step-by-step guide with clear instructions for each leg of the journey.
     *   Provide an estimated total fare if possible.
+    *   Includes an optional proximity alert that notifies the user when they are near their destination.
 
 6.  **AI Community Bot:**
     *   A conversational chatbot (using Genkit) that can answer user questions about the app's features.
@@ -55,6 +56,52 @@ To be a friendly and powerful communication and utility assistant for taxi commu
     *   Allow users to toggle between Light and Dark themes.
     *   Allow users to select their local currency from a comprehensive list of African and international currencies.
     *   Provide a link to the Privacy Policy page.
+
+## Technical Architecture & Core Logic
+
+This section provides a technical overview of the application's architecture, key integrations, and component logic.
+
+### Firebase Integration
+
+The application is connected to Firebase for backend services. The core connection logic resides in `src/lib/firebase.ts`.
+
+-   **Initialization**: The app is initialized using credentials stored in environment variables (e.g., `NEXT_PUBLIC_FIREBASE_API_KEY`), which are loaded from the `.env` file. This setup allows for easy configuration without hardcoding sensitive keys.
+-   **Firestore Database**: The primary service used is Firestore, a NoSQL document database.
+    -   **`communityFares` Collection**: This is the main collection where all user-submitted rank and fare data is stored. Each document represents a single fare from an origin (with `lat`, `lng` coordinates) to a destination (`to`) with a specific `fare`. This collection powers the "Ranks & Fares" feature and is the primary data source for the AI Route Planner.
+-   **Firebase Auth**: The project includes `firebase/auth`, but user sign-in is not required for the core features to function. Community data is treated as public.
+
+### AI with Genkit
+
+All Artificial Intelligence features are powered by **Genkit**, Google's generative AI toolkit.
+
+-   **Location**: AI-related code is organized under the `src/ai/` directory.
+-   **Flows (`src/ai/flows`)**: These are the main entry points for AI operations. Each flow defines a specific task, its input/output schemas (using Zod), and the prompt for the AI model. For example, `plan-route-flow.ts` defines the logic for planning a multi-hop taxi journey.
+-   **Tools (`src/ai/tools`)**: These are functions that AI flows can use to interact with external data or services. The primary tool is `search-ranks-tool.ts`, which allows the AI to query the Firestore `communityFares` collection to find ranks and routes based on names or geographic coordinates. This is crucial for the Route Planner and Community Bot.
+
+### Component Deep Dive: Fare Calculator
+
+The Fare Calculator is a core utility feature. Its logic is encapsulated within `src/components/FareCalculator.tsx`.
+
+-   **State Management (`useState`)**:
+    -   `farePerPerson`, `amountPaid`: Store the raw string values from the input fields.
+    -   `numPeople`: Manages the number of passengers, with buttons to increment/decrement.
+    -   `totalFare`, `change`: Store the calculated numeric results. They are `null` initially and populated upon successful calculation.
+    -   `isCalculated`: A boolean flag that controls the UI state, switching between the input form and the results display.
+    -   `errors`: An object to track validation errors on specific input fields.
+
+-   **Calculation Logic (`handleCalculate`)**:
+    1.  **Validation**: It first parses the `farePerPerson` and `amountPaid` inputs into numbers. It checks if they are valid positive numbers. If not, it sets an error state and displays a toast notification.
+    2.  **Total Fare Calculation**: It calculates `totalFare = farePerPerson * numPeople`.
+    3.  **Amount Check**: It verifies if the `amountPaid` is sufficient to cover the `totalFare`. If not, it displays a "Insufficient Amount" toast.
+    4.  **Change Calculation**: If the amount is sufficient, it calculates `change = amountPaid - totalFare`.
+    5.  **UI Update**: It sets the `isCalculated` state to `true`, which triggers the UI to show the results card.
+    6.  **User Feedback**: It plays a cash register sound effect (`/public/audio/cash.mp3`) and uses the browser's `navigator.vibrate` API for haptic feedback.
+
+-   **Animations & Effects**:
+    -   **Framer Motion**: The results card uses `<AnimatePresence>` and `<motion.div>` to animate its appearance and disappearance smoothly. The numeric results for total fare and change are animated using Framer Motion's `useMotionValue` and `animate` functions for a dynamic counting-up effect.
+    -   **`use-sound` Hook**: This hook is used to reliably play the success sound effect on calculation.
+
+-   **Interaction with Other Features**: After a successful calculation, buttons appear allowing the user to send the `totalFare` or `change` owed to the "Display Message" screen via a URL query parameter (`/message?text=...`). This demonstrates inter-component communication through navigation.
 
 ## Style Guidelines
 

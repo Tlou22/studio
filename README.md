@@ -69,57 +69,63 @@ All Artificial Intelligence features are powered by **Genkit**.
 -   **Flows (`src/ai/flows`)**: These are the main entry points for AI operations. Each flow defines a specific task and its input/output schemas (using Zod).
 -   **Tools (`src/ai/tools`)**: These are functions that AI flows can use to interact with external data. The primary tool is `search-ranks-tool.ts`, which allows the AI to query the Firestore `communityFares` collection.
 
-### Component Deep Dive: Ranks & Fares (`RankFinder.tsx`)
+## Component Deep Dive
 
+### AI Route Planner (`MultiHopRoutePlanner.tsx`)
+- **Core Functionality**: This component allows a user to select a destination from a list populated by community-submitted data. It uses the user's current geolocation as the starting point.
+- **AI Planning**: On submission, it calls the `planRoute` Genkit flow. This flow receives the user's coordinates and the destination name. It uses the `searchRanks` tool to find nearby ranks, checks their available routes, and chains together a multi-hop journey to the final destination. The result is a step-by-step plan.
+- **Proximity Alert**:
+  - Before generating a plan, the user is presented with a switch to **opt-in** to a proximity alert.
+  - If enabled, the user can also use a **slider** to choose the alert distance (from 250m to 2km).
+  - When the plan is generated, the component starts monitoring the user's location via `navigator.geolocation.watchPosition`.
+  - When the user's live location is within the chosen distance of the final destination's coordinates, a toast notification appears, and an alert sound is played. This tracking only occurs while the app is open.
+
+### Ranks & Fares (`RankFinder.tsx`)
 This is one of the most complex components, combining a map view, a list view, and a submission form.
 
--   **Data Fetching (`fetchData`)**: On load, the component queries the `communityFares` collection from Firestore. It then processes this raw data in two ways:
-    1.  **Fare List**: Creates a simple array of all individual fares for the list view.
-    2.  **Rank Consolidation**: Groups all fare documents by their geographic coordinates (`lat`, `lng`). It uses the `consolidateRanks` AI flow to determine the best "canonical" name for each group (e.g., "Bree St" and "Bree Street Rank" become "Bree Street Taxi Rank"). This consolidated data is used to display single, clean markers on the map.
+-   **Data Fetching & Consolidation**:
+    - On load, the component queries the `communityFares` collection from Firestore.
+    - It then groups all fare documents by their geographic coordinates (`lat`, `lng`). It calls the `consolidateRanks` AI flow to determine the best "canonical" name for each group (e.g., "Bree St" and "Bree Street Rank" become "Bree Street Taxi Rank"), preventing duplicate pins on the map.
 -   **Map View**:
     -   Uses the `@react-google-maps/api` library to render the map.
-    -   It displays a custom marker for the user's current location and a separate custom marker for each consolidated taxi rank.
-    -   Clicking a rank marker opens an `InfoWindow` which shows the rank's name, its known routes, and their fares.
+    -   It displays markers for the user's current location and for each consolidated taxi rank. Clicking a rank marker shows its name and known routes.
 -   **List & Submission View**:
-    -   Provides a searchable list of all individual fares, sortable by vote score. Users can upvote or downvote fares.
-    -   Contains a form for submitting new fares. The user must first pin a location on a map (using the `GoogleDropOffMapPicker` component), which records the latitude and longitude.
-    -   The form allows for submitting multiple destinations and fares from a single origin rank at once.
-    -   Upon submission, the `validateFareSubmission` AI flow is called to check for typos and unreasonable fare prices. If the AI suggests changes, a dialog appears asking the user to confirm before proceeding.
+    -   **Submission**: The component contains a form for submitting new fares. The user must first pin a location on a map, which records the latitude and longitude. The form allows for submitting multiple destinations and fares from that single origin.
+    -   **User Voting**: In the fare list, users can upvote or downvote fares to verify their accuracy.
+    -   **User Deletion**: A user can delete a fare they just submitted within a 5-minute window. This is to allow for correcting immediate mistakes.
+    -   **AI Validation**: Upon submission, the `validateFareSubmission` AI flow checks for typos and unreasonable fare prices. If suggestions are found, a dialog appears asking the user to confirm before proceeding.
 
-### Component Deep Dive: Voice Signs (`VoiceSigns.tsx`)
+### Voice Signs (`VoiceSigns.tsx`)
+- **Core Functionality**: This component displays a grid of common taxi hand signs. Tapping a sign plays its associated audio.
+- **Default vs. Custom Audio**:
+  - By default, tapping a sign plays a pre-recorded MP3 file from `/public/audio/`.
+  - Users can press the microphone icon on any sign to record their own voice.
+  - The UI button **pulses red** while recording is active.
+  - After recording, the user can preview and save the new audio.
+  - Once saved, the custom recording is stored locally on the user's device using `IndexedDB`.
+  - The next time the user taps that sign, their custom recording is played instead of the default. The button **pulses green** during playback.
+- **Custom Phrases**: Users can also create entirely new phrases (not tied to a predefined sign) with their own recorded audio, which are also stored in `IndexedDB`.
 
-This component allows users to play audio clips for common taxi hand signals and to record their own custom audio.
-
--   **Predefined Signs**: The component contains a hardcoded list of common signs. Each sign has an associated text, icon image, and default MP3 audio file located in `/public`.
-    -   **List of Signs**: "Short Right", "Short Left", "After Robot", "Circle", "Bridge", "Stop Sign", "Market", "Dankie Driver".
--   **Audio Playback**:
-    -   When a user clicks a sign, the component first checks if a custom recording exists for that sign's ID in `IndexedDB`.
-    -   If a custom recording exists, it's played back from the `Blob` stored in the browser.
-    -   If no custom recording exists, the default audio file from `/public/audio/` is played.
--   **Custom Recordings with IndexedDB**:
-    -   To avoid server costs and keep user data private, all custom audio is stored locally on the user's device using `IndexedDB`. The logic for this is in `src/lib/idb.ts`.
-    -   When a user clicks the microphone icon on a sign, the component uses the browser's `MediaRecorder` API to capture audio.
-    -   Once the recording is stopped, the audio data (as a `Blob`) is saved to `IndexedDB` using the sign's ID as the key (e.g., 'short-right').
-    -   The component also allows users to create entirely new phrases with their own recorded audio, which are also stored in `IndexedDB`.
-
-### Component Deep Dive: Fare Calculator (`FareCalculator.tsx`)
-
--   **State Management (`useState`)**: Manages inputs for `farePerPerson`, `amountPaid`, `numPeople`, and the `totalFare` and `change` results. An `isCalculated` flag controls the UI state, switching between the input form and the results display.
--   **Calculation Logic (`handleCalculate`)**:
+### Fare Calculator (`FareCalculator.tsx`)
+- **State Management**: Manages inputs for `farePerPerson`, `amountPaid`, `numPeople`, and the results. An `isCalculated` flag controls the UI state, switching between the input form and the results display.
+- **Calculation Logic (`handleCalculate`)**:
     1.  **Validation**: Parses inputs and checks for valid positive numbers, showing a toast notification on error.
     2.  **Calculation**: `totalFare = farePerPerson * numPeople`. It then checks if `amountPaid` is sufficient.
     3.  **UI Update**: If successful, it sets `isCalculated` to `true` to show the results card.
     4.  **User Feedback**: It plays a cash register sound effect (`/public/audio/cash.mp3`) and uses `navigator.vibrate` for haptic feedback.
--   **Animations & Effects**: The results card and numbers are animated using `framer-motion` for a smooth, dynamic appearance.
+- **Animations & Effects**: The results card and numbers are animated using `framer-motion` for a smooth, dynamic appearance.
+
+### AI Community Bot (`CommunityBot.tsx`)
+- **Functionality**: A conversational chatbot that answers user questions about the app's features or taxi routes.
+- **Multilingual Support**: The AI is instructed to detect the language of the user's question and respond in the same language. It is an expert in South African languages.
+- **Tool Use**: The bot uses the `searchRanks` Genkit tool to provide real-time information about taxi ranks and routes from the community database.
 
 ## Style Guidelines
-
 - **Typography**: 'Inter' for general text, 'Source Code Pro' for monospaced elements.
 - **UI Elements**: Based on ShadCN UI components, with rounded corners and subtle shadows.
 - **Icons**: From the `lucide-react` library.
 
 ## Color Palette
-
 - **Background (Dark)**: `#111827` (`bg-gray-900`)
 - **Primary (Purple)**:
   - Header: `#581c87` (`bg-purple-800`)

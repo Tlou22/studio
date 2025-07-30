@@ -1,8 +1,7 @@
 
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import type { User } from 'firebase/auth';
+import React, { createContext, useContext, ReactNode } from 'react';
 
 // This is a stub implementation of the AuthContext.
 // All user/admin functionality has been removed.
@@ -10,11 +9,9 @@ import type { User } from 'firebase/auth';
 // in components that still use the useAuth hook.
 
 interface AuthContextType {
-  user: User | null;
+  user: null;
   isAdmin: boolean;
   isLoading: boolean;
-  signInWithGoogle: () => Promise<void>;
-  logOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -24,8 +21,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     user: null,
     isAdmin: false,
     isLoading: false,
-    signInWithGoogle: async () => { console.warn("Auth functionality has been removed.") },
-    logOut: async () => { console.warn("Auth functionality has been removed.") },
   };
 
   return (

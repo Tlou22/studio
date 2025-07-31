@@ -503,8 +503,8 @@ const RankFinder = () => {
 
             <div className="flex justify-end items-center mb-4">
                 <div className="flex items-center gap-1 rounded-md bg-muted p-1">
-                    <Button variant={viewMode === 'map' ? 'secondary' : 'ghost'} size="sm" onClick={() => setViewMode('map')} className="h-8 px-3"><MapIcon className="mr-2 h-4 w-4" />Map View</Button>
                     <Button variant={viewMode === 'list' ? 'secondary' : 'ghost'} size="sm" onClick={() => setViewMode('list')} className="h-8 px-3"><List className="mr-2 h-4 w-4" />List & Submit</Button>
+                    <Button variant={viewMode === 'map' ? 'secondary' : 'ghost'} size="sm" onClick={() => setViewMode('map')} className="h-8 px-3"><MapIcon className="mr-2 h-4 w-4" />Map View</Button>
                 </div>
             </div>
 

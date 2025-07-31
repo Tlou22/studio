@@ -48,8 +48,8 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
   const locationWatcherId = useRef<number | null>(null);
 
   // Lazy-initialize the sound hook to prevent SSR issues
-  const playAlertSoundRef = useRef<(() => void) | null>(null);
   const [play] = useSound('/audio/alert.mp3', { soundEnabled: typeof window !== 'undefined' });
+  const playAlertSoundRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     playAlertSoundRef.current = play;

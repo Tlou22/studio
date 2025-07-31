@@ -117,7 +117,7 @@ const RankFinder = () => {
     const [pinnedLocation, setPinnedLocation] = useState<{ lat: number; lng: number } | null>(null);
     const [isSubmitMapOpen, setIsSubmitMapOpen] = useState(false);
     
-    const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
+    const [viewMode, setViewMode] = useState<'map' | 'list'>('list');
     const [fetchError, setFetchError] = useState<string | null>(null);
     const [myFareIds, setMyFareIds] = useState<string[]>([]);
 

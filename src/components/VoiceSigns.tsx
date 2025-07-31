@@ -409,7 +409,7 @@ const VoiceSigns = () => {
                     <Card
                         key={phrase.id}
                         className={cn(
-                            "bg-card flex flex-col h-32 transition-all",
+                            "bg-primary/10 border-primary/30 flex flex-col h-32 transition-all",
                             isCurrentlyPlaying && "animate-pulse border-green-500 ring-2 ring-green-500 ring-offset-2 ring-offset-background"
                         )}
                     >
@@ -419,7 +419,7 @@ const VoiceSigns = () => {
                         >
                             <p className="font-semibold text-lg">{phrase.text}</p>
                         </CardContent>
-                        <div className="p-2 border-t flex justify-end items-center gap-1">
+                        <div className="p-2 border-t border-primary/20 flex justify-end items-center gap-1">
                            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={() => handleOpenModal(phrase)}><Pencil className="h-4 w-4" /></Button>
                             <AlertDialog>
                                 <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"><Trash2 className="h-5 w-5" /></Button></AlertDialogTrigger>
@@ -459,7 +459,7 @@ const VoiceSigns = () => {
                     </Button>
                 ) : (
                     <>
-                        <Button onClick={startModalRecording} variant="outline" className="bg-primary/80 hover:bg-primary/90 text-primary-foreground"><Mic className="mr-2 h-4 w-4"/>Record</Button>
+                        <Button onClick={startModalRecording} className="bg-primary/80 hover:bg-primary/90"><Mic className="mr-2 h-4 w-4"/>Record</Button>
                         {modalAudio && (
                             <Button onClick={() => playBlob('modal-preview', modalAudio.blob)} variant="ghost" size="icon">
                                 <Play className="h-4 w-4 text-green-500"/>
@@ -487,5 +487,3 @@ const VoiceSigns = () => {
 };
 
 export default VoiceSigns;
-
-    

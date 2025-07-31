@@ -26,6 +26,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription } from "@/components/ui/alert-dialog";
 import { validateFareSubmission, type ValidateFareOutput } from '@/ai/flows/validate-fare-submission-flow';
 import { consolidateRanks } from '@/ai/flows/consolidate-ranks-flow';
+import Link from 'next/link';
 
 const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffMapPicker'), {
     ssr: false,
@@ -463,6 +464,13 @@ const RankFinder = () => {
                                         <TableCell className={cn("text-center font-bold", fare.score > 0 && "text-green-600", fare.score < 0 && "text-red-600")}>{fare.score}</TableCell>
                                         <TableCell className="text-right flex gap-1 justify-end">
                                             {canDelete && <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDeleteFare(fare.id)}><Trash2 className="h-4 w-4"/></Button>}
+                                            {fare.lat && fare.lng && (
+                                              <Button asChild variant="ghost" size="icon" className="h-8 w-8">
+                                                  <Link href={`https://maps.google.com/?q=${fare.lat},${fare.lng}`} target="_blank" rel="noopener noreferrer" title="View on Google Maps">
+                                                      <Route className="h-4 w-4 text-blue-500" />
+                                                  </Link>
+                                              </Button>
+                                            )}
                                             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleVote(fare.id, 'up')}><ThumbsUp className="h-4 w-4 text-green-500"/></Button>
                                             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleVote(fare.id, 'down')}><ThumbsDown className="h-4 w-4 text-red-500"/></Button>
                                         </TableCell>

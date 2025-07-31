@@ -4,10 +4,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { Bus, PersonStanding, Ghost as Monster, Award, ChevronsLeft, ChevronsRight, ChevronsUp, ChevronsDown } from 'lucide-react';
+import { Bus, Ghost as Monster, Award, ChevronsLeft, ChevronsRight, ChevronsUp, ChevronsDown, Apple } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
-// Maze Layout: 1 = wall, 0 = path, 2 = passenger
+// Maze Layout: 1 = wall, 0 = path, 2 = passenger dot
 const MAZE_LAYOUT = [
   [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
   [1, 2, 2, 2, 1, 2, 2, 2, 2, 2, 1, 2, 2, 2, 1],
@@ -23,6 +23,8 @@ const MAZE_LAYOUT = [
 const TILE_SIZE = 40; // in pixels
 const MAZE_WIDTH = MAZE_LAYOUT[0].length;
 const MAZE_HEIGHT = MAZE_LAYOUT.length;
+const FRUIT_SPAWN_THRESHOLD = 10;
+const FRUIT_BONUS = 100;
 
 type Position = { x: number; y: number };
 type GameState = 'playing' | 'won' | 'lost' | 'start';
@@ -37,6 +39,10 @@ const MinibusMaze = () => {
   ]);
   const [board, setBoard] = useState(MAZE_LAYOUT);
   const [score, setScore] = useState(0);
+  const [fruit, setFruit] = useState<Position | null>(null);
+  const [passengersEaten, setPassengersEaten] = useState(0);
+  const [showBonusText, setShowBonusText] = useState(false);
+
 
   const gameLoopRef = useRef<number>();
 
@@ -47,7 +53,30 @@ const MinibusMaze = () => {
     ]);
     setBoard(MAZE_LAYOUT);
     setScore(0);
+    setFruit(null);
+    setPassengersEaten(0);
+    setShowBonusText(false);
     setGameState('playing');
+  }, []);
+
+  const spawnFruit = useCallback(() => {
+    const emptyTiles: Position[] = [];
+    board.forEach((row, y) => {
+        row.forEach((tile, x) => {
+            if(tile === 0) emptyTiles.push({x, y});
+        })
+    });
+    if(emptyTiles.length > 0) {
+        const randomTile = emptyTiles[Math.floor(Math.random() * emptyTiles.length)];
+        setFruit(randomTile);
+    }
+  }, [board]);
+  
+  const handleCollectFruit = useCallback(() => {
+    setScore(s => s + FRUIT_BONUS);
+    setFruit(null);
+    setShowBonusText(true);
+    setTimeout(() => setShowBonusText(false), 1500);
   }, []);
 
   const movePlayer = useCallback((dx: number, dy: number) => {
@@ -63,12 +92,23 @@ const MinibusMaze = () => {
           const newBoard = [...board];
           newBoard[newY][newX] = 0;
           setBoard(newBoard);
+
+          const newPassengersEaten = passengersEaten + 1;
+          setPassengersEaten(newPassengersEaten);
+          if (newPassengersEaten % FRUIT_SPAWN_THRESHOLD === 0 && !fruit) {
+            spawnFruit();
+          }
         }
+        
+        if (fruit && newX === fruit.x && newY === fruit.y) {
+            handleCollectFruit();
+        }
+
         return { x: newX, y: newY };
       }
       return prevPos;
     });
-  }, [board, gameState]);
+  }, [board, gameState, passengersEaten, fruit, spawnFruit, handleCollectFruit]);
 
   const moveMonsters = useCallback(() => {
     setMonstersPos(prevMonsters => {
@@ -177,7 +217,7 @@ const MinibusMaze = () => {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center z-10 text-white"
+          className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center z-20 text-white"
         >
           {gameState === 'start' && (
             <>
@@ -206,6 +246,27 @@ const MinibusMaze = () => {
       )}
     </AnimatePresence>
   );
+  
+  const renderBonusText = () => (
+     <AnimatePresence>
+      {showBonusText && (
+        <motion.div
+            initial={{ opacity: 0, y: 0, scale: 0.5 }}
+            animate={{ opacity: 1, y: -20, scale: 1.1 }}
+            exit={{ opacity: 0, y: -40, scale: 0.5 }}
+            transition={{ duration: 1.5, ease: 'easeOut' }}
+            className="absolute z-10 font-bold text-yellow-300 text-lg"
+            style={{
+                left: playerPos.x * TILE_SIZE,
+                top: playerPos.y * TILE_SIZE,
+                textShadow: '2px 2px 4px rgba(0,0,0,0.8)'
+            }}
+        >
+            BONUS!
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
 
   return (
     <div className="flex flex-col items-center gap-4">
@@ -222,6 +283,7 @@ const MinibusMaze = () => {
         }}
       >
         {renderGameOverlay()}
+        {renderBonusText()}
         {board.map((row, y) =>
           row.map((tile, x) => (
             <div
@@ -236,17 +298,31 @@ const MinibusMaze = () => {
             >
               {tile === 2 && (
                 <div className="flex items-center justify-center h-full">
-                  <PersonStanding className="w-4/6 h-4/6 text-green-400" />
+                    <div className="w-2 h-2 bg-yellow-300 rounded-full" />
                 </div>
               )}
             </div>
           ))
         )}
         
+        {fruit && (
+            <div
+              className="absolute z-5 flex items-center justify-center"
+              style={{
+                left: fruit.x * TILE_SIZE,
+                top: fruit.y * TILE_SIZE,
+                width: TILE_SIZE,
+                height: TILE_SIZE,
+              }}
+            >
+              <Apple className="w-3/4 h-3/4 text-red-500 animate-pulse" />
+            </div>
+        )}
+
         <AnimatePresence>
             <motion.div
                 key="player"
-                className="absolute z-[5]"
+                className="absolute z-10"
                 initial={{ x: playerPos.x * TILE_SIZE, y: playerPos.y * TILE_SIZE }}
                 animate={{ x: playerPos.x * TILE_SIZE, y: playerPos.y * TILE_SIZE }}
                 transition={{ type: 'spring', stiffness: 700, damping: 40 }}
@@ -258,7 +334,7 @@ const MinibusMaze = () => {
         {monstersPos.map((pos, i) => (
             <AnimatePresence key={`monster-${i}`}>
                 <motion.div
-                    className="absolute z-[5]"
+                    className="absolute z-10"
                     initial={{ x: pos.x * TILE_SIZE, y: pos.y * TILE_SIZE }}
                     animate={{ x: pos.x * TILE_SIZE, y: pos.y * TILE_SIZE }}
                     transition={{ duration: 0.3, ease: 'linear' }}

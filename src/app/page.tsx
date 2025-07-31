@@ -3,9 +3,10 @@
 
 import Link from 'next/link';
 import Header from "@/components/Header";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Mic, Calculator, MessageSquare, Users, ArrowRight, Search, Gamepad2, Bot, Route } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Mic, Calculator, MessageSquare, Search, Route, Gamepad2, Bot } from "lucide-react";
 import { motion } from 'framer-motion';
+import { cn } from '@/lib/utils';
 
 export default function Home() {
 
@@ -13,44 +14,51 @@ export default function Home() {
       {
         href: "/voice",
         title: "Voice Signs",
-        description: "Play pre-recorded phrases or use your own custom voice recordings.",
+        description: "Play audio messages for taxi communication",
         icon: <Mic className="w-8 h-8 text-primary" />,
+        color: 'purple'
       },
       {
         href: "/fare",
         title: "Fare Calculator",
-        description: "Calculate total fare and the change owed to the passenger.",
-        icon: <Calculator className="w-8 h-8 text-primary" />,
+        description: "Calculate fares and change for groups",
+        icon: <Calculator className="w-8 h-8 text-accent-green" />,
+        color: 'green'
       },
       {
         href: "/message",
         title: "Display Message",
-        description: "Show a large, high-contrast message.",
+        description: "Show large text messages to drivers",
         icon: <MessageSquare className="w-8 h-8 text-primary" />,
+        color: 'purple'
       },
       {
         href: "/rank-finder",
         title: "Ranks & Fares",
-        description: "Find ranks on a map, browse community fares, and submit your own.",
-        icon: <Search className="w-8 h-8 text-primary" />,
+        description: "Community taxi rank and fare database",
+        icon: <Search className="w-8 h-8 text-accent-green" />,
+        color: 'green'
       },
       {
         href: "/route-planner",
         title: "Route Planner",
         description: "Let the AI plan a multi-hop taxi journey for you.",
         icon: <Route className="w-8 h-8 text-primary" />,
+        color: 'purple'
       },
        {
         href: "/games",
         title: "Games",
         description: "Play classic games like Tic-Tac-Toe, Mancala, and more.",
-        icon: <Gamepad2 className="w-8 h-8 text-primary" />,
+        icon: <Gamepad2 className="w-8 h-8 text-accent-green" />,
+        color: 'green'
       },
       {
         href: "/community-bot",
         title: "AI Community Bot",
         description: "Ask questions about ranks, routes, or how the app works.",
         icon: <Bot className="w-8 h-8 text-primary" />,
+        color: 'purple'
       }
     ];
 
@@ -67,26 +75,16 @@ export default function Home() {
   const itemVariants = {
     hidden: { y: 20, opacity: 0 },
     visible: { y: 0, opacity: 1 },
-    hover: { y: -5, transition: { type: 'spring', stiffness: 300 } },
-  };
-
-  const iconVariants = {
-    hover: {
-        scale: 1.15,
-        rotate: 8,
-        transition: { type: 'spring', stiffness: 400, damping: 10 }
-    }
+    hover: { scale: 1.03, transition: { type: 'spring', stiffness: 300 } },
   };
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <Header />
       <main className="flex-grow p-4 md:p-8">
-        <div className="max-w-5xl mx-auto">
-          <h2 className="text-3xl font-bold text-center mb-2 text-foreground">Welcome to TaxiWav</h2>
-          <p className="text-center text-muted-foreground mb-8">Your friendly taxi communication assistant.</p>
+        <div className="max-w-xl mx-auto">
           <motion.div
-            className="grid grid-cols-1 md:grid-cols-2 gap-6"
+            className="grid grid-cols-2 gap-4"
             variants={containerVariants}
             initial="hidden"
             animate="visible"
@@ -99,22 +97,21 @@ export default function Home() {
                 className="h-full"
               >
                 <Link href={feature.href} className="group rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background h-full block">
-                  <Card className="bg-card h-full border-2 border-border group-hover:border-primary/80 dark:group-hover:border-primary/80 group-hover:bg-card/90 transition-colors duration-300">
+                  <Card className={cn(
+                    "h-full border-2 transition-all duration-300 flex flex-col justify-between",
+                    feature.color === 'purple' ? "bg-primary/10 border-primary/30 hover:border-primary/60" : "bg-accent-green/10 border-accent-green/30 hover:border-accent-green/60"
+                  )}>
                     <CardHeader>
-                      <div className="flex items-start gap-4">
-                        <motion.div variants={iconVariants}>
+                        <div className={cn(
+                            "w-12 h-12 rounded-full flex items-center justify-center mb-4",
+                             feature.color === 'purple' ? "bg-primary/20" : "bg-accent-green/20"
+                        )}>
                             {feature.icon}
-                        </motion.div>
-                        <div className="flex-1">
-                          <CardTitle className="text-primary">{feature.title}</CardTitle>
-                          <CardDescription className="mt-1">{feature.description}</CardDescription>
                         </div>
-                      </div>
+                        <CardTitle className="text-foreground">{feature.title}</CardTitle>
                     </CardHeader>
                     <CardContent>
-                      <div className="flex justify-end text-sm font-medium text-muted-foreground group-hover:text-primary items-center">
-                          Go to {feature.title} <ArrowRight className="w-4 h-4 ml-2 transition-transform group-hover:translate-x-1" />
-                      </div>
+                      <CardDescription>{feature.description}</CardDescription>
                     </CardContent>
                   </Card>
                 </Link>

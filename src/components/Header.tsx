@@ -8,7 +8,7 @@ import { Button } from './ui/button';
 
 const Header = () => {
   return (
-    <header className="bg-background border-b shadow-sm">
+    <header className="bg-transparent">
       <div className="max-w-7xl mx-auto py-4 px-4 sm:px-6 lg:px-8 flex items-center justify-between">
         <Link href="/" className="flex items-center">
             <Image data-ai-hint="logo" src="/assets/logo.png" alt="TaxiWav Logo" width={32} height={32} />

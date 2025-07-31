@@ -423,7 +423,7 @@ const RankFinder = () => {
                           </Dialog>
                           {pinnedLocation && <p className="text-sm text-muted-foreground">Pinned at: {pinnedLocation.lat.toFixed(4)}, {pinnedLocation.lng.toFixed(4)}</p>}
                         </div>
-                        <Button type="submit" disabled={isSubmitting} className="bg-primary/80 hover:bg-primary/90">{isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />} Submit Fare(s)</Button>
+                        <Button type="submit" disabled={isSubmitting} className="bg-accent-green/80 hover:bg-accent-green/90 text-white">{isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />} Submit Fare(s)</Button>
                       </fieldset>
                     </form>
                   </Form>
@@ -441,9 +441,9 @@ const RankFinder = () => {
                     </div>
                     <div className="rounded-lg border bg-background">
                         <Table>
-                            <TableHeader><TableRow><TableHead>Route</TableHead><TableHead>Rank Name</TableHead><TableHead className="text-right">Fare</TableHead><TableHead className="text-center">Votes</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
+                            <TableHeader><TableRow><TableHead>Route</TableHead><TableHead>Rank Name</TableHead><TableHead className="text-right">Fare</TableHead><TableHead className="text-center">Votes</TableHead><TableHead>Directions</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
                             <TableBody>
-                                {filteredFares.length === 0 ? <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground h-24">No fares found.</TableCell></TableRow> : filteredFares.map(fare => {
+                                {filteredFares.length === 0 ? <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground h-24">No fares found.</TableCell></TableRow> : filteredFares.map(fare => {
                                     const isOwner = myFareIds.includes(fare.id);
                                     const canDelete = isOwner && fare.createdAt?.toDate && (Date.now() - fare.createdAt.toDate().getTime()) < 5 * 60 * 1000;
                                     return (
@@ -462,15 +462,18 @@ const RankFinder = () => {
                                         <TableCell className="text-muted-foreground">{fare.notes || '–'}</TableCell>
                                         <TableCell className="text-right font-mono">{currencySymbol}{Number(fare.fare || 0).toFixed(2)}</TableCell>
                                         <TableCell className={cn("text-center font-bold", fare.score > 0 && "text-green-600", fare.score < 0 && "text-red-600")}>{fare.score}</TableCell>
-                                        <TableCell className="text-right flex gap-1 justify-end">
-                                            {canDelete && <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDeleteFare(fare.id)}><Trash2 className="h-4 w-4"/></Button>}
-                                            {fare.lat && fare.lng && (
-                                              <Button asChild variant="ghost" size="icon" className="h-8 w-8">
-                                                  <Link href={`https://maps.google.com/?q=${fare.lat},${fare.lng}`} target="_blank" rel="noopener noreferrer" title="View on Google Maps">
-                                                      <Route className="h-4 w-4 text-blue-500" />
+                                        <TableCell>
+                                          {fare.lat && fare.lng && (
+                                              <Button asChild variant="outline" size="sm">
+                                                  <Link href={`https://maps.google.com/?q=${fare.lat},${fare.lng}`} target="_blank" rel="noopener noreferrer">
+                                                      <Route className="mr-2 h-4 w-4" />
+                                                      View
                                                   </Link>
                                               </Button>
-                                            )}
+                                          )}
+                                        </TableCell>
+                                        <TableCell className="text-right flex gap-1 justify-end">
+                                            {canDelete && <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDeleteFare(fare.id)}><Trash2 className="h-4 w-4"/></Button>}
                                             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleVote(fare.id, 'up')}><ThumbsUp className="h-4 w-4 text-green-500"/></Button>
                                             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleVote(fare.id, 'down')}><ThumbsDown className="h-4 w-4 text-red-500"/></Button>
                                         </TableCell>

@@ -348,17 +348,17 @@ const VoiceSigns = () => {
                 key={phrase.id}
                 className={cn(
                     "relative transition-all duration-300 group",
-                    hasCustom && !isPending && "bg-teal-900/50 border-teal-500/50",
+                    hasCustom && !isPending && "bg-accent-green/20 border-accent-green/50",
                     isCurrentlyRecording && "animate-pulse border-red-500 ring-2 ring-red-500 ring-offset-2 ring-offset-background",
                     isCurrentlyPlaying && "animate-pulse border-green-500 ring-2 ring-green-500 ring-offset-2 ring-offset-background",
-                    isPending && "border-purple-500"
+                    isPending && "border-primary/50"
                 )}
                 >
                 <CardContent className="p-4 flex flex-col items-center justify-center h-32 gap-3 text-center">
                     {!isPending ? (
                         <>
                             <div className="flex-grow flex flex-col items-center justify-center gap-2 cursor-pointer w-full" onClick={() => playPredefinedSound(phrase.id, phrase.audioSrc)}>
-                                <Image src={phrase.iconSrc} alt={phrase.text} width={32} height={32} className="h-8 w-8" />
+                                <Image data-ai-hint="sign language" src={phrase.iconSrc} alt={phrase.text} width={32} height={32} className="h-8 w-8" />
                                 <p className="font-semibold">{phrase.text}</p>
                             </div>
                             <div className="absolute bottom-2 right-2 flex items-center gap-1">
@@ -372,7 +372,7 @@ const VoiceSigns = () => {
                                         <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"><Trash2 className="h-5 w-5" /></Button></AlertDialogTrigger>
                                         <AlertDialogContent>
                                             <AlertDialogHeader><AlertDialogTitle>Delete this recording?</AlertDialogTitle><AlertDialogDescription>This will permanently delete your custom recording for "{phrase.text}". The default AI voice will be used instead.</AlertDialogDescription></AlertDialogHeader>
-                                            <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction className="bg-destructive" onClick={() => deletePredefinedRecording(phrase.id)}>Delete</AlertDialogAction></AlertDialogFooter>
+                                            <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction className="bg-destructive hover:bg-destructive/90" onClick={() => deletePredefinedRecording(phrase.id)}>Delete</AlertDialogAction></AlertDialogFooter>
                                         </AlertDialogContent>
                                     </AlertDialog>
                                 )}
@@ -400,7 +400,7 @@ const VoiceSigns = () => {
       <div className="space-y-4">
         <div className="flex justify-between items-center">
             <h3 className="text-xl font-semibold">My Custom Phrases</h3>
-            <Button onClick={() => handleOpenModal(null)}><PlusCircle className="mr-2 h-4 w-4"/> Add Phrase</Button>
+            <Button onClick={() => handleOpenModal(null)} className="bg-primary/80 hover:bg-primary/90"><PlusCircle className="mr-2 h-4 w-4"/> Add Phrase</Button>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {userPhrases.map((phrase) => {
@@ -459,7 +459,7 @@ const VoiceSigns = () => {
                     </Button>
                 ) : (
                     <>
-                        <Button onClick={startModalRecording} variant="outline"><Mic className="mr-2 h-4 w-4"/>Record</Button>
+                        <Button onClick={startModalRecording} variant="outline" className="bg-primary/80 hover:bg-primary/90 text-primary-foreground"><Mic className="mr-2 h-4 w-4"/>Record</Button>
                         {modalAudio && (
                             <Button onClick={() => playBlob('modal-preview', modalAudio.blob)} variant="ghost" size="icon">
                                 <Play className="h-4 w-4 text-green-500"/>
@@ -478,7 +478,7 @@ const VoiceSigns = () => {
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setIsModalOpen(false)}>Cancel</Button>
-            <Button onClick={handleSaveCustomPhrase}>Save changes</Button>
+            <Button onClick={handleSaveCustomPhrase} className="bg-accent-green/80 hover:bg-accent-green/90 text-white">Save changes</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -487,3 +487,5 @@ const VoiceSigns = () => {
 };
 
 export default VoiceSigns;
+
+    

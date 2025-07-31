@@ -37,14 +37,14 @@ import * as idb from '@/lib/idb';
 
 
 const phrases = [
-  { id: "short-right", text: "Short Right", iconSrc: "/assets/short_right.png", audioSrc: "/audio/short_right.mp3" },
-  { id: "short-left", text: "Short Left", iconSrc: "/assets/short_left.png", audioSrc: "/audio/short_left.mp3" },
-  { id: "after-robot", text: "After Robot", iconSrc: "/assets/after_robot.png", audioSrc: "/audio/after_robot.mp3" },
-  { id: "circle", text: "Circle", iconSrc: "/assets/circle.png", audioSrc: "/audio/circle.mp3" },
-  { id: "bridge", text: "Bridge", iconSrc: "/assets/bridge.png", audioSrc: "/audio/bridge.mp3" },
-  { id: "stop-sign", text: "Stop Sign", iconSrc: "/assets/stop_sign.png", audioSrc: "/audio/stop_sign.mp3" },
-  { id: "market", text: "Market", iconSrc: "/assets/market.png", audioSrc: "/audio/market.mp3" },
-  { id: "dankie-driver", text: "Dankie Driver", iconSrc: "/assets/Dankie_driver.png", audioSrc: "/audio/dankie_driver.mp3" },
+  { id: "short-right", text: "Short Right", iconSrc: "/assets/short_right.png", audioSrc: "/audio/short_right.mp3", color: "purple" },
+  { id: "short-left", text: "Short Left", iconSrc: "/assets/short_left.png", audioSrc: "/audio/short_left.mp3", color: "green" },
+  { id: "after-robot", text: "After Robot", iconSrc: "/assets/after_robot.png", audioSrc: "/audio/after_robot.mp3", color: "purple" },
+  { id: "circle", text: "Circle", iconSrc: "/assets/circle.png", audioSrc: "/audio/circle.mp3", color: "green" },
+  { id: "bridge", text: "Bridge", iconSrc: "/assets/bridge.png", audioSrc: "/audio/bridge.mp3", color: "purple" },
+  { id: "stop-sign", text: "Stop Sign", iconSrc: "/assets/stop_sign.png", audioSrc: "/audio/stop_sign.mp3", color: "green" },
+  { id: "market", text: "Market", iconSrc: "/assets/market.png", audioSrc: "/audio/market.mp3", color: "purple" },
+  { id: "dankie-driver", text: "Dankie Driver", iconSrc: "/assets/Dankie_driver.png", audioSrc: "/audio/dankie_driver.mp3", color: "green" },
 ];
 
 const VoiceSigns = () => {
@@ -347,11 +347,12 @@ const VoiceSigns = () => {
                 <Card
                 key={phrase.id}
                 className={cn(
-                    "relative transition-all duration-300 group",
-                    hasCustom && !isPending && "bg-accent-green/20 border-accent-green/50",
+                    "relative transition-all duration-300 group border-2",
                     isCurrentlyRecording && "animate-pulse border-red-500 ring-2 ring-red-500 ring-offset-2 ring-offset-background",
                     isCurrentlyPlaying && "animate-pulse border-green-500 ring-2 ring-green-500 ring-offset-2 ring-offset-background",
-                    isPending && "border-primary/50"
+                    isPending && "border-primary/50",
+                    hasCustom ? "bg-accent-green/10 border-accent-green/30 hover:border-accent-green/60" : 
+                    phrase.color === 'purple' ? "bg-primary/10 border-primary/30 hover:border-primary/60" : "bg-accent-green/10 border-accent-green/30 hover:border-accent-green/60"
                 )}
                 >
                 <CardContent className="p-4 flex flex-col items-center justify-center h-32 gap-3 text-center">
@@ -409,8 +410,9 @@ const VoiceSigns = () => {
                     <Card
                         key={phrase.id}
                         className={cn(
-                            "bg-primary/10 border-primary/30 flex flex-col h-32 transition-all",
-                            isCurrentlyPlaying && "animate-pulse border-green-500 ring-2 ring-green-500 ring-offset-2 ring-offset-background"
+                            "flex flex-col h-32 transition-all border-2",
+                            isCurrentlyPlaying && "animate-pulse border-green-500 ring-2 ring-green-500 ring-offset-2 ring-offset-background",
+                            "bg-primary/10 border-primary/30 hover:border-primary/60"
                         )}
                     >
                         <CardContent 

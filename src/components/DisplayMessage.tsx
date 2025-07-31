@@ -362,7 +362,7 @@ function DisplayMessageContent() {
                     <h3 className="text-xl font-semibold">My Saved Phrases</h3>
                     <div className="flex gap-2">
                         <Button variant="outline" onClick={toggleSelectionMode}>{isSelectionMode ? 'Cancel' : 'Manage'}</Button>
-                        <Button onClick={() => handleOpenPhraseModal(null)}><PlusCircle className="mr-2 h-4 w-4"/> Add Phrase</Button>
+                        <Button onClick={() => handleOpenPhraseModal(null)} className="bg-primary/80 hover:bg-primary/90"><PlusCircle className="mr-2 h-4 w-4"/> Add Phrase</Button>
                     </div>
                 </div>
 
@@ -452,7 +452,7 @@ function DisplayMessageContent() {
                             </Select>
                         </div>
                     </div>
-                    <DialogFooter><Button variant="ghost" onClick={() => setIsPhraseModalOpen(false)}>Cancel</Button><Button onClick={handleSavePhrase}>Save Phrase</Button></DialogFooter>
+                    <DialogFooter><Button variant="ghost" onClick={() => setIsPhraseModalOpen(false)}>Cancel</Button><Button onClick={handleSavePhrase} className="bg-accent-green/80 hover:bg-accent-green/90 text-white">Save Phrase</Button></DialogFooter>
                 </DialogContent>
             </Dialog>
             <Dialog open={isCategoryModalOpen} onOpenChange={setIsCategoryModalOpen}>

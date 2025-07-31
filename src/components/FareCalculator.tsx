@@ -204,7 +204,7 @@ const FareCalculator = () => {
                     Calculate Fare
                 </Button>
             ) : (
-                <Button onClick={handleNextCalculation} size="lg" className="w-full">
+                <Button onClick={handleNextCalculation} size="lg" className="w-full bg-primary/80 hover:bg-primary/90">
                     <RefreshCcw className="mr-2 h-4 w-4" />
                     Next Calculation
                 </Button>

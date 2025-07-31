@@ -117,7 +117,7 @@ const RankFinder = () => {
     const [pinnedLocation, setPinnedLocation] = useState<{ lat: number; lng: number } | null>(null);
     const [isSubmitMapOpen, setIsSubmitMapOpen] = useState(false);
     
-    const [viewMode, setViewMode] = useState<'map' | 'list'>('list');
+    const [viewMode, setViewMode] = useState<'list' | 'map'>('list');
     const [fetchError, setFetchError] = useState<string | null>(null);
     const [myFareIds, setMyFareIds] = useState<string[]>([]);
 
@@ -389,7 +389,7 @@ const RankFinder = () => {
 
     const renderListView = () => (
         <div className="space-y-4">
-             <Card>
+             <Card className="bg-primary/10 border-primary/30">
                 <CardHeader>
                   <CardTitle>Submit New Fares</CardTitle>
                   <CardDescription>Help the community by adding fares. Add multiple destinations for the same origin rank.</CardDescription>
@@ -404,7 +404,7 @@ const RankFinder = () => {
                         <div className="space-y-2">
                           <FormLabel>Routes from this Rank</FormLabel>
                           {fields.map((field, index) => (
-                            <div key={field.id} className="flex items-end gap-2 p-4 border rounded-md relative">
+                            <div key={field.id} className="flex items-end gap-2 p-4 border rounded-md relative bg-background/50">
                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-grow">
                                     <FormField control={form.control} name={`routes.${index}.to`} render={({ field }) => (<FormItem><FormLabel>Destination</FormLabel><FormControl><Input placeholder="e.g., Sandton" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                     <FormField control={form.control} name={`routes.${index}.fare`} render={({ field }) => (<FormItem><FormLabel>Fare Price ({currencySymbol})</FormLabel><FormControl><Input type="number" step="0.01" placeholder="e.g., 52.00" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>)} />
@@ -422,54 +422,58 @@ const RankFinder = () => {
                           </Dialog>
                           {pinnedLocation && <p className="text-sm text-muted-foreground">Pinned at: {pinnedLocation.lat.toFixed(4)}, {pinnedLocation.lng.toFixed(4)}</p>}
                         </div>
-                        <Button type="submit" disabled={isSubmitting} className="bg-accent-green/80 hover:bg-accent-green/90 text-white">{isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />} Submit Fare(s)</Button>
+                        <Button type="submit" disabled={isSubmitting} className="bg-primary/80 hover:bg-primary/90">{isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />} Submit Fare(s)</Button>
                       </fieldset>
                     </form>
                   </Form>
                 </CardContent>
             </Card>
-            <Separator />
-            <div className="space-y-4">
-                <h3 className="text-xl font-semibold">Community Fare List</h3>
-                 <div className="relative w-full sm:max-w-xs">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input placeholder="Search fares..." value={listSearchTerm} onChange={(e) => setListSearchTerm(e.target.value)} className="pl-10"/>
-                </div>
-                <div className="rounded-lg border">
-                    <Table>
-                        <TableHeader><TableRow><TableHead>Route</TableHead><TableHead>Rank Name</TableHead><TableHead className="text-right">Fare</TableHead><TableHead className="text-center">Votes</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
-                        <TableBody>
-                            {filteredFares.length === 0 ? <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground h-24">No fares found.</TableCell></TableRow> : filteredFares.map(fare => {
-                                const isOwner = myFareIds.includes(fare.id);
-                                const canDelete = isOwner && fare.createdAt?.toDate && (Date.now() - fare.createdAt.toDate().getTime()) < 5 * 60 * 1000;
-                                return (
-                                <TableRow key={fare.id}>
-                                    <TableCell>
-                                      <div className="font-medium">{fare.from} <ArrowRight className="inline h-4 w-4 text-primary"/> {fare.to}</div>
-                                      {fare.distance !== undefined && listSearchTerm && (
-                                          <div className="text-xs text-muted-foreground">
-                                              {fare.distance < 1000
-                                                  ? `${fare.distance.toFixed(0)} m`
-                                                  : `${(fare.distance / 1000).toFixed(1)} km`
-                                              } away
-                                          </div>
-                                      )}
-                                    </TableCell>
-                                    <TableCell className="text-muted-foreground">{fare.notes || '–'}</TableCell>
-                                    <TableCell className="text-right font-mono">{currencySymbol}{Number(fare.fare || 0).toFixed(2)}</TableCell>
-                                    <TableCell className={cn("text-center font-bold", fare.score > 0 && "text-green-600", fare.score < 0 && "text-red-600")}>{fare.score}</TableCell>
-                                    <TableCell className="text-right flex gap-1 justify-end">
-                                        {canDelete && <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDeleteFare(fare.id)}><Trash2 className="h-4 w-4"/></Button>}
-                                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleVote(fare.id, 'up')}><ThumbsUp className="h-4 w-4 text-green-500"/></Button>
-                                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleVote(fare.id, 'down')}><ThumbsDown className="h-4 w-4 text-red-500"/></Button>
-                                    </TableCell>
-                                </TableRow>
-                                )
-                            })}
-                        </TableBody>
-                    </Table>
-                </div>
-            </div>
+            
+            <Card className="bg-accent-green/10 border-accent-green/30">
+                <CardHeader>
+                    <CardTitle>Community Fare List</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <div className="relative w-full sm:max-w-xs">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input placeholder="Search fares..." value={listSearchTerm} onChange={(e) => setListSearchTerm(e.target.value)} className="pl-10"/>
+                    </div>
+                    <div className="rounded-lg border bg-background">
+                        <Table>
+                            <TableHeader><TableRow><TableHead>Route</TableHead><TableHead>Rank Name</TableHead><TableHead className="text-right">Fare</TableHead><TableHead className="text-center">Votes</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
+                            <TableBody>
+                                {filteredFares.length === 0 ? <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground h-24">No fares found.</TableCell></TableRow> : filteredFares.map(fare => {
+                                    const isOwner = myFareIds.includes(fare.id);
+                                    const canDelete = isOwner && fare.createdAt?.toDate && (Date.now() - fare.createdAt.toDate().getTime()) < 5 * 60 * 1000;
+                                    return (
+                                    <TableRow key={fare.id}>
+                                        <TableCell>
+                                          <div className="font-medium">{fare.from} <ArrowRight className="inline h-4 w-4 text-primary"/> {fare.to}</div>
+                                          {fare.distance !== undefined && listSearchTerm && (
+                                              <div className="text-xs text-muted-foreground">
+                                                  {fare.distance < 1000
+                                                      ? `${fare.distance.toFixed(0)} m`
+                                                      : `${(fare.distance / 1000).toFixed(1)} km`
+                                                  } away
+                                              </div>
+                                          )}
+                                        </TableCell>
+                                        <TableCell className="text-muted-foreground">{fare.notes || '–'}</TableCell>
+                                        <TableCell className="text-right font-mono">{currencySymbol}{Number(fare.fare || 0).toFixed(2)}</TableCell>
+                                        <TableCell className={cn("text-center font-bold", fare.score > 0 && "text-green-600", fare.score < 0 && "text-red-600")}>{fare.score}</TableCell>
+                                        <TableCell className="text-right flex gap-1 justify-end">
+                                            {canDelete && <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDeleteFare(fare.id)}><Trash2 className="h-4 w-4"/></Button>}
+                                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleVote(fare.id, 'up')}><ThumbsUp className="h-4 w-4 text-green-500"/></Button>
+                                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleVote(fare.id, 'down')}><ThumbsDown className="h-4 w-4 text-red-500"/></Button>
+                                        </TableCell>
+                                    </TableRow>
+                                    )
+                                })}
+                            </TableBody>
+                        </Table>
+                    </div>
+                </CardContent>
+            </Card>
         </div>
     );
     

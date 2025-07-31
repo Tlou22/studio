@@ -1,8 +1,9 @@
+
 import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import Header from "@/components/Header";
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Gamepad2, Puzzle } from "lucide-react";
+import { ArrowLeft, Gamepad2, Puzzle, Ghost } from "lucide-react";
 import { cn } from '@/lib/utils';
 
 
@@ -40,6 +41,12 @@ export default function GamesPage() {
             description: "Slide tiles to solve a numbered or image-based puzzle.",
             icon: <Puzzle className="w-10 h-10 text-primary" />
         },
+        {
+            href: "/games/minibus-maze",
+            title: "Minibus Maze",
+            description: "Pick up passengers and avoid the monsters in this arcade classic.",
+            icon: <Ghost className="w-10 h-10 text-primary" />
+        }
     ];
 
   return (

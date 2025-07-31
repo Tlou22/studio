@@ -204,7 +204,7 @@ const FareCalculator = () => {
                     Calculate Fare
                 </Button>
             ) : (
-                <Button onClick={handleNextCalculation} size="lg" className="w-full bg-purple-600 hover:bg-purple-700">
+                <Button onClick={handleNextCalculation} size="lg" className="w-full bg-primary hover:bg-primary/90">
                     <RefreshCcw className="mr-2 h-4 w-4" />
                     Next Calculation
                 </Button>
@@ -219,19 +219,19 @@ const FareCalculator = () => {
                   transition={{ duration: 0.3 }}
                   className="flex-grow space-y-3"
                 >
-                  <Card className="bg-gray-800 border-purple-500/50 h-full">
+                  <Card className="bg-card/80 dark:bg-card/50 backdrop-blur-sm border-primary/30 h-full">
                     <CardContent className="p-4 space-y-3">
                       <div className="flex justify-between items-center text-lg">
-                        <span className="font-medium text-gray-300">Total Fare:</span>
-                        <motion.span className="font-bold text-xl text-purple-400 tabular-nums">
+                        <span className="font-medium text-muted-foreground">Total Fare:</span>
+                        <motion.span className="font-bold text-xl text-primary tabular-nums">
                             {displayTotal}
                         </motion.span>
                       </div>
                       
                       {change !== null && (
-                        <div className="flex justify-between items-center text-lg border-t border-gray-700 pt-3">
-                          <span className="font-medium text-gray-300">Change Owed:</span>
-                           <motion.span className="font-bold text-xl text-green-400 tabular-nums">
+                        <div className="flex justify-between items-center text-lg border-t border-border pt-3">
+                          <span className="font-medium text-muted-foreground">Change Owed:</span>
+                           <motion.span className="font-bold text-xl text-green-500 dark:text-green-400 tabular-nums">
                             {displayChange}
                            </motion.span>
                         </div>

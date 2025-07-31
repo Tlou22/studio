@@ -422,7 +422,7 @@ const RankFinder = () => {
                           </Dialog>
                           {pinnedLocation && <p className="text-sm text-muted-foreground">Pinned at: {pinnedLocation.lat.toFixed(4)}, {pinnedLocation.lng.toFixed(4)}</p>}
                         </div>
-                        <Button type="submit" disabled={isSubmitting}>{isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />} Submit Fare(s)</Button>
+                        <Button type="submit" disabled={isSubmitting} className="bg-accent-green/80 hover:bg-accent-green/90 text-white">{isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />} Submit Fare(s)</Button>
                       </fieldset>
                     </form>
                   </Form>

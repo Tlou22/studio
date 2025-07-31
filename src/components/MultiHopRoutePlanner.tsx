@@ -367,7 +367,7 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
             </div>
         )}
         
-        <Button onClick={onSubmit} disabled={isFormDisabled} className="w-full md:w-auto">
+        <Button onClick={onSubmit} disabled={isFormDisabled} className="w-full md:w-auto bg-primary/80 hover:bg-primary/90">
           {isPlanning ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, Suspense, useCallback, useMemo } from 'react';
@@ -332,7 +333,7 @@ function DisplayMessageContent() {
                 <CardContent className="space-y-4">
                     <Textarea placeholder="Type an address or message here..." value={message} onChange={(e) => setMessage(e.target.value)} className="min-h-[100px] text-lg" />
                     <div className="flex flex-wrap gap-2">{commonEmojis.map(emoji => (<Button key={emoji} variant="outline" size="icon" className="text-2xl" onClick={() => setMessage(p => p + emoji)}>{emoji}</Button>))}</div>
-                    <Button onClick={handleDisplay} disabled={!message.trim()}>Display on Screen</Button>
+                    <Button onClick={handleDisplay} disabled={!message.trim()} className="bg-primary/80 hover:bg-primary/90">Display on Screen</Button>
                 </CardContent>
             </Card>
 

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useCallback } from 'react';
@@ -224,7 +225,7 @@ const TicTacToe = () => {
             </div>
 
             <div className="flex gap-4 mt-4">
-                 <Button onClick={() => resetGame(false)} disabled={!winner && isCpuThinking}>
+                 <Button onClick={() => resetGame(false)} disabled={!winner && isCpuThinking} className="bg-primary/80 hover:bg-primary/90">
                     <RotateCw className="mr-2"/> {winner ? "Play Again" : "New Game"}
                 </Button>
                  <Button onClick={() => resetGame(true)} variant="outline">

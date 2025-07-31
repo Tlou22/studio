@@ -200,11 +200,11 @@ const FareCalculator = () => {
         {/* Right Column: Actions & Results */}
         <div className="flex flex-col space-y-4">
             {!isCalculated ? (
-                <Button onClick={handleCalculate} size="lg" className="w-full bg-green-600 hover:bg-green-700">
+                <Button onClick={handleCalculate} size="lg" className="w-full bg-accent-green/80 hover:bg-accent-green/90 text-white">
                     Calculate Fare
                 </Button>
             ) : (
-                <Button onClick={handleNextCalculation} size="lg" className="w-full bg-primary hover:bg-primary/90">
+                <Button onClick={handleNextCalculation} size="lg" className="w-full">
                     <RefreshCcw className="mr-2 h-4 w-4" />
                     Next Calculation
                 </Button>

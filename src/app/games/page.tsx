@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import Header from "@/components/Header";
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Gamepad2, Puzzle, Ghost } from "lucide-react";
+import { ArrowLeft, Gamepad2, Puzzle } from "lucide-react";
 import { cn } from '@/lib/utils';
 import { motion } from 'framer-motion';
 
@@ -47,13 +47,6 @@ export default function GamesPage() {
             icon: <Puzzle className="w-8 h-8 text-primary" />,
             color: 'purple',
         },
-        {
-            href: "/games/minibus-maze",
-            title: "Minibus Maze",
-            description: "Pick up passengers and avoid the monsters in this arcade classic.",
-            icon: <Ghost className="w-8 h-8 text-accent-green" />,
-            color: 'green',
-        }
     ];
     
   const containerVariants = {

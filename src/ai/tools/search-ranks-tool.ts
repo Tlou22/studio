@@ -1,14 +1,13 @@
 
 /**
  * @fileOverview A Genkit tool for searching taxi ranks.
- * This file is now structured to export an async function that returns the tool,
- * complying with Next.js server action module requirements.
+ * This file is now structured to export the tool directly.
  */
 
 import { ai } from '@/ai/genkit';
 import { db } from '@/lib/firebase';
 import { getDistance } from '@/lib/utils';
-import { collection, getDocs, doc, getDoc } from 'firebase/firestore';
+import { collection, getDocs } from 'firebase/firestore';
 import { z } from 'zod';
 
 // Define the schema for the rank search tool
@@ -19,9 +18,8 @@ const searchRanksSchema = z.object({
   radiusInKm: z.number().optional().describe("The search radius in kilometers for location-based searches."),
 });
 
-// This is now an async function that creates and returns the tool.
-export async function getSearchRanksTool() {
-  return ai.defineTool(
+// The tool is now defined as a constant at the top level.
+export const searchRanksTool = ai.defineTool(
     {
       name: 'searchRanks',
       description: 'Search for taxi ranks by name or location to answer questions about routes and availability. Can also search for ranks within a specific radius of a given lat/lng coordinate.',
@@ -98,4 +96,3 @@ export async function getSearchRanksTool() {
       return results.map(({ name, routes, distanceKm }) => ({ name, routes, distanceKm }));
     }
   );
-}

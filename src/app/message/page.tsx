@@ -1,9 +1,22 @@
+
+"use client";
+
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import Header from "@/components/Header";
 import DisplayMessage from "@/components/DisplayMessage";
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, MessageSquare } from "lucide-react";
+
+// A small wrapper to use Suspense for the DisplayMessage component
+function DisplayMessageWrapper() {
+  return (
+    <Suspense fallback={<div>Loading message...</div>}>
+      <DisplayMessage />
+    </Suspense>
+  );
+}
 
 export default function MessagePage() {
   return (
@@ -20,10 +33,10 @@ export default function MessagePage() {
           <Card className="bg-card">
             <CardHeader>
               <CardTitle className="text-primary flex items-center"><MessageSquare className="w-6 h-6 mr-2" />Display Message</CardTitle>
-              <CardDescription>Show a large, high-contrast message.</CardDescription>
+              <CardDescription>Show a large, high-contrast message to the driver. The list below shows common phrases you can display.</CardDescription>
             </CardHeader>
             <CardContent>
-              <DisplayMessage />
+              <DisplayMessageWrapper />
             </CardContent>
           </Card>
         </div>

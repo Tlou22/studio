@@ -6,11 +6,14 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from './ui/button';
 import { cn } from '@/lib/utils';
 import { Award, Cpu, RefreshCw, User } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
 
 type Player = 'player' | 'ai';
-const GRID_SIZE = 4; // Number of dots, creates a 3x3 grid of boxes
 
 const DotsAndBoxes = () => {
+  const [gridSize, setGridSize] = useState(3);
+  const [playerWins, setPlayerWins] = useState(0);
+
   const [horizontalLines, setHorizontalLines] = useState<boolean[][]>([]);
   const [verticalLines, setVerticalLines] = useState<boolean[][]>([]);
   const [boxes, setBoxes] = useState<(Player | null)[][]>([]);
@@ -20,32 +23,50 @@ const DotsAndBoxes = () => {
   const [isAiThinking, setIsAiThinking] = useState(false);
   const [gameOver, setGameOver] = useState(false);
   const [winner, setWinner] = useState<Player | 'draw' | null>(null);
+  
+  const { toast } = useToast();
+  const handleLineClickRef = useRef<(type: 'h' | 'v', row: number, col: number) => void>();
+
+  useEffect(() => {
+    try {
+      const wins = localStorage.getItem('dotsAndBoxesWins');
+      const winsCount = wins ? parseInt(wins, 10) : 0;
+      setPlayerWins(winsCount);
+      
+      if (winsCount >= 6) setGridSize(6);
+      else if (winsCount >= 4) setGridSize(5);
+      else if (winsCount >= 2) setGridSize(4);
+      else setGridSize(3);
+
+    } catch (e) {
+      console.error("Could not load wins from localStorage.");
+    }
+  }, []);
 
   const resetGame = useCallback(() => {
-    setHorizontalLines(Array(GRID_SIZE - 1).fill(0).map(() => Array(GRID_SIZE).fill(false)));
-    setVerticalLines(Array(GRID_SIZE).fill(0).map(() => Array(GRID_SIZE - 1).fill(false)));
-    setBoxes(Array(GRID_SIZE - 1).fill(0).map(() => Array(GRID_SIZE - 1).fill(null)));
+    const size = gridSize;
+    setHorizontalLines(Array(size).fill(0).map(() => Array(size - 1).fill(false)));
+    setVerticalLines(Array(size - 1).fill(0).map(() => Array(size).fill(false)));
+    setBoxes(Array(size - 1).fill(0).map(() => Array(size - 1).fill(null)));
     setScores({ player: 0, ai: 0 });
     setCurrentPlayer('player');
     setGameOver(false);
     setWinner(null);
     setIsAiThinking(false);
-  }, []);
+  }, [gridSize]);
 
   useEffect(() => {
     resetGame();
   }, [resetGame]);
   
-  const handleLineClickRef = useRef<(type: 'h' | 'v', row: number, col: number) => void>();
-
-  const checkForCompletedBox = useCallback((r: number, c: number, hLines: boolean[][], vLines: boolean[][], currentBoxes: (Player|null)[][], player: Player) => {
+  const checkForCompletedBox = useCallback((type: 'h' | 'v', r: number, c: number, hLines: boolean[][], vLines: boolean[][], currentBoxes: (Player|null)[][], player: Player) => {
     let newBoxesCompleted = 0;
     const newBoxOwners = currentBoxes.map(row => [...row]);
 
     const checkSquare = (row: number, col: number) => {
       if (
         row >= 0 && col >= 0 &&
-        row < GRID_SIZE - 1 && col < GRID_SIZE - 1 &&
+        row < gridSize - 1 && col < gridSize - 1 &&
         hLines[row][col] && hLines[row + 1][col] &&
         vLines[row][col] && vLines[row][col + 1] &&
         !newBoxOwners[row][col]
@@ -54,26 +75,21 @@ const DotsAndBoxes = () => {
         newBoxesCompleted++;
       }
     };
-
-    // A line can complete at most two boxes.
-    // Check the box(es) adjacent to the line that was just clicked.
-    if (c < GRID_SIZE -1) { // Horizontal line check
-        if (r > 0) checkSquare(r - 1, c); // Box above
-        if (r < GRID_SIZE -1) checkSquare(r, c); // Box below
-    } 
-    if (r < GRID_SIZE -1) { // Vertical line check
-      if (c > 0) checkSquare(r, c - 1); // Box to the left
-      if (c < GRID_SIZE -1) checkSquare(r, c); // Box to the right
+    
+    if (type === 'h') {
+        if (r > 0) checkSquare(r - 1, c);
+        if (r < gridSize - 1) checkSquare(r, c);
+    } else { // 'v'
+        if (c > 0) checkSquare(r, c - 1);
+        if (c < gridSize - 1) checkSquare(r, c);
     }
-
-
+    
     return { newBoxesCompleted, newBoxOwners };
-  }, []);
+  }, [gridSize]);
   
   const aiTurn = useCallback((hLines: boolean[][], vLines: boolean[][], currentBoxes: (Player|null)[][]) => {
       const availableMoves: {type: 'h' | 'v', row: number, col: number}[] = [];
       
-      // Find all available moves
       hLines.forEach((row, r) => row.forEach((val, c) => !val && availableMoves.push({type: 'h', row: r, col: c})));
       vLines.forEach((row, r) => row.forEach((val, c) => !val && availableMoves.push({type: 'v', row: r, col: c})));
 
@@ -90,11 +106,24 @@ const DotsAndBoxes = () => {
           if(move.type === 'h') tempH[move.row][move.col] = true;
           else tempV[move.row][move.col] = true;
           
-          if(checkForCompletedBox(move.row, move.col, tempH, tempV, currentBoxes, 'ai').newBoxesCompleted > 0) {
+          if(checkForCompletedBox(move.type, move.row, move.col, tempH, tempV, currentBoxes, 'ai').newBoxesCompleted > 0) {
               setIsAiThinking(false);
               handleLineClickRef.current?.(move.type, move.row, move.col);
               return;
           }
+      }
+
+      // AI scales difficulty based on player wins
+      const difficulty = playerWins < 2 ? 'easy' : playerWins < 4 ? 'medium' : 'hard';
+      const shouldMakeRandomMove = 
+        (difficulty === 'easy' && Math.random() < 0.5) ||
+        (difficulty === 'medium' && Math.random() < 0.2);
+
+      if (shouldMakeRandomMove) {
+          const randomMove = availableMoves[Math.floor(Math.random() * availableMoves.length)];
+          setIsAiThinking(false);
+          handleLineClickRef.current?.(randomMove.type, randomMove.row, randomMove.col);
+          return;
       }
       
       // 2. Avoid moves that would give the player a box
@@ -104,10 +133,9 @@ const DotsAndBoxes = () => {
           if(move.type === 'h') tempH[move.row][move.col] = true;
           else tempV[move.row][move.col] = true;
 
-          // Check if this move sets up a box for the opponent
           let opponentCanScore = false;
-          for(let r = 0; r < GRID_SIZE - 1; r++){
-              for(let c = 0; c < GRID_SIZE - 1; c++){
+          for(let r = 0; r < gridSize - 1; r++){
+              for(let c = 0; c < gridSize - 1; c++){
                   const lines = [tempH[r][c], tempH[r+1][c], tempV[r][c], tempV[r][c+1]];
                   if(lines.filter(Boolean).length === 3) {
                       opponentCanScore = true;
@@ -123,11 +151,11 @@ const DotsAndBoxes = () => {
       const move = safeMoves.length > 0 ? safeMoves[Math.floor(Math.random() * safeMoves.length)] : availableMoves[Math.floor(Math.random() * availableMoves.length)];
       setIsAiThinking(false);
       handleLineClickRef.current?.(move.type, move.row, move.col);
-  }, [checkForCompletedBox]);
+  }, [checkForCompletedBox, gridSize, playerWins]);
   
   useEffect(() => {
     handleLineClickRef.current = (type: 'h' | 'v', row: number, col: number) => {
-        if (gameOver || isAiThinking || (type === 'h' && horizontalLines[row][col]) || (type === 'v' && verticalLines[row][col])) {
+        if (gameOver || isAiThinking || (type === 'h' && horizontalLines[row]?.[col]) || (type === 'v' && verticalLines[row]?.[col])) {
           return;
         }
 
@@ -137,17 +165,17 @@ const DotsAndBoxes = () => {
         if (type === 'h') newH[row][col] = true;
         else newV[row][col] = true;
         
+        const { newBoxesCompleted, newBoxOwners } = checkForCompletedBox(type, row, col, newH, newV, boxes, currentPlayer);
+
         setHorizontalLines(newH);
         setVerticalLines(newV);
-
-        const { newBoxesCompleted, newBoxOwners } = checkForCompletedBox(row, col, newH, newV, boxes, currentPlayer);
         setBoxes(newBoxOwners);
 
         if (newBoxesCompleted > 0) {
           setScores(s => ({ ...s, [currentPlayer]: s[currentPlayer] + newBoxesCompleted }));
-          if (currentPlayer === 'ai') {
-            setIsAiThinking(true);
-            setTimeout(() => aiTurn(newH, newV, newBoxOwners), 500);
+           if (currentPlayer === 'ai') {
+              setIsAiThinking(true);
+              setTimeout(() => aiTurn(newH, newV, newBoxOwners), 500);
           }
         } else {
           const nextPlayer = currentPlayer === 'player' ? 'ai' : 'player';
@@ -161,22 +189,40 @@ const DotsAndBoxes = () => {
   }, [gameOver, isAiThinking, horizontalLines, verticalLines, boxes, currentPlayer, checkForCompletedBox, aiTurn]);
   
   useEffect(() => {
-    const totalBoxes = (GRID_SIZE - 1) * (GRID_SIZE - 1);
-    if (scores.player + scores.ai === totalBoxes) {
+    const totalBoxes = (gridSize - 1) * (gridSize - 1);
+    if (scores.player + scores.ai === totalBoxes && totalBoxes > 0) {
       setGameOver(true);
-      if (scores.player > scores.ai) setWinner('player');
-      else if (scores.ai > scores.player) setWinner('ai');
-      else setWinner('draw');
+      let newWinner: Player | 'draw' | null = null;
+      if (scores.player > scores.ai) newWinner = 'player';
+      else if (scores.ai > scores.player) newWinner = 'ai';
+      else newWinner = 'draw';
+      setWinner(newWinner);
+      
+      if (newWinner === 'player') {
+        const newWins = playerWins + 1;
+        setPlayerWins(newWins);
+        try {
+          localStorage.setItem('dotsAndBoxesWins', String(newWins));
+          if (newWins === 2 || newWins === 4 || newWins === 6) {
+              toast({
+                  title: "Level Up!",
+                  description: "The grid is getting bigger. Good luck!",
+                  variant: "success",
+              });
+          }
+        } catch(e) { console.error("Could not save wins to localStorage."); }
+      }
     }
-  }, [scores]);
+  }, [scores, gridSize, playerWins, toast]);
 
   const renderGrid = () => {
     const items = [];
-    for (let r = 0; r < GRID_SIZE * 2 - 1; r++) {
-      for (let c = 0; c < GRID_SIZE * 2 - 1; c++) {
+    const size = gridSize;
+    for (let r = 0; r < size * 2 - 1; r++) {
+      for (let c = 0; c < size * 2 - 1; c++) {
         const key = `${r}-${c}`;
         if (r % 2 === 0 && c % 2 === 0) { // Dot
-          items.push(<div key={key} className="w-4 h-4 bg-muted-foreground rounded-full z-10" />);
+          items.push(<div key={key} className="w-3 h-3 bg-muted-foreground rounded-full z-10" />);
         } else if (r % 2 === 0 && c % 2 !== 0) { // Horizontal Line
           const row = r / 2;
           const col = (c - 1) / 2;
@@ -185,10 +231,11 @@ const DotsAndBoxes = () => {
             <div
               key={key}
               className={cn(
-                "h-4 flex-1 bg-muted/30 rounded-full cursor-pointer transition-all",
-                isClicked ? 'bg-primary' : 'hover:bg-muted'
+                "h-3 flex-1 bg-muted/30 rounded-full transition-all",
+                (currentPlayer === 'player' && !isClicked) && 'cursor-pointer hover:bg-muted',
+                isClicked && 'bg-primary'
               )}
-              onClick={() => handleLineClickRef.current?.('h', row, col)}
+              onClick={() => currentPlayer === 'player' && handleLineClickRef.current?.('h', row, col)}
             />
           );
         } else if (r % 2 !== 0 && c % 2 === 0) { // Vertical Line
@@ -199,10 +246,11 @@ const DotsAndBoxes = () => {
             <div
               key={key}
               className={cn(
-                "w-4 h-full bg-muted/30 rounded-full cursor-pointer transition-all",
-                isClicked ? 'bg-primary' : 'hover:bg-muted'
+                "w-3 h-full bg-muted/30 rounded-full transition-all",
+                (currentPlayer === 'player' && !isClicked) && 'cursor-pointer hover:bg-muted',
+                isClicked && 'bg-primary'
               )}
-              onClick={() => handleLineClickRef.current?.('v', row, col)}
+              onClick={() => currentPlayer === 'player' && handleLineClickRef.current?.('v', row, col)}
             />
           );
         } else { // Box
@@ -231,7 +279,7 @@ const DotsAndBoxes = () => {
            <div className={cn("flex items-center gap-2 font-bold p-2 rounded-md transition-all", currentPlayer === 'player' && 'bg-blue-500/20')}>
                <User className="text-blue-500"/> <span className="text-foreground">You: {scores.player}</span>
            </div>
-           <div className={cn("flex items-center gap-2 font-bold p-2 rounded-md transition-all", currentPlayer === 'ai' && 'bg-red-500/20')}>
+           <div className="flex items-center gap-2 font-bold p-2 rounded-md transition-all", currentPlayer === 'ai' && 'bg-red-500/20')}>
                <Cpu className="text-red-500"/> <span className="text-foreground">AI: {scores.ai}</span>
            </div>
         </div>
@@ -240,9 +288,9 @@ const DotsAndBoxes = () => {
             <div
               className="grid p-4 bg-card border rounded-lg shadow-md"
               style={{
-                gridTemplateColumns: `repeat(${GRID_SIZE * 2 - 1}, auto)`,
-                gridTemplateRows: `repeat(${GRID_SIZE * 2 - 1}, auto)`,
-                gap: '8px',
+                gridTemplateColumns: `repeat(${gridSize * 2 - 1}, auto)`,
+                gridTemplateRows: `repeat(${gridSize * 2 - 1}, auto)`,
+                gap: '4px',
                 width: 'clamp(300px, 90vw, 500px)',
               }}
             >
@@ -265,7 +313,7 @@ const DotsAndBoxes = () => {
             )}
             </AnimatePresence>
         </div>
-        <div className="text-center text-muted-foreground">
+        <div className="text-center text-muted-foreground h-6">
             {isAiThinking ? <p className="animate-pulse">AI is thinking...</p> : <p>{gameOver ? 'Game Over!' : 'Your Turn'}</p>}
         </div>
       </div>
@@ -273,3 +321,5 @@ const DotsAndBoxes = () => {
 };
 
 export default DotsAndBoxes;
+
+    

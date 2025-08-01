@@ -11,7 +11,7 @@
 import { ai, isApiKeyConfigured } from '@/ai/genkit';
 import { z } from 'zod';
 import { googleAI } from '@genkit-ai/googleai';
-import { searchRanksTool } from '../tools/search-ranks-tool';
+import { getSearchRanksTool } from '../tools/search-ranks-tool';
 
 const PlanRouteInputSchema = z.object({
   startLat: z.number().describe('The latitude of the starting point.'),
@@ -34,13 +34,14 @@ const PlanRouteOutputSchema = z.object({
 });
 export type PlanRouteOutput = z.infer<typeof PlanRouteOutputSchema>;
 
-const prompt = ai.definePrompt({
-    name: 'planRoutePrompt',
-    model: googleAI.model('gemini-1.5-flash-latest'),
-    input: { schema: PlanRouteInputSchema },
-    output: { schema: PlanRouteOutputSchema },
-    tools: [searchRanksTool],
-    system: `You are an expert taxi route planner in South Africa. Your goal is to create a step-by-step plan for a user to get from their start location to their end destination using minibus taxis.
+async function getPlanRoutePrompt() {
+    return ai.definePrompt({
+        name: 'planRoutePrompt',
+        model: googleAI.model('gemini-1.5-flash-latest'),
+        input: { schema: PlanRouteInputSchema },
+        output: { schema: PlanRouteOutputSchema },
+        tools: [await getSearchRanksTool()],
+        system: `You are an expert taxi route planner in South Africa. Your goal is to create a step-by-step plan for a user to get from their start location to their end destination using minibus taxis.
 
     ## Your Process
     1.  **Analyze Request**: The user's starting point is given as latitude/longitude coordinates. The destination is a text description.
@@ -60,8 +61,9 @@ const prompt = ai.definePrompt({
     6.  **Create Shareable Message**: If a plan is possible, you MUST create a friendly, shareable message for SMS/WhatsApp. It should state the start and end of the journey and briefly mention the key steps. Example: "Hi! Just letting you know my taxi journey. I'm going from my current location to {{end}}. My route is via [Rank 1], then [Rank 2]." This field is MANDATORY for successful plans.
     7.  **Final Output**: Return the complete, structured plan. If a plan is found, 'isPossible' must be true.
     `,
-    prompt: `Plan a route from my current location (lat: {{startLat}}, lng: {{startLng}}) to {{end}}.`,
-});
+        prompt: `Plan a route from my current location (lat: {{startLat}}, lng: {{startLng}}) to {{end}}.`,
+    });
+}
 
 const planRouteFlow = ai.defineFlow(
   {
@@ -80,6 +82,7 @@ const planRouteFlow = ai.defineFlow(
     }
 
     try {
+        const prompt = await getPlanRoutePrompt();
         const response = await prompt(input);
         const output = response.output;
         if (!output) {

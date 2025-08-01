@@ -62,7 +62,7 @@ const memoryMatchFlow = ai.defineFlow(
     const { output: subjects } = await ai.generate({
       model: googleAI.model('gemini-1.5-flash'),
       prompt: `Generate a list of ${numPairs} distinct, simple, concrete subjects related to the theme "${theme}". Provide the list as a simple JSON array of strings. For example: ["apple", "banana", "orange"].`,
-      config: { response: { format: 'json' } },
+      responseFormat: 'json',
     });
     
     if (!subjects) {
@@ -71,10 +71,10 @@ const memoryMatchFlow = ai.defineFlow(
 
     let subjectList: string[];
     try {
-        subjectList = JSON.parse(subjects);
+        subjectList = JSON.parse(subjects as string);
     } catch {
         // Fallback if the model doesn't return perfect JSON
-        subjectList = subjects.split(',').map(s => s.trim().replace(/["\[\]]/g, ''));
+        subjectList = (subjects as string).split(',').map(s => s.trim().replace(/["\[\]]/g, ''));
     }
 
     const imageGenerationPromises = subjectList.map((subject) =>

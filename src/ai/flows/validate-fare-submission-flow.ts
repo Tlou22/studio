@@ -12,7 +12,7 @@ import { ai, isApiKeyConfigured } from '@/ai/genkit';
 import { z } from 'zod';
 import { googleAI } from '@genkit-ai/googleai';
 
-export const ValidateFareInputSchema = z.object({
+const ValidateFareInputSchema = z.object({
   from: z.string().describe('The starting point of the taxi route.'),
   to: z.string().describe('The destination of the taxi route.'),
   fare: z.number().describe('The price of the fare.'),
@@ -20,7 +20,7 @@ export const ValidateFareInputSchema = z.object({
 });
 export type ValidateFareInput = z.infer<typeof ValidateFareInputSchema>;
 
-export const ValidateFareOutputSchema = z.object({
+const ValidateFareOutputSchema = z.object({
   isValid: z.boolean().describe('Whether the submission is considered valid without any suggestions.'),
   suggestedFrom: z.string().describe('A suggested correction for the "from" location. Same as input if no correction is needed.'),
   suggestedTo: z.string().describe('A suggested correction for the "to" location. Same as input if no correction is needed.'),

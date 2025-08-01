@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview A simple flow to validate the Gemini API key.
@@ -9,7 +10,7 @@ import {ai} from '@/ai/genkit';
 import {z} from 'zod';
 import { googleAI } from '@genkit-ai/googleai';
 
-export const validateApiKeyFlow = ai.defineFlow(
+const validateApiKeyFlow = ai.defineFlow(
   {
     name: 'validateApiKeyFlow',
     inputSchema: z.void(),

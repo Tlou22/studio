@@ -3,8 +3,10 @@
 /**
  * @fileOverview An AI flow to consolidate and clean up taxi rank names.
  *
- * - consolidateRanksFlow - A function that takes a list of rank names for a single location
+ * - consolidateRanks - A function that takes a list of rank names for a single location
  *   and determines the canonical name and any duplicates.
+ * - ConsolidateRanksInput - The input type for the consolidateRanks function.
+ * - ConsolidateRanksOutput - The return type for the consolidateRanks function.
  */
 
 import { ai, isApiKeyConfigured } from '@/ai/genkit';

@@ -1,16 +1,15 @@
 
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Button } from './ui/button';
 import { Bus, Play, RotateCw } from 'lucide-react';
-import { cn } from '@/lib/utils';
 
 const GAME_WIDTH = 500;
 const GAME_HEIGHT = 600;
 const BIRD_SIZE = 36;
 const GRAVITY = 0.5;
-const JUMP_STRENGTH = -8;
+const JUMP_STRENGTH = -9; // Made the jump slightly stronger
 const PIPE_WIDTH = 60;
 const PIPE_GAP = 180;
 const PIPE_SPEED = -4;
@@ -112,14 +111,14 @@ const MinibusJumper = () => {
         };
     }, [gameState, birdPosition, birdVelocity, pipes]);
     
-    const handleJump = () => {
+    const handleJump = useCallback(() => {
         if (gameState === 'start') {
             setGameState('playing');
         }
         if (gameState !== 'over') {
             setBirdVelocity(JUMP_STRENGTH);
         }
-    };
+    }, [gameState]);
     
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -130,7 +129,7 @@ const MinibusJumper = () => {
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [gameState]);
+    }, [handleJump]);
 
 
     const Minibus = () => (
@@ -138,7 +137,7 @@ const MinibusJumper = () => {
             position: 'absolute',
             top: birdPosition,
             left: '50%',
-            transform: `translateX(-50%) rotate(${Math.min(90, Math.max(-30, birdVelocity * 4))}deg)`,
+            transform: `translateX(-50%) rotate(${Math.min(90, Math.max(-30, birdVelocity * 5))}deg)`, // Adjusted rotation for more dynamic feel
             width: BIRD_SIZE,
             height: BIRD_SIZE,
             transition: 'transform 0.2s ease-out'

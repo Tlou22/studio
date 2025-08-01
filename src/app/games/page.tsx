@@ -23,6 +23,17 @@ const MancalaIcon = () => (
     </svg>
 );
 
+const DotsAndBoxesIcon = () => (
+    <svg width="40" height="40" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-primary">
+        <circle cx="25" cy="25" r="10" fill="currentColor"/>
+        <circle cx="75" cy="25" r="10" fill="currentColor"/>
+        <circle cx="25" cy="75" r="10" fill="currentColor"/>
+        <circle cx="75" cy="75" r="10" fill="currentColor"/>
+        <rect x="25" y="18" width="50" height="14" rx="7" fill="currentColor" fillOpacity="0.5"/>
+        <rect x="18" y="25" width="14" height="50" rx="7" fill="currentColor" fillOpacity="0.5"/>
+    </svg>
+);
+
 
 export default function GamesPage() {
     const games = [
@@ -53,6 +64,13 @@ export default function GamesPage() {
             description: "Test your memory with AI-generated card images.",
             icon: <BrainCircuit className="w-8 h-8 text-accent-green" />,
             color: 'green',
+        },
+        {
+            href: "/games/dots-and-boxes",
+            title: "Dots and Boxes",
+            description: "A strategic game of claiming territory. Play against an AI.",
+            icon: <DotsAndBoxesIcon />,
+            color: 'purple',
         },
     ];
     

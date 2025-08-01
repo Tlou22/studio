@@ -11,14 +11,14 @@ import { ai, isApiKeyConfigured } from '@/ai/genkit';
 import { z } from 'zod';
 import { googleAI } from '@genkit-ai/googleai';
 
-const GenerateImagesInputSchema = z.object({
+export const GenerateImagesInputSchema = z.object({
   theme: z.string().describe('The theme for the images, e.g., "South African animals" or "common fruits".'),
   numPairs: z.number().int().positive().describe('The number of image pairs to generate.'),
 });
 export type GenerateImagesInput = z.infer<typeof GenerateImagesInputSchema>;
 
 // The output is an array of objects, each containing two identical base64 image strings for a pair.
-const GenerateImagesOutputSchema = z.array(z.object({
+export const GenerateImagesOutputSchema = z.array(z.object({
     id: z.number(),
     imageSrc: z.string().describe("A data URI of the generated image. Expected format: 'data:image/png;base64,<encoded_data>'."),
 }));
@@ -65,17 +65,11 @@ const memoryMatchFlow = ai.defineFlow(
       responseFormat: 'json',
     });
     
-    if (!subjects) {
-      throw new Error('Could not generate subjects for the given theme.');
+    if (!subjects || !Array.isArray(subjects)) {
+      throw new Error('Could not generate a valid list of subjects for the given theme.');
     }
 
-    let subjectList: string[];
-    try {
-        subjectList = JSON.parse(subjects as string);
-    } catch {
-        // Fallback if the model doesn't return perfect JSON
-        subjectList = (subjects as string).split(',').map(s => s.trim().replace(/["\[\]]/g, ''));
-    }
+    const subjectList: string[] = subjects;
 
     const imageGenerationPromises = subjectList.map((subject) =>
       generateImageFlow({ subject })

@@ -6,7 +6,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
-import { Trash2, Edit, XCircle, Pin, PinOff, PlusCircle, Check, X } from "lucide-react";
+import { Trash2, Edit, XCircle, Pin, PinOff, PlusCircle, Check, X, Send } from "lucide-react";
 import * as idb from '@/lib/idb';
 import { useToast } from "@/hooks/use-toast";
 import { cn } from '@/lib/utils';
@@ -31,6 +31,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 
 const commonPhrases = [
     "I'm going straight.",
@@ -59,6 +60,7 @@ const DisplayMessage = () => {
     const searchParams = useSearchParams();
     const textToDisplay = searchParams.get('text');
     const [isFullScreen, setIsFullScreen] = useState(false);
+    const [immediateText, setImmediateText] = useState('');
 
     const [phrases, setPhrases] = useState<idb.DisplayPhrase[]>([]);
     const [categories, setCategories] = useState<idb.DisplayCategory[]>([]);
@@ -192,6 +194,14 @@ const DisplayMessage = () => {
         router.push('/message');
     }
 
+    const handleDisplayImmediateText = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (immediateText.trim()) {
+            showFullScreen(immediateText);
+            setImmediateText('');
+        }
+    };
+
     const filteredPhrases = phrases.filter(p => {
         if (!activeFilter) return true;
         if (activeFilter === 'pinned') return p.pinned;
@@ -218,6 +228,25 @@ const DisplayMessage = () => {
     
     return (
         <div className="space-y-6">
+            <Card>
+                <CardHeader>
+                    <CardTitle>Display a Quick Message</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <form onSubmit={handleDisplayImmediateText} className="flex items-center gap-2">
+                        <Input
+                            placeholder="Type a message to show..."
+                            value={immediateText}
+                            onChange={(e) => setImmediateText(e.target.value)}
+                        />
+                        <Button type="submit" size="icon" disabled={!immediateText.trim()}>
+                            <Send className="h-4 w-4" />
+                            <span className="sr-only">Display message</span>
+                        </Button>
+                    </form>
+                </CardContent>
+            </Card>
+
             <div className="space-y-4">
                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
@@ -385,5 +414,7 @@ const DisplayMessage = () => {
 };
 
 export default DisplayMessageWrapper;
+
+    
 
     

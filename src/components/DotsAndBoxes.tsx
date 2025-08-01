@@ -70,29 +70,7 @@ const DotsAndBoxes = () => {
     return { newBoxesCompleted, newBoxOwners };
   }, [gridSize]);
 
-  const handleLineClick = useCallback((type: 'h' | 'v', row: number, col: number) => {
-    if (gameState !== 'playing' || isAiThinking || (type === 'h' && horizontalLines[row]?.[col]) || (type === 'v' && verticalLines[row]?.[col])) {
-      return;
-    }
-
-    let newH = horizontalLines.map(r => [...r]);
-    let newV = verticalLines.map(r => [...r]);
-
-    if (type === 'h') newH[row][col] = true;
-    else newV[row][col] = true;
-    
-    const { newBoxesCompleted, newBoxOwners } = checkForCompletedBox(type, row, col, newH, newV, boxes, currentPlayer);
-    
-    setHorizontalLines(newH);
-    setVerticalLines(newV);
-    setBoxes(newBoxOwners);
-
-    if (newBoxesCompleted > 0) {
-      setScores(s => ({ ...s, [currentPlayer]: s[currentPlayer] + newBoxesCompleted }));
-    } else {
-      setCurrentPlayer(p => p === 'player' ? 'ai' : 'player');
-    }
-  }, [gameState, isAiThinking, horizontalLines, verticalLines, boxes, currentPlayer, checkForCompletedBox]);
+  const handleLineClickRef = useRef((type: 'h' | 'v', row: number, col: number) => {});
 
   const aiTurn = useCallback(() => {
     setIsAiThinking(true);
@@ -109,34 +87,38 @@ const DotsAndBoxes = () => {
         return;
       }
       
+      // AI Priority 1: Find a move that completes a box.
       for (const move of availableMoves) {
         const tempH = currentBoard.h.map(r => [...r]);
         const tempV = currentBoard.v.map(r => [...r]);
         if(move.type === 'h') tempH[move.row][move.col] = true;
         else tempV[move.row][move.col] = true;
+        
+        // If this move completes a box, take it immediately.
         if(checkForCompletedBox(move.type, move.row, move.col, tempH, tempV, currentBoard.b, 'ai').newBoxesCompleted > 0) {
-          setIsAiThinking(false);
-          handleLineClick(move.type, move.row, move.col);
+          handleLineClickRef.current(move.type, move.row, move.col);
           return;
         }
       }
       
+      // AI Priority 2: Avoid moves that give the opponent a box.
       const shouldMakeRandomMove = 
         (difficulty === 'easy' && Math.random() < 0.7) ||
         (difficulty === 'medium' && Math.random() < 0.3);
 
       if (shouldMakeRandomMove) {
         const randomMove = availableMoves[Math.floor(Math.random() * availableMoves.length)];
-        setIsAiThinking(false);
-        handleLineClick(randomMove.type, randomMove.row, randomMove.col);
+        handleLineClickRef.current(randomMove.type, randomMove.row, randomMove.col);
         return;
       }
       
+      // Find "safe" moves that don't create a 3-sided box.
       const safeMoves = availableMoves.filter(move => {
           const tempH = currentBoard.h.map(r => [...r]);
           const tempV = currentBoard.v.map(r => [...r]);
           if(move.type === 'h') tempH[move.row][move.col] = true;
           else tempV[move.row][move.col] = true;
+
           let opponentCanScore = false;
           for(let r = 0; r < gridSize - 1; r++){
               for(let c = 0; c < gridSize - 1; c++){
@@ -151,11 +133,50 @@ const DotsAndBoxes = () => {
           return !opponentCanScore;
       });
 
+      // Prefer safe moves, otherwise make a random move from the available ones.
       const move = safeMoves.length > 0 ? safeMoves[Math.floor(Math.random() * safeMoves.length)] : availableMoves[Math.floor(Math.random() * availableMoves.length)];
-      setIsAiThinking(false);
-      handleLineClick(move.type, move.row, move.col);
+      handleLineClickRef.current(move.type, move.row, move.col);
     }, 800);
-  }, [horizontalLines, verticalLines, boxes, difficulty, gridSize, handleLineClick, checkForCompletedBox]);
+  }, [horizontalLines, verticalLines, boxes, difficulty, gridSize, checkForCompletedBox]);
+  
+  useEffect(() => {
+    handleLineClickRef.current = (type: 'h' | 'v', row: number, col: number) => {
+        if (gameState !== 'playing' || (type === 'h' && horizontalLines[row]?.[col]) || (type === 'v' && verticalLines[row]?.[col])) {
+          return;
+        }
+
+        const isPlayerTurn = currentPlayer === 'player';
+        if (isPlayerTurn && isAiThinking) return;
+
+        let newH = horizontalLines.map(r => [...r]);
+        let newV = verticalLines.map(r => [...r]);
+
+        if (type === 'h') newH[row][col] = true;
+        else newV[row][col] = true;
+        
+        const { newBoxesCompleted, newBoxOwners } = checkForCompletedBox(type, row, col, newH, newV, boxes, currentPlayer);
+        
+        setHorizontalLines(newH);
+        setVerticalLines(newV);
+        setBoxes(newBoxOwners);
+
+        if (newBoxesCompleted > 0) {
+          setScores(s => ({ ...s, [currentPlayer]: s[currentPlayer] + newBoxesCompleted }));
+          // If the current player is AI and scores, it gets another turn
+          if (currentPlayer === 'ai') {
+              aiTurn();
+          }
+        } else {
+          const newCurrentPlayer = currentPlayer === 'player' ? 'ai' : 'player';
+          setCurrentPlayer(newCurrentPlayer);
+          if (newCurrentPlayer === 'ai') {
+              aiTurn();
+          }
+        }
+
+        setIsAiThinking(false); // Ensure thinking is false after a move is made
+    }
+  }, [gameState, isAiThinking, horizontalLines, verticalLines, boxes, currentPlayer, checkForCompletedBox, aiTurn]);
   
   useEffect(() => {
     if (gameState !== 'playing') return;
@@ -168,10 +189,8 @@ const DotsAndBoxes = () => {
       else if (scores.ai > scores.player) newWinner = 'ai';
       else newWinner = 'draw';
       setWinner(newWinner);
-    } else if (currentPlayer === 'ai') {
-        aiTurn();
     }
-  }, [scores, currentPlayer, gameState, gridSize, aiTurn]);
+  }, [scores, gameState, gridSize]);
   
   const renderGrid = () => {
     const items = [];
@@ -180,8 +199,10 @@ const DotsAndBoxes = () => {
       for (let c = 0; c < size * 2 - 1; c++) {
         const key = `${r}-${c}`;
         if (r % 2 === 0 && c % 2 === 0) {
-          items.push(<div key={key} className="w-3 h-3 bg-muted-foreground rounded-full z-10" />);
+          // Dot
+          items.push(<div key={key} className="w-4 h-4 bg-white border-2 border-primary rounded-full z-10" />);
         } else if (r % 2 === 0 && c % 2 !== 0) {
+          // Horizontal line
           const row = r / 2;
           const col = (c - 1) / 2;
           const isClicked = horizontalLines[row]?.[col];
@@ -189,14 +210,16 @@ const DotsAndBoxes = () => {
             <div
               key={key}
               className={cn(
-                "h-3 flex-1 bg-muted/30 rounded-full transition-all",
-                (currentPlayer === 'player' && !isClicked) && 'cursor-pointer hover:bg-muted',
-                isClicked && 'bg-primary'
+                "flex items-center justify-center h-4 flex-1 transition-all",
+                (currentPlayer === 'player' && !isClicked && !isAiThinking) && 'cursor-pointer group'
               )}
-              onClick={() => currentPlayer === 'player' && handleLineClick('h', row, col)}
-            />
+              onClick={() => currentPlayer === 'player' && handleLineClickRef.current('h', row, col)}
+            >
+              <div className={cn("h-[2px] w-full", isClicked ? 'bg-primary' : 'bg-muted/30 group-hover:bg-muted')}/>
+            </div>
           );
         } else if (r % 2 !== 0 && c % 2 === 0) {
+          // Vertical line
           const row = (r - 1) / 2;
           const col = c / 2;
           const isClicked = verticalLines[row]?.[col];
@@ -204,22 +227,24 @@ const DotsAndBoxes = () => {
             <div
               key={key}
               className={cn(
-                "w-3 h-full bg-muted/30 rounded-full transition-all",
-                (currentPlayer === 'player' && !isClicked) && 'cursor-pointer hover:bg-muted',
-                isClicked && 'bg-primary'
+                "flex items-center justify-center w-4 h-full transition-all",
+                (currentPlayer === 'player' && !isClicked && !isAiThinking) && 'cursor-pointer group'
               )}
-              onClick={() => currentPlayer === 'player' && handleLineClick('v', row, col)}
-            />
+              onClick={() => currentPlayer === 'player' && handleLineClickRef.current('v', row, col)}
+            >
+                <div className={cn("w-[2px] h-full", isClicked ? 'bg-primary' : 'bg-muted/30 group-hover:bg-muted')}/>
+            </div>
           );
         } else {
+          // Box
           const row = (r-1)/2;
           const col = (c-1)/2;
           const owner = boxes[row]?.[col];
           items.push(
             <div key={key} className={cn(
                 "flex-1 h-full w-full flex items-center justify-center transition-colors",
-                owner === 'player' && 'bg-blue-500/30',
-                owner === 'ai' && 'bg-red-500/30'
+                owner === 'player' && 'bg-blue-500/20',
+                owner === 'ai' && 'bg-red-500/20'
             )}>
               {owner === 'player' && <User className="text-blue-500"/>}
               {owner === 'ai' && <Cpu className="text-red-500"/>}
@@ -256,9 +281,9 @@ const DotsAndBoxes = () => {
             <div className='space-y-4'>
                 <Label className="text-center block">Board Size</Label>
                  <div className="flex items-center justify-between bg-muted p-2 rounded-md">
-                    <Button variant="ghost" size="icon" onClick={() => changeOption(setGridSize, boardSizes, gridSize, -1)}><ArrowLeft/></Button>
+                    <Button variant="ghost" size="icon" onClick={() => changeOption(setGridSize, boardSizes, gridSize, -1)} disabled={gridSize === 3}><ArrowLeft/></Button>
                     <span className="font-semibold text-lg">{gridSize} x {gridSize}</span>
-                    <Button variant="ghost" size="icon" onClick={() => changeOption(setGridSize, boardSizes, gridSize, 1)}><ArrowRight/></Button>
+                    <Button variant="ghost" size="icon" onClick={() => changeOption(setGridSize, boardSizes, gridSize, 1)} disabled={gridSize === 6}><ArrowRight/></Button>
                 </div>
             </div>
             <Button className="w-full" size="lg" onClick={startGame}><Play className="mr-2 h-5 w-5"/> Start Game</Button>
@@ -288,8 +313,8 @@ const DotsAndBoxes = () => {
               style={{
                 gridTemplateColumns: `repeat(${gridSize * 2 - 1}, auto)`,
                 gridTemplateRows: `repeat(${gridSize * 2 - 1}, auto)`,
-                gap: '4px',
                 width: 'clamp(300px, 90vw, 500px)',
+                aspectRatio: '1/1'
               }}
             >
               {renderGrid()}
@@ -315,10 +340,12 @@ const DotsAndBoxes = () => {
             </AnimatePresence>
         </div>
         <div className="text-center text-muted-foreground h-6">
-            {isAiThinking && <p className="animate-pulse">AI is thinking...</p>}
+            {isAiThinking && currentPlayer === 'ai' && <p className="animate-pulse">AI is thinking...</p>}
         </div>
       </div>
   );
 };
 
 export default DotsAndBoxes;
+
+    

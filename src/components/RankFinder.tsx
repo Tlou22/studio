@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, MapPin, Send, AlertTriangle, ArrowRight, LocateFixed, Map as MapIcon, List, Search, Route, ThumbsUp, ThumbsDown, Trash2, Check, PlusCircle, MinusCircle, Wand2 } from 'lucide-react';
+import { Loader2, MapPin, Send, AlertTriangle, ArrowRight, LocateFixed, Map as MapIcon, List, Search, Route, ThumbsUp, ThumbsDown, Trash2, Check, PlusCircle, MinusCircle, Wand2, ChevronsRight } from 'lucide-react';
 import { useSettings } from '@/context/SettingsContext';
 import { Alert, AlertDescription, AlertTitle as UIAlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -439,49 +439,58 @@ const RankFinder = () => {
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                         <Input placeholder="Search fares..." value={listSearchTerm} onChange={(e) => setListSearchTerm(e.target.value)} className="pl-10"/>
                     </div>
-                    <div className="rounded-lg border bg-background">
-                        <Table>
-                            <TableHeader><TableRow><TableHead>Route</TableHead><TableHead>Rank Name</TableHead><TableHead className="text-right">Fare</TableHead><TableHead className="text-center">Votes</TableHead><TableHead>Directions</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
-                            <TableBody>
-                                {filteredFares.length === 0 ? <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground h-24">No fares found.</TableCell></TableRow> : filteredFares.map(fare => {
-                                    const isOwner = myFareIds.includes(fare.id);
-                                    const canDelete = isOwner && fare.createdAt?.toDate && (Date.now() - fare.createdAt.toDate().getTime()) < 5 * 60 * 1000;
-                                    return (
-                                    <TableRow key={fare.id}>
-                                        <TableCell>
-                                          <div className="font-medium">{fare.from} <ArrowRight className="inline h-4 w-4 text-primary"/> {fare.to}</div>
-                                          {fare.distance !== undefined && listSearchTerm && (
-                                              <div className="text-xs text-muted-foreground">
-                                                  {fare.distance < 1000
-                                                      ? `${fare.distance.toFixed(0)} m`
-                                                      : `${(fare.distance / 1000).toFixed(1)} km`
-                                                  } away
-                                              </div>
-                                          )}
-                                        </TableCell>
-                                        <TableCell className="text-muted-foreground">{fare.notes || '–'}</TableCell>
-                                        <TableCell className="text-right font-mono">{currencySymbol}{Number(fare.fare || 0).toFixed(2)}</TableCell>
-                                        <TableCell className={cn("text-center font-bold", fare.score > 0 && "text-green-600", fare.score < 0 && "text-red-600")}>{fare.score}</TableCell>
-                                        <TableCell>
-                                          {fare.lat && fare.lng && (
-                                              <Button asChild variant="outline" size="sm">
-                                                  <Link href={`https://maps.google.com/?q=${fare.lat},${fare.lng}`} target="_blank" rel="noopener noreferrer">
-                                                      <Route className="mr-2 h-4 w-4" />
-                                                      View
-                                                  </Link>
-                                              </Button>
-                                          )}
-                                        </TableCell>
-                                        <TableCell className="text-right flex gap-1 justify-end">
-                                            {canDelete && <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDeleteFare(fare.id)}><Trash2 className="h-4 w-4"/></Button>}
-                                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleVote(fare.id, 'up')}><ThumbsUp className="h-4 w-4 text-green-500"/></Button>
-                                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleVote(fare.id, 'down')}><ThumbsDown className="h-4 w-4 text-red-500"/></Button>
-                                        </TableCell>
-                                    </TableRow>
-                                    )
-                                })}
-                            </TableBody>
-                        </Table>
+                    <div className="md:hidden text-sm text-muted-foreground flex items-center justify-center bg-muted p-2 rounded-md">
+                        <ChevronsRight className="h-4 w-4 mr-2 animate-pulse" />
+                        <span>Swipe table to see more</span>
+                    </div>
+                    <div className="group relative">
+                        <div className="rounded-lg border bg-background overflow-hidden">
+                            <div className="overflow-x-auto">
+                                <Table>
+                                    <TableHeader><TableRow><TableHead>Route</TableHead><TableHead>Rank Name</TableHead><TableHead className="text-right">Fare</TableHead><TableHead className="text-center">Votes</TableHead><TableHead>Directions</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
+                                    <TableBody>
+                                        {filteredFares.length === 0 ? <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground h-24">No fares found.</TableCell></TableRow> : filteredFares.map(fare => {
+                                            const isOwner = myFareIds.includes(fare.id);
+                                            const canDelete = isOwner && fare.createdAt?.toDate && (Date.now() - fare.createdAt.toDate().getTime()) < 5 * 60 * 1000;
+                                            return (
+                                            <TableRow key={fare.id}>
+                                                <TableCell>
+                                                  <div className="font-medium">{fare.from} <ArrowRight className="inline h-4 w-4 text-primary"/> {fare.to}</div>
+                                                  {fare.distance !== undefined && listSearchTerm && (
+                                                      <div className="text-xs text-muted-foreground">
+                                                          {fare.distance < 1000
+                                                              ? `${fare.distance.toFixed(0)} m`
+                                                              : `${(fare.distance / 1000).toFixed(1)} km`
+                                                          } away
+                                                      </div>
+                                                  )}
+                                                </TableCell>
+                                                <TableCell className="text-muted-foreground">{fare.notes || '–'}</TableCell>
+                                                <TableCell className="text-right font-mono">{currencySymbol}{Number(fare.fare || 0).toFixed(2)}</TableCell>
+                                                <TableCell className={cn("text-center font-bold", fare.score > 0 && "text-green-600", fare.score < 0 && "text-red-600")}>{fare.score}</TableCell>
+                                                <TableCell>
+                                                  {fare.lat && fare.lng && (
+                                                      <Button asChild variant="outline" size="sm">
+                                                          <Link href={`https://maps.google.com/?q=${fare.lat},${fare.lng}`} target="_blank" rel="noopener noreferrer">
+                                                              <Route className="mr-2 h-4 w-4" />
+                                                              View
+                                                          </Link>
+                                                      </Button>
+                                                  )}
+                                                </TableCell>
+                                                <TableCell className="text-right flex gap-1 justify-end">
+                                                    {canDelete && <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDeleteFare(fare.id)}><Trash2 className="h-4 w-4"/></Button>}
+                                                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleVote(fare.id, 'up')}><ThumbsUp className="h-4 w-4 text-green-500"/></Button>
+                                                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleVote(fare.id, 'down')}><ThumbsDown className="h-4 w-4 text-red-500"/></Button>
+                                                </TableCell>
+                                            </TableRow>
+                                            )
+                                        })}
+                                    </TableBody>
+                                </Table>
+                            </div>
+                        </div>
+                         <div className="absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background to-transparent pointer-events-none md:hidden group-hover:hidden" />
                     </div>
                 </CardContent>
             </Card>

@@ -31,7 +31,7 @@ const DotsAndBoxes = () => {
   
   const isMounted = useRef(false);
 
-  const startGame = () => {
+  const startGame = useCallback(() => {
     const size = gridSize;
     setHorizontalLines(Array(size).fill(0).map(() => Array(size - 1).fill(false)));
     setVerticalLines(Array(size - 1).fill(0).map(() => Array(size).fill(false)));
@@ -41,43 +41,27 @@ const DotsAndBoxes = () => {
     setWinner(null);
     setIsAiThinking(false);
     setGameState('playing');
-  };
-
-  const checkForCompletedBox = useCallback((type: 'h' | 'v', r: number, c: number, hLines: boolean[][], vLines: boolean[][], currentBoxes: (Player|null)[][], player: Player) => {
-    let newBoxesCompleted = 0;
-    const newBoxOwners = currentBoxes.map(row => [...row]);
-
-    const checkSquare = (row: number, col: number) => {
-      if (
-        row >= 0 && col >= 0 &&
-        row < gridSize - 1 && col < gridSize - 1 &&
-        hLines[row][col] && hLines[row + 1][col] &&
-        vLines[row][col] && vLines[row][col + 1] &&
-        !newBoxOwners[row][col]
-      ) {
-        newBoxOwners[row][col] = player;
-        newBoxesCompleted++;
-      }
-    };
-    
-    if (type === 'h') {
-        if (r > 0) checkSquare(r - 1, c);
-        if (r < gridSize - 1) checkSquare(r, c);
-    } else { // 'v'
-        if (c > 0) checkSquare(r, c - 1);
-        if (c < gridSize - 1) checkSquare(r, c);
-    }
-    
-    return { newBoxesCompleted, newBoxOwners };
   }, [gridSize]);
+
+  const checkForCompletedBox = useCallback((hLines: boolean[][], vLines: boolean[][]) => {
+    const newBoxOwners = boxes.map(row => [...row]);
+    let newBoxesCompleted = 0;
+    
+    for (let r = 0; r < gridSize - 1; r++) {
+      for (let c = 0; c < gridSize - 1; c++) {
+        if (!newBoxOwners[r][c] && hLines[r][c] && hLines[r + 1][c] && vLines[r][c] && vLines[r][c + 1]) {
+          newBoxOwners[r][c] = currentPlayer;
+          newBoxesCompleted++;
+        }
+      }
+    }
+    return { newBoxesCompleted, newBoxOwners };
+  }, [boxes, gridSize, currentPlayer]);
   
-  const handleLineClick = useCallback(async (type: 'h' | 'v', row: number, col: number) => {
-    if (gameState !== 'playing' || (type === 'h' && horizontalLines[row]?.[col]) || (type === 'v' && verticalLines[row]?.[col])) {
+  const handleLineClick = useCallback((type: 'h' | 'v', row: number, col: number) => {
+    if (gameState !== 'playing' || (type === 'h' && horizontalLines[row]?.[col]) || (type === 'v' && verticalLines[row]?.[col]) || (currentPlayer === 'player' && isAiThinking)) {
       return;
     }
-
-    const isPlayerTurn = currentPlayer === 'player';
-    if (isPlayerTurn && isAiThinking) return;
 
     let newH = horizontalLines.map(r => [...r]);
     let newV = verticalLines.map(r => [...r]);
@@ -85,30 +69,26 @@ const DotsAndBoxes = () => {
     if (type === 'h') newH[row][col] = true;
     else newV[row][col] = true;
     
-    const { newBoxesCompleted, newBoxOwners } = checkForCompletedBox(type, row, col, newH, newV, boxes, currentPlayer);
+    const { newBoxesCompleted, newBoxOwners } = checkForCompletedBox(newH, newV);
     
     setHorizontalLines(newH);
     setVerticalLines(newV);
-    setBoxes(newBoxOwners);
 
     if (newBoxesCompleted > 0) {
-      setScores(s => ({ ...s, [currentPlayer]: s[currentPlayer] + newBoxesCompleted }));
-      return true; // Another turn
+        setBoxes(newBoxOwners);
+        setScores(s => ({ ...s, [currentPlayer]: s[currentPlayer] + newBoxesCompleted }));
+        // Player gets another turn, do nothing to switch player
     } else {
-      setCurrentPlayer(p => p === 'player' ? 'ai' : 'player');
-      return false; // Switch turn
+        setCurrentPlayer(p => p === 'player' ? 'ai' : 'player');
     }
-  }, [gameState, isAiThinking, horizontalLines, verticalLines, boxes, currentPlayer, checkForCompletedBox]);
+  }, [gameState, isAiThinking, horizontalLines, verticalLines, currentPlayer, checkForCompletedBox]);
   
   const runAiTurn = useCallback(async () => {
-      setIsAiThinking(true);
       await delay(800);
 
-      let currentBoard = { h: horizontalLines, v: verticalLines, b: boxes };
-      
       const availableMoves: {type: 'h' | 'v', row: number, col: number}[] = [];
-      currentBoard.h.forEach((row, r) => row.forEach((val, c) => !val && availableMoves.push({type: 'h', row: r, col: c})));
-      currentBoard.v.forEach((row, r) => row.forEach((val, c) => !val && availableMoves.push({type: 'v', row: r, col: c})));
+      horizontalLines.forEach((row, r) => row.forEach((val, c) => !val && availableMoves.push({type: 'h', row: r, col: c})));
+      verticalLines.forEach((row, r) => row.forEach((val, c) => !val && availableMoves.push({type: 'v', row: r, col: c})));
       
       if (availableMoves.length === 0) {
         setIsAiThinking(false);
@@ -117,18 +97,13 @@ const DotsAndBoxes = () => {
       
       // AI Priority 1: Find a move that completes a box.
       for (const move of availableMoves) {
-        const tempH = currentBoard.h.map(r => [...r]);
-        const tempV = currentBoard.v.map(r => [...r]);
+        const tempH = horizontalLines.map(r => [...r]);
+        const tempV = verticalLines.map(r => [...r]);
         if(move.type === 'h') tempH[move.row][move.col] = true;
         else tempV[move.row][move.col] = true;
         
-        if(checkForCompletedBox(move.type, move.row, move.col, tempH, tempV, currentBoard.b, 'ai').newBoxesCompleted > 0) {
-          const anotherTurn = await handleLineClick(move.type, move.row, move.col);
-          if (anotherTurn) {
-             runAiTurn();
-          } else {
-            setIsAiThinking(false);
-          }
+        if(checkForCompletedBox(tempH, tempV).newBoxesCompleted > 0) {
+          handleLineClick(move.type, move.row, move.col);
           return;
         }
       }
@@ -139,14 +114,13 @@ const DotsAndBoxes = () => {
 
       if (shouldMakeRandomMove) {
         const randomMove = availableMoves[Math.floor(Math.random() * availableMoves.length)];
-        await handleLineClick(randomMove.type, randomMove.row, randomMove.col);
-        setIsAiThinking(false);
+        handleLineClick(randomMove.type, randomMove.row, randomMove.col);
         return;
       }
       
       const safeMoves = availableMoves.filter(move => {
-          const tempH = currentBoard.h.map(r => [...r]);
-          const tempV = currentBoard.v.map(r => [...r]);
+          const tempH = horizontalLines.map(r => [...r]);
+          const tempV = verticalLines.map(r => [...r]);
           if(move.type === 'h') tempH[move.row][move.col] = true;
           else tempV[move.row][move.col] = true;
 
@@ -165,21 +139,10 @@ const DotsAndBoxes = () => {
       });
 
       const move = safeMoves.length > 0 ? safeMoves[Math.floor(Math.random() * safeMoves.length)] : availableMoves[Math.floor(Math.random() * availableMoves.length)];
-      await handleLineClick(move.type, move.row, move.col);
-      setIsAiThinking(false);
+      handleLineClick(move.type, move.row, move.col);
 
-  }, [horizontalLines, verticalLines, boxes, difficulty, gridSize, checkForCompletedBox, handleLineClick]);
+  }, [horizontalLines, verticalLines, difficulty, gridSize, checkForCompletedBox, handleLineClick]);
   
-  const handlePlayerMove = useCallback(async (type: 'h' | 'v', row: number, col: number) => {
-    if (currentPlayer === 'player' && !isAiThinking && gameState === 'playing') {
-      const anotherTurn = await handleLineClick(type, row, col);
-      if (anotherTurn) {
-        // Player gets another turn, do nothing.
-      }
-    }
-  }, [currentPlayer, isAiThinking, gameState, handleLineClick]);
-
-
   useEffect(() => {
     // This effect handles game over check and AI turn triggering.
     if (!isMounted.current) {
@@ -200,63 +163,68 @@ const DotsAndBoxes = () => {
     }
 
     if (currentPlayer === 'ai' && !isAiThinking) {
-      runAiTurn();
+      setIsAiThinking(true);
+      runAiTurn().finally(() => setIsAiThinking(false));
     }
   }, [scores, currentPlayer, gameState, gridSize, isAiThinking, runAiTurn]);
   
   const renderGrid = () => {
     const items = [];
     const size = gridSize;
+    // We are creating a (size*2-1) x (size*2-1) grid
+    // Dots are at (even, even)
+    // Horizontal lines are at (even, odd)
+    // Vertical lines are at (odd, even)
+    // Boxes are at (odd, odd)
     for (let r = 0; r < size * 2 - 1; r++) {
       for (let c = 0; c < size * 2 - 1; c++) {
         const key = `${r}-${c}`;
+        // DOT
         if (r % 2 === 0 && c % 2 === 0) {
-          // Dot
-          items.push(<div key={key} className="w-3 h-3 bg-white border-2 border-primary rounded-full z-10" />);
-        } else if (r % 2 === 0 && c % 2 !== 0) {
-          // Horizontal line
+          items.push(<div key={key} className="w-4 h-4 bg-white border-2 border-primary rounded-full shadow-md z-10" />);
+        } 
+        // HORIZONTAL LINE
+        else if (r % 2 === 0 && c % 2 !== 0) {
           const row = r / 2;
           const col = (c - 1) / 2;
           const isClicked = horizontalLines[row]?.[col];
+          const isClickable = currentPlayer === 'player' && !isClicked && !isAiThinking;
           items.push(
-            <div
-              key={key}
-              className={cn(
-                "flex items-center justify-center h-3 transition-all",
-                (currentPlayer === 'player' && !isClicked && !isAiThinking) && 'cursor-pointer group'
-              )}
-              onClick={() => handlePlayerMove('h', row, col)}
-            >
-              <div className={cn("h-[2px] w-full", isClicked ? 'bg-primary' : 'bg-muted/30 group-hover:bg-muted')}/>
+            <div key={key} className="relative flex items-center justify-center p-1" onClick={() => isClickable && handleLineClick('h', row, col)}>
+              <div className={cn("absolute inset-0 z-0", isClickable && "cursor-pointer group")} />
+              <div className={cn(
+                  "h-[2px] w-full bg-muted/50 transition-colors",
+                  isClicked ? "bg-primary" : "group-hover:bg-primary/50"
+              )}/>
             </div>
           );
-        } else if (r % 2 !== 0 && c % 2 === 0) {
-          // Vertical line
+        } 
+        // VERTICAL LINE
+        else if (r % 2 !== 0 && c % 2 === 0) {
           const row = (r - 1) / 2;
           const col = c / 2;
           const isClicked = verticalLines[row]?.[col];
+          const isClickable = currentPlayer === 'player' && !isClicked && !isAiThinking;
           items.push(
-            <div
-              key={key}
-              className={cn(
-                "flex items-center justify-center w-3 transition-all",
-                (currentPlayer === 'player' && !isClicked && !isAiThinking) && 'cursor-pointer group'
-              )}
-              onClick={() => handlePlayerMove('v', row, col)}
-            >
-                <div className={cn("w-[2px] h-full", isClicked ? 'bg-primary' : 'bg-muted/30 group-hover:bg-muted')}/>
+            <div key={key} className="relative flex items-center justify-center p-1" onClick={() => isClickable && handleLineClick('v', row, col)}>
+                <div className={cn("absolute inset-0 z-0", isClickable && "cursor-pointer group")} />
+                <div className={cn(
+                    "w-[2px] h-full bg-muted/50 transition-colors",
+                    isClicked ? "bg-primary" : "group-hover:bg-primary/50"
+                )}/>
             </div>
           );
-        } else {
-          // Box
+        } 
+        // BOX
+        else {
           const row = (r-1)/2;
           const col = (c-1)/2;
           const owner = boxes[row]?.[col];
           items.push(
             <div key={key} className={cn(
-                "h-full w-full flex items-center justify-center transition-colors",
-                owner === 'player' && 'bg-blue-500/20',
-                owner === 'ai' && 'bg-red-500/20'
+                "h-full w-full flex items-center justify-center transition-colors rounded-sm",
+                owner === 'player' && 'bg-blue-500/30',
+                owner === 'ai' && 'bg-red-500/30'
             )}>
               {owner === 'player' && <User className="text-blue-500"/>}
               {owner === 'ai' && <Cpu className="text-red-500"/>}
@@ -281,9 +249,9 @@ const DotsAndBoxes = () => {
     return (
       <Card className="w-full max-w-sm">
         <CardContent className="p-6 space-y-6">
-            <h2 className="text-2xl font-bold text-center">Game Options</h2>
+            <h2 className="text-2xl font-bold text-center text-primary">Game Options</h2>
             <div className='space-y-4'>
-                <Label className="text-center block">Computer Difficulty</Label>
+                <Label className="text-center block text-muted-foreground">Computer Difficulty</Label>
                 <div className="flex items-center justify-between bg-muted p-2 rounded-md">
                     <Button variant="ghost" size="icon" onClick={() => changeOption(setDifficulty, difficulties, difficulty, -1)}><ArrowLeft/></Button>
                     <span className="font-semibold text-lg capitalize">{difficulty}</span>
@@ -291,7 +259,7 @@ const DotsAndBoxes = () => {
                 </div>
             </div>
             <div className='space-y-4'>
-                <Label className="text-center block">Board Size</Label>
+                <Label className="text-center block text-muted-foreground">Board Size</Label>
                  <div className="flex items-center justify-between bg-muted p-2 rounded-md">
                     <Button variant="ghost" size="icon" onClick={() => changeOption(setGridSize, boardSizes, gridSize, -1)} disabled={gridSize === 3}><ArrowLeft/></Button>
                     <span className="font-semibold text-lg">{gridSize} x {gridSize}</span>
@@ -308,7 +276,7 @@ const DotsAndBoxes = () => {
     return <div className="flex flex-col items-center gap-4">{renderSetup()}</div>
   }
 
-  const dotSize = '12px'; // 0.75rem
+  const dotSize = 'auto'; 
   const gridTemplate = `repeat(${gridSize}, ${dotSize})` + ` repeat(${gridSize - 1}, 1fr)`.repeat(1);
   const gridStyle = {
       gridTemplateColumns: gridTemplate.replace(/ (repeat)/g, ''),
@@ -316,7 +284,7 @@ const DotsAndBoxes = () => {
   };
 
   return (
-      <div className="flex flex-col items-center gap-4">
+      <div className="flex flex-col items-center gap-4 w-full">
         <div className="w-full max-w-md flex justify-around items-center p-4 rounded-lg bg-muted text-lg">
            <div className={cn("flex items-center gap-2 font-bold p-2 rounded-md transition-all", currentPlayer === 'player' && 'bg-blue-500/20')}>
                <User className="text-blue-500"/> <span className="text-foreground">You: {scores.player}</span>

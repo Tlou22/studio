@@ -44,6 +44,7 @@ const DotsAndBoxes = () => {
 
     const checkSquare = (row: number, col: number) => {
       if (
+        row >= 0 && col >= 0 &&
         row < GRID_SIZE - 1 && col < GRID_SIZE - 1 &&
         hLines[row][col] && hLines[row + 1][col] &&
         vLines[row][col] && vLines[row][col + 1] &&
@@ -56,15 +57,15 @@ const DotsAndBoxes = () => {
 
     // A line can complete at most two boxes.
     // Check the box(es) adjacent to the line that was just clicked.
-    if (r < GRID_SIZE - 1 && c < GRID_SIZE) { // Horizontal line check
-      if (r > 0) checkSquare(r - 1, c); // Box above
-      checkSquare(r, c); // Box below
-    } else { // Vertical line check
-      const row = r;
-      const col = c;
-      if (col > 0) checkSquare(row, col - 1); // Box to the left
-      checkSquare(row, col); // Box to the right
+    if (c < GRID_SIZE -1) { // Horizontal line check
+        if (r > 0) checkSquare(r - 1, c); // Box above
+        if (r < GRID_SIZE -1) checkSquare(r, c); // Box below
+    } 
+    if (r < GRID_SIZE -1) { // Vertical line check
+      if (c > 0) checkSquare(r, c - 1); // Box to the left
+      if (c < GRID_SIZE -1) checkSquare(r, c); // Box to the right
     }
+
 
     return { newBoxesCompleted, newBoxOwners };
   }, []);

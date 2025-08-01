@@ -1,343 +1,68 @@
 
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Button } from './ui/button';
+import React from 'react';
 import { cn } from '@/lib/utils';
-import { Award, Cpu, RefreshCw, User, Play, ArrowLeft, ArrowRight } from 'lucide-react';
-import { Card, CardContent } from './ui/card';
-import { Label } from './ui/label';
 
-type Player = 'player' | 'ai';
-type GameState = 'setup' | 'playing' | 'gameOver';
-type Difficulty = 'easy' | 'medium' | 'hard';
+// A single dot in the timeline
+const TimelineDot = () => (
+    <div className="flex-shrink-0 w-4 h-4 bg-white rounded-full ring-2 ring-primary ring-offset-2 ring-offset-background" />
+);
 
-const delay = (ms: number) => new Promise(res => setTimeout(res, ms));
+// A vertical connector line (dashed)
+const VerticalConnector = () => (
+    <div className="flex-grow w-px border-l-2 border-dashed border-border/50" />
+);
+
+// A solid horizontal separator line
+const HorizontalSeparator = () => (
+    <div className="w-full h-0.5 bg-primary my-4" />
+);
+
+// A single item in the timeline, consisting of a dot and its content
+const TimelineItem = ({ children, isLast = false }: { children: React.ReactNode, isLast?: boolean }) => (
+    <div className="flex gap-6">
+        <div className="flex flex-col items-center">
+            <TimelineDot />
+            {!isLast && <VerticalConnector />}
+        </div>
+        <div className="flex-grow pb-10">
+            {children}
+        </div>
+    </div>
+);
+
 
 const DotsAndBoxes = () => {
-  const [gridSize, setGridSize] = useState(3);
-  const [difficulty, setDifficulty] = useState<Difficulty>('medium');
-  const [gameState, setGameState] = useState<GameState>('setup');
-
-  const [horizontalLines, setHorizontalLines] = useState<boolean[][]>([]);
-  const [verticalLines, setVerticalLines] = useState<boolean[][]>([]);
-  const [boxes, setBoxes] = useState<(Player | null)[][]>([]);
-  
-  const [scores, setScores] = useState({ player: 0, ai: 0 });
-  const [currentPlayer, setCurrentPlayer] = useState<Player>('player');
-  const [isAiThinking, setIsAiThinking] = useState(false);
-  const [winner, setWinner] = useState<Player | 'draw' | null>(null);
-  
-  const isMounted = useRef(false);
-
-  const startGame = useCallback(() => {
-    const size = gridSize;
-    setHorizontalLines(Array(size).fill(0).map(() => Array(size - 1).fill(false)));
-    setVerticalLines(Array(size - 1).fill(0).map(() => Array(size).fill(false)));
-    setBoxes(Array(size - 1).fill(0).map(() => Array(size - 1).fill(null)));
-    setScores({ player: 0, ai: 0 });
-    setCurrentPlayer('player');
-    setWinner(null);
-    setIsAiThinking(false);
-    setGameState('playing');
-  }, [gridSize]);
-  
-  const checkForCompletedBox = useCallback((hLines: boolean[][], vLines: boolean[][], currentBoxes: (Player|null)[][]) => {
-      let boxesCompleted = 0;
-      const newBoxOwners = currentBoxes.map(row => [...row]);
-
-      for (let r = 0; r < gridSize - 1; r++) {
-          for (let c = 0; c < gridSize - 1; c++) {
-              if (newBoxOwners[r][c] === null) { // Only check un-owned boxes
-                  const top = hLines[r][c];
-                  const bottom = hLines[r + 1][c];
-                  const left = vLines[r][c];
-                  const right = vLines[r][c + 1];
-
-                  if (top && bottom && left && right) {
-                      newBoxOwners[r][c] = currentPlayer;
-                      boxesCompleted++;
-                  }
-              }
-          }
-      }
-      return { boxesCompleted, newBoxOwners };
-  }, [gridSize, currentPlayer]);
-
-
-  const handleLineClick = useCallback((type: 'h' | 'v', row: number, col: number) => {
-    if (gameState !== 'playing' || (type === 'h' && horizontalLines[row]?.[col]) || (type === 'v' && verticalLines[row]?.[col]) || (currentPlayer === 'player' && isAiThinking)) {
-      return;
-    }
-
-    let newH = horizontalLines.map(r => [...r]);
-    let newV = verticalLines.map(r => [...r]);
-
-    if (type === 'h') newH[row][col] = true;
-    else newV[row][col] = true;
-    
-    setHorizontalLines(newH);
-    setVerticalLines(newV);
-
-    const { boxesCompleted, newBoxOwners } = checkForCompletedBox(newH, newV, boxes);
-    
-    if (boxesCompleted > 0) {
-        setBoxes(newBoxOwners);
-        setScores(s => ({ ...s, [currentPlayer]: s[currentPlayer] + boxesCompleted }));
-        // Player gets another turn, do not switch player
-    } else {
-        setCurrentPlayer(p => p === 'player' ? 'ai' : 'player');
-    }
-  }, [gameState, isAiThinking, horizontalLines, verticalLines, currentPlayer, checkForCompletedBox, boxes]);
-
-  const runAiTurn = useCallback(async () => {
-    setIsAiThinking(true);
-    await delay(800);
-
-    const availableMoves: {type: 'h' | 'v', row: number, col: number}[] = [];
-    horizontalLines.forEach((row, r) => row.forEach((val, c) => !val && availableMoves.push({type: 'h', row: r, col: c})));
-    verticalLines.forEach((row, r) => row.forEach((val, c) => !val && availableMoves.push({type: 'v', row: r, col: c})));
-    
-    if (availableMoves.length === 0) {
-      setIsAiThinking(false);
-      return;
-    }
-    
-    // AI Priority 1: Find a move that completes a box.
-    for (const move of availableMoves) {
-      const tempH = horizontalLines.map(r => [...r]);
-      const tempV = verticalLines.map(r => [...r]);
-      if(move.type === 'h') tempH[move.row][move.col] = true;
-      else tempV[move.row][move.col] = true;
-      
-      if(checkForCompletedBox(tempH, tempV, boxes).boxesCompleted > 0) {
-        handleLineClick(move.type, move.row, move.col);
-        setIsAiThinking(false);
-        return;
-      }
-    }
-    
-    const shouldMakeRandomMove = 
-      (difficulty === 'easy' && Math.random() < 0.7) ||
-      (difficulty === 'medium' && Math.random() < 0.3);
-
-    if (shouldMakeRandomMove) {
-      const randomMove = availableMoves[Math.floor(Math.random() * availableMoves.length)];
-      handleLineClick(randomMove.type, randomMove.row, randomMove.col);
-      setIsAiThinking(false);
-      return;
-    }
-    
-    const safeMoves = availableMoves.filter(move => {
-        const tempH = horizontalLines.map(r => [...r]);
-        const tempV = verticalLines.map(r => [...r]);
-        if(move.type === 'h') tempH[move.row][move.col] = true;
-        else tempV[move.row][move.col] = true;
-
-        let opponentCanScore = false;
-        for(let r = 0; r < gridSize - 1; r++){
-            for(let c = 0; c < gridSize - 1; c++){
-                const lines = [tempH[r][c], tempH[r+1][c], tempV[r][c], tempV[r][c+1]];
-                if(lines.filter(Boolean).length === 3) {
-                    opponentCanScore = true;
-                    break;
-                }
-            }
-            if(opponentCanScore) break;
-        }
-        return !opponentCanScore;
-    });
-
-    const move = safeMoves.length > 0 ? safeMoves[Math.floor(Math.random() * safeMoves.length)] : availableMoves[Math.floor(Math.random() * availableMoves.length)];
-    handleLineClick(move.type, move.row, move.col);
-    setIsAiThinking(false);
-
-  }, [horizontalLines, verticalLines, difficulty, gridSize, checkForCompletedBox, boxes, handleLineClick]);
-  
-  useEffect(() => {
-    // This effect handles game over check and AI turn triggering.
-    if (!isMounted.current) {
-        isMounted.current = true;
-        return;
-    }
-    if (gameState !== 'playing') return;
-
-    const totalBoxes = (gridSize - 1) * (gridSize - 1);
-    if (scores.player + scores.ai === totalBoxes && totalBoxes > 0) {
-      setGameState('gameOver');
-      let newWinner: Player | 'draw' | null = null;
-      if (scores.player > scores.ai) newWinner = 'player';
-      else if (scores.ai > scores.player) newWinner = 'ai';
-      else newWinner = 'draw';
-      setWinner(newWinner);
-      return;
-    }
-
-    if (currentPlayer === 'ai' && !isAiThinking) {
-      runAiTurn();
-    }
-  }, [scores, currentPlayer, gameState, gridSize, isAiThinking, runAiTurn]);
-  
-  const renderGrid = () => {
-    const items = [];
-    const size = gridSize;
-    for (let r = 0; r < size * 2 - 1; r++) {
-      for (let c = 0; c < size * 2 - 1; c++) {
-        const key = `${r}-${c}`;
-        // DOT
-        if (r % 2 === 0 && c % 2 === 0) {
-          items.push(
-            <div key={key} className="flex items-center justify-center">
-              <div className="w-3 h-3 bg-white rounded-full border-2 border-primary shadow-md z-10" />
-            </div>
-          );
-        } 
-        // HORIZONTAL LINE
-        else if (r % 2 === 0 && c % 2 !== 0) {
-          const row = r / 2;
-          const col = (c - 1) / 2;
-          const isClicked = horizontalLines[row]?.[col];
-          const isClickable = currentPlayer === 'player' && !isClicked && !isAiThinking;
-          items.push(
-            <div key={key} className={cn("flex items-center justify-center p-1", isClickable && "cursor-pointer group")} onClick={() => isClickable && handleLineClick('h', row, col)}>
-              <div className={cn(
-                  "h-[2px] w-full bg-border/20 transition-colors",
-                  isClicked ? "bg-primary" : "group-hover:bg-primary/50"
-              )}/>
-            </div>
-          );
-        } 
-        // VERTICAL LINE
-        else if (r % 2 !== 0 && c % 2 === 0) {
-          const row = (r - 1) / 2;
-          const col = c / 2;
-          const isClicked = verticalLines[row]?.[col];
-          const isClickable = currentPlayer === 'player' && !isClicked && !isAiThinking;
-          items.push(
-            <div key={key} className={cn("flex items-center justify-center p-1", isClickable && "cursor-pointer group")} onClick={() => isClickable && handleLineClick('v', row, col)}>
-                <div className={cn(
-                    "w-[2px] h-full bg-border/20 transition-colors",
-                    isClicked ? "bg-primary" : "group-hover:bg-primary/50"
-                )}/>
-            </div>
-          );
-        } 
-        // BOX
-        else {
-          const row = (r-1)/2;
-          const col = (c-1)/2;
-          const owner = boxes[row]?.[col];
-          items.push(
-            <div key={key} className={cn(
-                "h-full w-full flex items-center justify-center transition-colors rounded-sm",
-                owner === 'player' && 'bg-blue-500/30',
-                owner === 'ai' && 'bg-red-500/30'
-            )}>
-              {owner === 'player' && <User className="text-blue-400"/>}
-              {owner === 'ai' && <Cpu className="text-red-400"/>}
-            </div>
-          );
-        }
-      }
-    }
-    return items;
-  };
-  
-  const renderSetup = () => {
-    const difficulties: Difficulty[] = ['easy', 'medium', 'hard'];
-    const boardSizes = [3, 4, 5, 6];
-
-    const changeOption = <T,>(setter: React.Dispatch<React.SetStateAction<T>>, options: T[], current: T, direction: 1 | -1) => {
-        const currentIndex = options.indexOf(current);
-        const nextIndex = (currentIndex + direction + options.length) % options.length;
-        setter(options[nextIndex]);
-    }
-    
     return (
-      <Card className="w-full max-w-sm bg-card/80 backdrop-blur-sm">
-        <CardContent className="p-6 space-y-6">
-            <h2 className="text-2xl font-bold text-center text-primary">Game Options</h2>
-            <div className='space-y-4'>
-                <Label className="text-center block text-muted-foreground">Computer Difficulty</Label>
-                <div className="flex items-center justify-between bg-muted p-2 rounded-md">
-                    <Button variant="ghost" size="icon" onClick={() => changeOption(setDifficulty, difficulties, difficulty, -1)}><ArrowLeft/></Button>
-                    <span className="font-semibold text-lg capitalize">{difficulty}</span>
-                    <Button variant="ghost" size="icon" onClick={() => changeOption(setDifficulty, difficulties, difficulty, 1)}><ArrowRight/></Button>
-                </div>
+        <div className="bg-background text-foreground p-8 rounded-lg w-full max-w-2xl mx-auto">
+            <div className="flex flex-col">
+                <TimelineItem>
+                    <div className="h-10" />
+                </TimelineItem>
+
+                <TimelineItem>
+                     <div className="h-10" />
+                </TimelineItem>
+
+                <TimelineItem>
+                   <div className="h-10" />
+                </TimelineItem>
+                
+                <HorizontalSeparator />
+
+                <TimelineItem>
+                     <div className="h-10" />
+                </TimelineItem>
+
+                <HorizontalSeparator />
+                
+                <TimelineItem isLast>
+                    <div className="h-10" />
+                </TimelineItem>
             </div>
-            <div className='space-y-4'>
-                <Label className="text-center block text-muted-foreground">Board Size</Label>
-                 <div className="flex items-center justify-between bg-muted p-2 rounded-md">
-                    <Button variant="ghost" size="icon" onClick={() => changeOption(setGridSize, boardSizes, gridSize, -1)} disabled={gridSize === 3}><ArrowLeft/></Button>
-                    <span className="font-semibold text-lg">{gridSize} x {gridSize}</span>
-                    <Button variant="ghost" size="icon" onClick={() => changeOption(setGridSize, boardSizes, gridSize, 1)} disabled={gridSize === 6}><ArrowRight/></Button>
-                </div>
-            </div>
-            <Button className="w-full" size="lg" onClick={startGame}><Play className="mr-2 h-5 w-5"/> Start Game</Button>
-        </CardContent>
-      </Card>
-    )
-  }
-
-  if (gameState === 'setup') {
-    return <div className="flex flex-col items-center gap-4">{renderSetup()}</div>
-  }
-
-  const dotSize = '12px'; // Fixed size for dots
-  const gridTemplate = `repeat(${gridSize}, ${dotSize})` + ` repeat(${gridSize - 1}, 1fr)`.repeat(1);
-  const gridStyle = {
-      gridTemplateColumns: gridTemplate.replace(/ (repeat)/g, ''),
-      gridTemplateRows: gridTemplate.replace(/ (repeat)/g, ''),
-  };
-
-  return (
-      <div className="flex flex-col items-center gap-4 w-full">
-        <div className="w-full max-w-md flex justify-around items-center p-4 rounded-lg bg-muted text-lg">
-           <div className={cn("flex items-center gap-2 font-bold p-2 rounded-md transition-all", currentPlayer === 'player' && 'bg-blue-500/20')}>
-               <User className="text-blue-500"/> <span className="text-foreground">You: {scores.player}</span>
-           </div>
-           <div className={cn("flex items-center gap-2 font-bold p-2 rounded-md transition-all", currentPlayer === 'ai' && 'bg-red-500/20')}>
-               <Cpu className="text-red-500"/> <span className="text-foreground">AI: {scores.ai}</span>
-           </div>
         </div>
-
-        <div className="relative">
-            <div
-              className="grid p-4 bg-card border rounded-lg shadow-md"
-              style={{
-                ...gridStyle,
-                width: 'clamp(300px, 90vw, 500px)',
-                aspectRatio: '1/1'
-              }}
-            >
-              {renderGrid()}
-            </div>
-            <AnimatePresence>
-            {gameState === 'gameOver' && (
-                <motion.div
-                    initial={{ opacity: 0, scale: 0.5 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center z-20 rounded-lg"
-                >
-                    <Award className="w-16 h-16 text-yellow-400"/>
-                    <h2 className="text-3xl font-bold text-white mt-2">
-                        {winner === 'player' ? 'You Win!' : winner === 'ai' ? 'AI Wins!' : "It's a Draw!"}
-                    </h2>
-                    <p className="text-white/80">Final Score: You {scores.player} - {scores.ai} AI</p>
-                    <div className='flex gap-2'>
-                        <Button onClick={startGame} className="mt-4"><RefreshCw className="mr-2 h-4 w-4"/>Play Again</Button>
-                        <Button onClick={() => setGameState('setup')} variant="secondary" className="mt-4">Change Settings</Button>
-                    </div>
-                </motion.div>
-            )}
-            </AnimatePresence>
-        </div>
-        <div className="text-center text-muted-foreground h-6">
-            {isAiThinking && currentPlayer === 'ai' && <p className="animate-pulse">AI is thinking...</p>}
-        </div>
-      </div>
-  );
+    );
 };
 
 export default DotsAndBoxes;

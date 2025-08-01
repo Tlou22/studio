@@ -228,7 +228,7 @@ const DotsAndBoxes = () => {
                  if (bestMove.type === 'horizontal') tempH[bestMove.r][bestMove.c] = { owner: 'AI' };
                  else tempV[bestMove.r][bestMove.c] = { owner: 'AI' };
 
-                const { newBoxes, boxesCompleted } = checkForCompletedBox(bestMove.r, bestMove.c, 'AI', bestMove.type, tempH, tempV, currentBoxes);
+                const { newBoxes, boxesCompleted } = checkForCompletedBox(bestMove.r, bestMove.c, 'horizontal', 'AI', tempH, tempV, currentBoxes);
                 
                 setHorizontalLines([...tempH]);
                 setVerticalLines([...tempV]);
@@ -237,7 +237,7 @@ const DotsAndBoxes = () => {
                     setBoxes(newBoxes);
                     const newScores = { ...scores, AI: scores.AI + boxesCompleted };
                     setScores(newScores);
-                    currentBoxes = newBoxes;
+                    currentBoxes = newBoxes; // CRITICAL FIX: Update currentBoxes for the next loop iteration
                     const isGameOver = checkGameOver(newScores);
                     if (isGameOver) {
                        goAgain = false;
@@ -394,7 +394,4 @@ const DotsAndBoxes = () => {
         </div>
     );
 };
-
 export default DotsAndBoxes;
-
-    

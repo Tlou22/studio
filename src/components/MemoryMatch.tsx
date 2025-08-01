@@ -4,12 +4,12 @@
 import { useState, useEffect } from 'react';
 import { generateMemoryMatchImages } from '@/ai/flows/generate-memory-match-images-flow';
 import { Button } from '@/components/ui/button';
-import { Loader2, RefreshCw, AlertTriangle, CheckCircle, Clock } from 'lucide-react';
+import { Loader2, RefreshCw, AlertTriangle, CheckCircle, BrainCircuit } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
-import { Card } from './ui/card';
+import { Card, CardContent } from './ui/card';
 import { Label } from './ui/label';
 import { Input } from './ui/input';
 import { RadioGroup, RadioGroupItem } from './ui/radio-group';

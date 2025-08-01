@@ -11,14 +11,14 @@ import { ai, isApiKeyConfigured } from '@/ai/genkit';
 import { z } from 'zod';
 import { googleAI } from '@genkit-ai/googleai';
 
-export const GenerateImagesInputSchema = z.object({
+const GenerateImagesInputSchema = z.object({
   theme: z.string().describe('The theme for the images, e.g., "South African animals" or "common fruits".'),
   numPairs: z.number().int().positive().describe('The number of image pairs to generate.'),
 });
 export type GenerateImagesInput = z.infer<typeof GenerateImagesInputSchema>;
 
 // The output is an array of objects, each containing two identical base64 image strings for a pair.
-export const GenerateImagesOutputSchema = z.array(z.object({
+const GenerateImagesOutputSchema = z.array(z.object({
     id: z.number(),
     imageSrc: z.string().describe("A data URI of the generated image. Expected format: 'data:image/png;base64,<encoded_data>'."),
 }));

@@ -1,5 +1,4 @@
-
-"use client";
+'use client';
 
 import React, { createContext, useContext, ReactNode } from 'react';
 
@@ -12,6 +11,9 @@ interface AuthContextType {
   user: null;
   isAdmin: boolean;
   isLoading: boolean;
+  // Stub functions to prevent runtime errors in components that might still call them.
+  createUserWithEmail: (...args: any[]) => Promise<any>;
+  signInWithEmail: (...args: any[]) => Promise<any>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -21,13 +23,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     user: null,
     isAdmin: false,
     isLoading: false,
+    createUserWithEmail: async () => {},
+    signInWithEmail: async () => {},
   };
 
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 
 export const useAuth = (): AuthContextType => {

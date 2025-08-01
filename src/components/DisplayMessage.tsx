@@ -43,6 +43,8 @@ const commonPhrases = [
     "How much is it?",
 ];
 
+const commonEmojis = ["👍", "👎", "✅", "❌", "👋", "🙏", "📍", "🗺️", "🚕", "💰", "💳", "🛑", "➡️", "⬅️", "❓", "⏰"];
+
 // A small wrapper to use Suspense for the DisplayMessage component
 function DisplayMessageWrapper() {
   return (
@@ -287,6 +289,22 @@ const DisplayMessage = () => {
             </div>
 
             <div className="space-y-4">
+                <h4 className="text-lg font-semibold">Quick Emojis</h4>
+                <div className="flex flex-wrap gap-2">
+                    {commonEmojis.map((emoji, i) => (
+                        <Button
+                            key={i}
+                            variant="outline"
+                            className="text-2xl p-4 h-auto aspect-square"
+                            onClick={() => showFullScreen(emoji)}
+                        >
+                            {emoji}
+                        </Button>
+                    ))}
+                </div>
+            </div>
+
+            <div className="space-y-4">
                 <h4 className="text-lg font-semibold">My Phrases</h4>
                 <div className="flex flex-wrap gap-2">
                     <Button variant={!activeFilter ? 'secondary' : 'ghost'} size="sm" onClick={() => setActiveFilter(null)}>All</Button>
@@ -367,3 +385,5 @@ const DisplayMessage = () => {
 };
 
 export default DisplayMessageWrapper;
+
+    

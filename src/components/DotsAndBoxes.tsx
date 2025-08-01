@@ -53,91 +53,47 @@ const DotsAndBoxes = () => {
         setGameState('playing');
     }, []);
 
-    const handleLineClick = useCallback(async (row: number, col: number, type: 'horizontal' | 'vertical') => {
-        if (gameState !== 'playing' || currentPlayer !== 'User' || isAiThinking) return;
-
-        let isMoveValid = false;
-        if (type === 'horizontal' && !horizontalLines[row][col].owner) {
-            const newLines = horizontalLines.map(r => r.slice());
-            newLines[row][col] = { owner: 'User' };
-            setHorizontalLines(newLines);
-            isMoveValid = true;
-        } else if (type === 'vertical' && !verticalLines[row][col].owner) {
-            const newLines = verticalLines.map(r => r.slice());
-            newLines[row][col] = { owner: 'User' };
-            setVerticalLines(newLines);
-            isMoveValid = true;
-        }
-
-        if (isMoveValid) {
-            const { newBoxes, boxesCompleted } = checkForCompletedBox(row, col, type, 'User');
-            
-            if (boxesCompleted > 0) {
-                 setBoxes(newBoxes);
-                 setScores(s => ({ ...s, User: s.User + boxesCompleted }));
-                 checkGameOver(newBoxes);
-            } else {
-                 setCurrentPlayer('AI');
-            }
-        }
-    }, [gameState, currentPlayer, isAiThinking, horizontalLines, verticalLines]);
-
-    const checkForCompletedBox = useCallback((row: number, col: number, type: 'horizontal' | 'vertical', player: Player) => {
+    const checkForCompletedBox = useCallback((row: number, col: number, type: 'horizontal' | 'vertical', player: Player, currentH: LineState[][], currentV: LineState[][], currentB: BoxState[][]) => {
         let boxesCompleted = 0;
-        const newBoxes = boxes.map(r => r.map(b => ({...b})));
+        const newBoxes = currentB.map(r => r.map(b => ({...b})));
+
+        const checkCompletion = (r: number, c: number) => {
+            if (r >= 0 && r < gridSize && c >= 0 && c < gridSize) {
+                if (
+                    currentH[r][c].owner &&
+                    currentH[r+1][c].owner &&
+                    currentV[r][c].owner &&
+                    currentV[r][c+1].owner &&
+                    !newBoxes[r][c].owner
+                ) {
+                    newBoxes[r][c].owner = player;
+                    boxesCompleted++;
+                }
+            }
+        };
 
         if (type === 'horizontal') {
-            // Check box below
-            if (row < gridSize) {
-                if (horizontalLines[row+1]?.[col]?.owner && verticalLines[row]?.[col]?.owner && verticalLines[row]?.[col+1]?.owner) {
-                    if (!newBoxes[row][col].owner) {
-                        newBoxes[row][col].owner = player;
-                        boxesCompleted++;
-                    }
-                }
-            }
-            // Check box above
-            if (row > 0) {
-                 if (horizontalLines[row-1]?.[col]?.owner && verticalLines[row-1]?.[col]?.owner && verticalLines[row-1]?.[col+1]?.owner) {
-                    if (!newBoxes[row-1][col].owner) {
-                        newBoxes[row-1][col].owner = player;
-                        boxesCompleted++;
-                    }
-                }
-            }
+            checkCompletion(row - 1, col); // Box above
+            checkCompletion(row, col);     // Box below
         } else { // vertical
-             // Check box to the right
-            if (col < gridSize) {
-                if (verticalLines[row]?.[col+1]?.owner && horizontalLines[row]?.[col]?.owner && horizontalLines[row+1]?.[col]?.owner) {
-                    if (!newBoxes[row][col].owner) {
-                        newBoxes[row][col].owner = player;
-                        boxesCompleted++;
-                    }
-                }
-            }
-            // Check box to the left
-            if (col > 0) {
-                if (verticalLines[row]?.[col-1]?.owner && horizontalLines[row]?.[col-1]?.owner && horizontalLines[row+1]?.[col-1]?.owner) {
-                    if (!newBoxes[row][col-1].owner) {
-                        newBoxes[row][col-1].owner = player;
-                        boxesCompleted++;
-                    }
-                }
-            }
+            checkCompletion(row, col - 1); // Box to the left
+            checkCompletion(row, col);     // Box to the right
         }
+        
         return { newBoxes, boxesCompleted };
-    }, [boxes, horizontalLines, verticalLines, gridSize]);
+    }, [gridSize]);
 
-    const checkGameOver = (currentBoxes: BoxState[][]) => {
+    const checkGameOver = useCallback((currentScores: { User: number, AI: number }) => {
         const totalBoxes = gridSize * gridSize;
-        const currentScore = currentBoxes.flat().filter(b => b.owner).length;
-        if (currentScore === totalBoxes) {
+        const currentTotalScore = currentScores.User + currentScores.AI;
+
+        if (currentTotalScore === totalBoxes) {
             setGameState('over');
             let newTotalWins = totalWins;
-            if (scores.User > scores.AI) {
+            if (currentScores.User > currentScores.AI) {
                 setWinner('User');
                 newTotalWins++;
-            } else if (scores.AI > scores.User) {
+            } else if (currentScores.AI > currentScores.User) {
                 setWinner('AI');
             } else {
                 setWinner('Draw');
@@ -147,86 +103,131 @@ const DotsAndBoxes = () => {
             return true;
         }
         return false;
-    };
+    }, [gridSize, totalWins]);
     
-    const aiTurn = useCallback(async () => {
-        if (gameState !== 'playing') return;
-        setIsAiThinking(true);
-        await new Promise(res => setTimeout(res, 500 + Math.random() * 500));
+    const handleLineClick = useCallback((row: number, col: number, type: 'horizontal' | 'vertical') => {
+        if (gameState !== 'playing' || currentPlayer !== 'User' || isAiThinking) return;
 
-        let moveMade = false;
+        let isMoveValid = false;
         let tempH = horizontalLines.map(r => r.slice());
         let tempV = verticalLines.map(r => r.slice());
-        let tempBoxes = boxes.map(r => r.map(b => ({...b})));
 
-        // --- AI LOGIC ---
-        // 1. Find a move that completes a box
-        for (let r = 0; r < gridSize; r++) {
-            for (let c = 0; c < gridSize; c++) {
-                 const lines = [
-                    { r, c, type: 'h', line: tempH[r][c], count: [tempH[r+1]?.[c], tempV[r]?.[c], tempV[r]?.[c+1]].filter(Boolean).filter(l => l.owner).length },
-                    { r, c:c+1, type: 'v', line: tempV[r][c+1], count: [tempH[r]?.[c], tempH[r+1]?.[c], tempV[r]?.[c]].filter(Boolean).filter(l => l.owner).length },
-                    { r:r+1, c, type: 'h', line: tempH[r+1][c], count: [tempH[r]?.[c], tempV[r]?.[c], tempV[r]?.[c+1]].filter(Boolean).filter(l => l.owner).length },
-                    { r, c, type: 'v', line: tempV[r][c], count: [tempH[r]?.[c], tempH[r+1]?.[c], tempV[r]?.[c+1]].filter(Boolean).filter(l => l.owner).length }
-                ];
-                const winningMove = lines.find(l => !l.line.owner && l.count === 3);
-
-                if (winningMove) {
-                    if (winningMove.type === 'h') tempH[winningMove.r][winningMove.c] = { owner: 'AI' };
-                    else tempV[winningMove.r][winningMove.c] = { owner: 'AI' };
-                    
-                    const { newBoxes, boxesCompleted } = checkForCompletedBox(winningMove.r, winningMove.c, winningMove.type as 'horizontal' | 'vertical', 'AI');
-                    if (boxesCompleted > 0) {
-                        tempBoxes = newBoxes;
-                        setScores(s => ({ ...s, AI: s.AI + boxesCompleted }));
-                    }
-                    moveMade = true;
-                    break;
-                }
-            }
-            if(moveMade) break;
+        if (type === 'horizontal' && !tempH[row][col].owner) {
+            tempH[row][col] = { owner: 'User' };
+            isMoveValid = true;
+        } else if (type === 'vertical' && !tempV[row][col].owner) {
+            tempV[row][col] = { owner: 'User' };
+            isMoveValid = true;
         }
 
-        // 2. If no winning move, find a safe move (doesn't give opponent a box)
-        if (!moveMade) {
-             const availableMoves: { r: number, c: number, type: 'h' | 'v' }[] = [];
-             for (let r = 0; r <= gridSize; r++) for (let c = 0; c < gridSize; c++) if (!tempH[r][c].owner) availableMoves.push({ r, c, type: 'h' });
-             for (let r = 0; r < gridSize; r++) for (let c = 0; c <= gridSize; c++) if (!tempV[r][c].owner) availableMoves.push({ r, c, type: 'v' });
+        if (isMoveValid) {
+            const { newBoxes, boxesCompleted } = checkForCompletedBox(row, col, type, 'User', tempH, tempV, boxes);
             
-            const safeMoves = availableMoves.filter(move => {
-                const box1Lines = move.type === 'h' ? [tempH[move.r+1]?.[move.c], tempV[move.r]?.[move.c], tempV[move.r]?.[move.c+1]] : [tempV[move.r]?.[move.c+1], tempH[move.r]?.[move.c], tempH[move.r+1]?.[move.c]];
-                const box2Lines = move.type === 'h' ? [tempH[move.r-1]?.[move.c], tempV[move.r-1]?.[move.c], tempV[move.r-1]?.[move.c+1]] : [tempV[move.r]?.[move.c-1], tempH[move.r]?.[move.c-1], tempH[move.r+1]?.[move.c-1]];
-                return box1Lines.filter(l => l?.owner).length < 2 && box2Lines.filter(l => l?.owner).length < 2;
-            });
-            
-            const movePool = safeMoves.length > 0 ? safeMoves : availableMoves;
-            if(movePool.length > 0) {
-                const randomMove = movePool[Math.floor(Math.random() * movePool.length)];
-                if (randomMove.type === 'h') tempH[randomMove.r][randomMove.c] = { owner: 'AI' };
-                else tempV[randomMove.r][randomMove.c] = { owner: 'AI' };
-                moveMade = true;
+            setHorizontalLines(tempH);
+            setVerticalLines(tempV);
+
+            if (boxesCompleted > 0) {
+                 setBoxes(newBoxes);
+                 const newScores = { ...scores, User: scores.User + boxesCompleted };
+                 setScores(newScores);
+                 checkGameOver(newScores);
+            } else {
+                 setCurrentPlayer('AI');
+            }
+        }
+    }, [gameState, currentPlayer, isAiThinking, horizontalLines, verticalLines, boxes, scores, checkForCompletedBox, checkGameOver]);
+    
+    const aiTurn = useCallback(async () => {
+        if (gameState !== 'playing' || gameState === 'over') return;
+        setIsAiThinking(true);
+        await new Promise(res => setTimeout(res, 500));
+
+        let tempH = horizontalLines.map(r => r.slice());
+        let tempV = verticalLines.map(r => r.slice());
+        
+        let bestMove: {r: number, c: number, type: 'horizontal' | 'vertical'} | null = null;
+        let maxBoxes = -1;
+
+        // --- AI LOGIC ---
+        // 1. Find a move that completes a box (or multiple boxes)
+        for (let r = 0; r <= gridSize; r++) {
+            for (let c = 0; c <= gridSize; c++) {
+                if (c < gridSize && !tempH[r][c].owner) {
+                    const tempHCopy = tempH.map(row => [...row]);
+                    tempHCopy[r][c] = { owner: 'AI' };
+                    const { boxesCompleted } = checkForCompletedBox(r, c, 'horizontal', 'AI', tempHCopy, tempV, boxes);
+                    if (boxesCompleted > maxBoxes) {
+                        maxBoxes = boxesCompleted;
+                        bestMove = {r, c, type: 'horizontal'};
+                    }
+                }
+                 if (r < gridSize && !tempV[r][c].owner) {
+                    const tempVCopy = tempV.map(row => [...row]);
+                    tempVCopy[r][c] = { owner: 'AI' };
+                    const { boxesCompleted } = checkForCompletedBox(r, c, 'vertical', 'AI', tempH, tempVCopy, boxes);
+                    if (boxesCompleted > maxBoxes) {
+                        maxBoxes = boxesCompleted;
+                        bestMove = {r, c, type: 'vertical'};
+                    }
+                }
             }
         }
         
-        setHorizontalLines(tempH);
-        setVerticalLines(tempV);
-        setBoxes(tempBoxes);
-
-        if (checkGameOver(tempBoxes)) {
-            setIsAiThinking(false);
-            return;
-        }
-
-        // Check if the move completed a box, if so, AI gets another turn
-        const { boxesCompleted } = checkForCompletedBox(0, 0, 'horizontal', 'AI'); // This check is just for the turn logic
-        if (moveMade && boxesCompleted > 0) {
-            aiTurn(); // Recursive call for another turn
+        if (maxBoxes > 0 && bestMove) {
+             if (bestMove.type === 'horizontal') tempH[bestMove.r][bestMove.c] = { owner: 'AI' };
+             else tempV[bestMove.r][bestMove.c] = { owner: 'AI' };
         } else {
-            setCurrentPlayer('User');
+            // 2. If no winning move, find a safe move (doesn't give opponent a box)
+            const availableMoves: { r: number, c: number, type: 'horizontal' | 'vertical' }[] = [];
+            for (let r = 0; r <= gridSize; r++) for (let c = 0; c < gridSize; c++) if (!tempH[r][c].owner) availableMoves.push({ r, c, type: 'horizontal' });
+            for (let r = 0; r < gridSize; r++) for (let c = 0; c <= gridSize; c++) if (!tempV[r][c].owner) availableMoves.push({ r, c, type: 'vertical' });
+
+            const safeMoves = availableMoves.filter(move => {
+                const tempHCopy = tempH.map(row => [...row]);
+                const tempVCopy = tempV.map(row => [...row]);
+                 if (move.type === 'horizontal') tempHCopy[move.r][move.c] = { owner: 'AI' };
+                 else tempVCopy[move.r][move.c] = { owner: 'AI' };
+                const { boxesCompleted } = checkForCompletedBox(move.r, move.c, move.type, 'User', tempHCopy, tempVCopy, boxes);
+                return boxesCompleted === 0;
+            });
+
+            const movePool = safeMoves.length > 0 ? safeMoves : availableMoves;
+            if(movePool.length > 0) {
+                const randomMove = movePool[Math.floor(Math.random() * movePool.length)];
+                if (randomMove.type === 'horizontal') tempH[randomMove.r][randomMove.c] = { owner: 'AI' };
+                else tempV[randomMove.r][randomMove.c] = { owner: 'AI' };
+                bestMove = randomMove;
+            }
+        }
+        
+        if (bestMove) {
+            const initialAIScore = scores.AI;
+            const { newBoxes, boxesCompleted } = checkForCompletedBox(bestMove.r, bestMove.c, bestMove.type, 'AI', tempH, tempV, boxes);
+            
+            setHorizontalLines(tempH);
+            setVerticalLines(tempV);
+
+            if (boxesCompleted > 0) {
+                setBoxes(newBoxes);
+                const newScores = { ...scores, AI: scores.AI + boxesCompleted };
+                setScores(newScores);
+                const isGameOver = checkGameOver(newScores);
+                if (!isGameOver) {
+                    aiTurn(); // AI takes another turn
+                } else {
+                     setIsAiThinking(false);
+                }
+            } else {
+                setCurrentPlayer('User');
+                setIsAiThinking(false);
+            }
+        } else {
+             // No moves left, should be game over
             setIsAiThinking(false);
+            checkGameOver(scores);
         }
 
-    }, [gameState, horizontalLines, verticalLines, boxes, gridSize, checkForCompletedBox]);
+    }, [gameState, horizontalLines, verticalLines, boxes, gridSize, checkForCompletedBox, checkGameOver, scores]);
 
     useEffect(() => {
         if (currentPlayer === 'AI' && gameState === 'playing' && !isAiThinking) {
@@ -250,7 +251,7 @@ const DotsAndBoxes = () => {
                     const col = (c - 1) / 2;
                     const line = horizontalLines[row]?.[col];
                     gridElements.push(
-                        <div key={key} className="relative flex items-center justify-center cursor-pointer group" onClick={() => handleLineClick(row, col, 'horizontal')}>
+                        <div key={key} className="relative flex items-center justify-center cursor-pointer group p-1" onClick={() => handleLineClick(row, col, 'horizontal')}>
                             <div className={cn("absolute w-full h-1 transition-colors", line?.owner ? (line.owner === 'User' ? 'bg-blue-500' : 'bg-red-500') : 'bg-border/50 group-hover:bg-primary/50')} />
                         </div>
                     );
@@ -259,7 +260,7 @@ const DotsAndBoxes = () => {
                      const col = c / 2;
                      const line = verticalLines[row]?.[col];
                     gridElements.push(
-                        <div key={key} className="relative flex items-center justify-center cursor-pointer group" onClick={() => handleLineClick(row, col, 'vertical')}>
+                        <div key={key} className="relative flex items-center justify-center cursor-pointer group p-1" onClick={() => handleLineClick(row, col, 'vertical')}>
                            <div className={cn("absolute h-full w-1 transition-colors", line?.owner ? (line.owner === 'User' ? 'bg-blue-500' : 'bg-red-500') : 'bg-border/50 group-hover:bg-primary/50')} />
                         </div>
                     );
@@ -289,7 +290,7 @@ const DotsAndBoxes = () => {
                         </div>
                         <div className="space-y-4">
                             <Label>Grid Size</Label>
-                            <RadioGroup defaultValue={String(gridSize)} onValueChange={(v) => setGridSize(Number(v))} className="flex gap-4">
+                            <RadioGroup defaultValue={String(gridSize)} onValueChange={(v) => setGridSize(Number(v) as 3 | 4)} className="flex gap-4">
                                 {[3,4,5,6].map(size => (
                                     <div key={size} className="flex items-center space-x-2">
                                         <RadioGroupItem value={String(size)} id={`size-${size}`} />
@@ -362,8 +363,6 @@ const DotsAndBoxes = () => {
             </Button>
         </div>
     );
-};
+}
 
 export default DotsAndBoxes;
-
-    

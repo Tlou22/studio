@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from './ui/button';
 import { cn } from '@/lib/utils';
@@ -35,6 +35,8 @@ const DotsAndBoxes = () => {
   useEffect(() => {
     resetGame();
   }, [resetGame]);
+  
+  const handleLineClickRef = useRef<(type: 'h' | 'v', row: number, col: number) => void>();
 
   const checkForCompletedBox = useCallback((r: number, c: number, hLines: boolean[][], vLines: boolean[][], currentBoxes: (Player|null)[][], player: Player) => {
     let newBoxesCompleted = 0;
@@ -89,7 +91,7 @@ const DotsAndBoxes = () => {
           
           if(checkForCompletedBox(move.row, move.col, tempH, tempV, currentBoxes, 'ai').newBoxesCompleted > 0) {
               setIsAiThinking(false);
-              handleLineClick(move.type, move.row, move.col);
+              handleLineClickRef.current?.(move.type, move.row, move.col);
               return;
           }
       }
@@ -119,40 +121,42 @@ const DotsAndBoxes = () => {
       // 3. Pick a random safe move, or a random move if no safe moves exist
       const move = safeMoves.length > 0 ? safeMoves[Math.floor(Math.random() * safeMoves.length)] : availableMoves[Math.floor(Math.random() * availableMoves.length)];
       setIsAiThinking(false);
-      handleLineClick(move.type, move.row, move.col);
-  }, [checkForCompletedBox, handleLineClick]);
+      handleLineClickRef.current?.(move.type, move.row, move.col);
+  }, [checkForCompletedBox]);
   
-  const handleLineClick = useCallback((type: 'h' | 'v', row: number, col: number) => {
-    if (gameOver || isAiThinking || (type === 'h' && horizontalLines[row][col]) || (type === 'v' && verticalLines[row][col])) {
-      return;
-    }
+  useEffect(() => {
+    handleLineClickRef.current = (type: 'h' | 'v', row: number, col: number) => {
+        if (gameOver || isAiThinking || (type === 'h' && horizontalLines[row][col]) || (type === 'v' && verticalLines[row][col])) {
+          return;
+        }
 
-    let newH = horizontalLines.map(r => [...r]);
-    let newV = verticalLines.map(r => [...r]);
+        let newH = horizontalLines.map(r => [...r]);
+        let newV = verticalLines.map(r => [...r]);
 
-    if (type === 'h') newH[row][col] = true;
-    else newV[row][col] = true;
-    
-    setHorizontalLines(newH);
-    setVerticalLines(newV);
+        if (type === 'h') newH[row][col] = true;
+        else newV[row][col] = true;
+        
+        setHorizontalLines(newH);
+        setVerticalLines(newV);
 
-    const { newBoxesCompleted, newBoxOwners } = checkForCompletedBox(row, col, newH, newV, boxes, currentPlayer);
-    setBoxes(newBoxOwners);
+        const { newBoxesCompleted, newBoxOwners } = checkForCompletedBox(row, col, newH, newV, boxes, currentPlayer);
+        setBoxes(newBoxOwners);
 
-    if (newBoxesCompleted > 0) {
-      setScores(s => ({ ...s, [currentPlayer]: s[currentPlayer] + newBoxesCompleted }));
-      if (currentPlayer === 'ai') {
-        setIsAiThinking(true);
-        setTimeout(() => aiTurn(newH, newV, newBoxOwners), 500);
-      }
-    } else {
-      const nextPlayer = currentPlayer === 'player' ? 'ai' : 'player';
-      setCurrentPlayer(nextPlayer);
-      if (nextPlayer === 'ai') {
-          setIsAiThinking(true);
-          setTimeout(() => aiTurn(newH, newV, newBoxOwners), 500);
-      }
-    }
+        if (newBoxesCompleted > 0) {
+          setScores(s => ({ ...s, [currentPlayer]: s[currentPlayer] + newBoxesCompleted }));
+          if (currentPlayer === 'ai') {
+            setIsAiThinking(true);
+            setTimeout(() => aiTurn(newH, newV, newBoxOwners), 500);
+          }
+        } else {
+          const nextPlayer = currentPlayer === 'player' ? 'ai' : 'player';
+          setCurrentPlayer(nextPlayer);
+          if (nextPlayer === 'ai') {
+              setIsAiThinking(true);
+              setTimeout(() => aiTurn(newH, newV, newBoxOwners), 500);
+          }
+        }
+    };
   }, [gameOver, isAiThinking, horizontalLines, verticalLines, boxes, currentPlayer, checkForCompletedBox, aiTurn]);
   
   useEffect(() => {
@@ -183,7 +187,7 @@ const DotsAndBoxes = () => {
                 "h-4 flex-1 bg-muted/30 rounded-full cursor-pointer transition-all",
                 isClicked ? 'bg-primary' : 'hover:bg-muted'
               )}
-              onClick={() => handleLineClick('h', row, col)}
+              onClick={() => handleLineClickRef.current?.('h', row, col)}
             />
           );
         } else if (r % 2 !== 0 && c % 2 === 0) { // Vertical Line
@@ -197,7 +201,7 @@ const DotsAndBoxes = () => {
                 "w-4 h-full bg-muted/30 rounded-full cursor-pointer transition-all",
                 isClicked ? 'bg-primary' : 'hover:bg-muted'
               )}
-              onClick={() => handleLineClick('v', row, col)}
+              onClick={() => handleLineClickRef.current?.('v', row, col)}
             />
           );
         } else { // Box
@@ -261,7 +265,7 @@ const DotsAndBoxes = () => {
             </AnimatePresence>
         </div>
         <div className="text-center text-muted-foreground">
-            {isAiThinking ? <p className="animate-pulse">AI is thinking...</p> : <p>Your Turn</p>}
+            {isAiThinking ? <p className="animate-pulse">AI is thinking...</p> : <p>{gameOver ? 'Game Over!' : 'Your Turn'}</p>}
         </div>
       </div>
   );

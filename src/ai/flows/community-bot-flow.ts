@@ -13,6 +13,7 @@ import { searchRanksTool } from '../tools/search-ranks-tool';
 
 
 const communityBotInputSchema = z.object({ question: z.string() });
+export type CommunityBotInput = z.infer<typeof communityBotInputSchema>;
 
 // Define the prompt for the community bot
 const prompt = ai.definePrompt({
@@ -73,6 +74,6 @@ const communityBotFlow = ai.defineFlow(
 );
 
 // Export a wrapper function for the client to call
-export async function askCommunityBot(input: { question: string }): Promise<string> {
+export async function askCommunityBot(input: CommunityBotInput): Promise<string> {
     return await communityBotFlow(input);
 }

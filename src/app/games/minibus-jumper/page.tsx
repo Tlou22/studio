@@ -1,34 +1,13 @@
 
-import Link from 'next/link';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import Header from "@/components/Header";
-import MinibusJumper from "@/components/MinibusJumper";
-import { Button } from '@/components/ui/button';
-import { ArrowLeft, Bus } from "lucide-react";
+'use client';
 
-export default function MinibusJumperPage() {
-  return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
-      <Header />
-      <main className="flex-grow p-4 md:p-8 flex flex-col items-center">
-        <div className="w-full max-w-5xl">
-          <Button asChild variant="ghost" className="mb-4 -ml-4">
-            <Link href="/games">
-              <ArrowLeft className="w-4 h-4 mr-2" />
-              Back to Games
-            </Link>
-          </Button>
-          <Card className="bg-card">
-            <CardHeader>
-              <CardTitle className="text-primary flex items-center"><Bus className="w-6 h-6 mr-2" />Minibus Jumper</CardTitle>
-              <CardDescription>Tap to make the minibus jump and avoid the pipes!</CardDescription>
-            </CardHeader>
-            <CardContent className="flex items-center justify-center p-0 md:p-6">
-                <MinibusJumper />
-            </CardContent>
-          </Card>
-        </div>
-      </main>
-    </div>
-  );
+import { useEffect } from 'react';
+import { redirect } from 'next/navigation';
+
+export default function MinibusJumperRedirectPage() {
+  useEffect(() => {
+    redirect('/games');
+  }, []);
+
+  return null;
 }

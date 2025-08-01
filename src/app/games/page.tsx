@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import Header from "@/components/Header";
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Gamepad2, Puzzle, Bus } from "lucide-react";
+import { ArrowLeft, Gamepad2, Puzzle, BrainCircuit } from "lucide-react";
 import { cn } from '@/lib/utils';
 import { motion } from 'framer-motion';
 
@@ -48,10 +48,10 @@ export default function GamesPage() {
             color: 'purple',
         },
          {
-            href: "/games/minibus-jumper",
-            title: "Minibus Jumper",
-            description: "A Flappy Bird style game where you guide a minibus through pipes.",
-            icon: <Bus className="w-8 h-8 text-accent-green" />,
+            href: "/games/memory-match",
+            title: "AI Memory Match",
+            description: "Test your memory with AI-generated card images.",
+            icon: <BrainCircuit className="w-8 h-8 text-accent-green" />,
             color: 'green',
         },
     ];

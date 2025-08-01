@@ -2,11 +2,10 @@
 "use client";
 
 import React, { useState, useEffect, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
-import { Alert, AlertDescription, AlertTitle as UIAlertTitle } from "@/components/ui/alert";
 import { Trash2, Edit, XCircle, Pin, PinOff, PlusCircle, Check, X } from "lucide-react";
 import * as idb from '@/lib/idb';
 import { useToast } from "@/hooks/use-toast";
@@ -21,7 +20,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Checkbox } from './ui/checkbox';
-import { Badge } from './ui/badge';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,6 +32,16 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
+const commonPhrases = [
+    "I'm going straight.",
+    "Please stop here.",
+    "After the robot (traffic light).",
+    "At the next corner, please.",
+    "Thank you, driver!",
+    "Short left.",
+    "Short right.",
+    "How much is it?",
+];
 
 // A small wrapper to use Suspense for the DisplayMessage component
 function DisplayMessageWrapper() {
@@ -44,8 +52,8 @@ function DisplayMessageWrapper() {
   );
 }
 
-
 const DisplayMessage = () => {
+    const router = useRouter();
     const searchParams = useSearchParams();
     const textToDisplay = searchParams.get('text');
     const [isFullScreen, setIsFullScreen] = useState(false);
@@ -70,6 +78,8 @@ const DisplayMessage = () => {
     useEffect(() => {
         if (textToDisplay) {
             setIsFullScreen(true);
+        } else {
+            setIsFullScreen(false);
         }
     }, [textToDisplay]);
 
@@ -88,7 +98,7 @@ const DisplayMessage = () => {
 
     useEffect(() => {
         loadData();
-    }, [toast]);
+    }, []);
     
     const handleSavePhrase = async () => {
         if (!phraseText.trim()) {
@@ -116,7 +126,13 @@ const DisplayMessage = () => {
         setSelectedCategory(phrase?.categoryId || undefined);
         setIsModalOpen(true);
     };
-
+    
+    const handleTogglePin = async (phrase: idb.DisplayPhrase) => {
+        const updatedPhrase = { ...phrase, pinned: !phrase.pinned };
+        await idb.saveDisplayPhrase(updatedPhrase);
+        loadData();
+    };
+    
     const handleSaveCategory = async () => {
         if (!categoryName.trim()) {
             toast({ variant: "destructive", title: "Category name is empty" });
@@ -137,12 +153,6 @@ const DisplayMessage = () => {
     const handleDeleteCategory = async (id: string, name: string) => {
         await idb.deleteDisplayCategory(id, name);
         toast({ title: `Category "${name}" deleted.` });
-        loadData();
-    };
-    
-    const handleTogglePin = async (phrase: idb.DisplayPhrase) => {
-        const updatedPhrase = { ...phrase, pinned: !phrase.pinned };
-        await idb.saveDisplayPhrase(updatedPhrase);
         loadData();
     };
 
@@ -171,6 +181,14 @@ const DisplayMessage = () => {
         setIsSelectionMode(false);
         setSelectedPhrases([]);
     };
+    
+    const showFullScreen = (text: string) => {
+        router.push(`/message?text=${encodeURIComponent(text)}`);
+    }
+    
+    const closeFullScreen = () => {
+        router.push('/message');
+    }
 
     const filteredPhrases = phrases.filter(p => {
         if (!activeFilter) return true;
@@ -183,11 +201,11 @@ const DisplayMessage = () => {
         return (
             <div
                 className="fixed inset-0 bg-background z-50 flex items-center justify-center p-4"
-                onClick={() => setIsFullScreen(false)}
+                onClick={closeFullScreen}
             >
                 <button
                     className="absolute top-4 right-4 text-foreground/50 hover:text-foreground"
-                    onClick={() => setIsFullScreen(false)}
+                    onClick={closeFullScreen}
                 >
                     <XCircle size={32} />
                 </button>
@@ -245,7 +263,7 @@ const DisplayMessage = () => {
                             <DialogTrigger asChild><Button variant="outline" size="sm" disabled={selectedPhrases.length === 0}>Categorize</Button></DialogTrigger>
                             <DialogContent>
                                 <DialogHeader><DialogTitle>Move to Category</DialogTitle></DialogHeader>
-                                <Select onValueChange={(val) => handleBulkCategorize(val)}>
+                                <Select onValueChange={(val) => handleBulkCategorize(val === 'none' ? null : val)}>
                                     <SelectTrigger><SelectValue placeholder="Select a category" /></SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="none">Uncategorized</SelectItem>
@@ -260,6 +278,16 @@ const DisplayMessage = () => {
             </div>
 
             <div className="space-y-4">
+                <h4 className="text-lg font-semibold">Common Phrases</h4>
+                <div className="flex flex-wrap gap-2">
+                    {commonPhrases.map((text, i) => (
+                        <Button key={i} variant="outline" onClick={() => showFullScreen(text)}>{text}</Button>
+                    ))}
+                </div>
+            </div>
+
+            <div className="space-y-4">
+                <h4 className="text-lg font-semibold">My Phrases</h4>
                 <div className="flex flex-wrap gap-2">
                     <Button variant={!activeFilter ? 'secondary' : 'ghost'} size="sm" onClick={() => setActiveFilter(null)}>All</Button>
                     <Button variant={activeFilter === 'pinned' ? 'secondary' : 'ghost'} size="sm" onClick={() => setActiveFilter('pinned')}>Pinned</Button>
@@ -273,7 +301,7 @@ const DisplayMessage = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                 {filteredPhrases.length > 0 ? filteredPhrases.map(phrase => (
                      <div key={phrase.id} className={cn("rounded-lg border bg-card text-card-foreground shadow-sm flex flex-col justify-between transition-all", isSelectionMode && "cursor-pointer", selectedPhrases.includes(phrase.id) && "ring-2 ring-primary")} onClick={() => isSelectionMode && handleToggleSelection(phrase.id)}>
-                        <div className="p-4 flex-grow cursor-pointer" onClick={() => !isSelectionMode && setIsFullScreen(true)}>
+                        <div className="p-4 flex-grow cursor-pointer" onClick={() => !isSelectionMode && showFullScreen(phrase.text)}>
                             <p className="font-medium text-center">{phrase.text}</p>
                         </div>
                         <div className="p-2 border-t flex justify-end items-center gap-1 bg-muted/50">
@@ -282,11 +310,11 @@ const DisplayMessage = () => {
                             ) : (
                                 <>
                                     <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={() => handleTogglePin(phrase)}>
-                                        {phrase.pinned ? <PinOff className="text-primary"/> : <Pin />}
+                                        {phrase.pinned ? <PinOff className="h-4 w-4 text-primary"/> : <Pin className="h-4 w-4" />}
                                     </Button>
-                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={() => handleOpenModal(phrase)}><Edit /></Button>
+                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={() => handleOpenModal(phrase)}><Edit className="h-4 w-4" /></Button>
                                     <AlertDialog>
-                                        <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"><Trash2 /></Button></AlertDialogTrigger>
+                                        <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
                                         <AlertDialogContent>
                                             <AlertDialogHeader><AlertDialogTitle>Delete phrase?</AlertDialogTitle><AlertDialogDescription>This will permanently delete "{phrase.text}".</AlertDialogDescription></AlertDialogHeader>
                                             <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction className="bg-destructive hover:bg-destructive/90" onClick={() => idb.deleteDisplayPhrase(phrase.id).then(loadData)}>Delete</AlertDialogAction></AlertDialogFooter>
@@ -339,5 +367,3 @@ const DisplayMessage = () => {
 };
 
 export default DisplayMessageWrapper;
-
-    

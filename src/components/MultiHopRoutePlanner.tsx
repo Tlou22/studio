@@ -133,7 +133,7 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
   };
 
 
-  const onSubmit = async () => {
+  const onSubmit = () => {
     if (!userLocation) {
         toast({
             variant: 'destructive',
@@ -158,22 +158,29 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
     setWasAlertEnabledForPlan(isProximityAlertEnabled);
 
     // This is now an instantaneous, non-async call
-    const result = findRoute({
-        allFares,
-        startLat: userLocation.lat,
-        startLng: userLocation.lng,
-        end: destination,
-    });
-    
-    setTimeout(() => {
-        setPlan(result);
-        if (!result.isPossible && result.reason) {
-            setError(result.reason);
-        } else if (result.isPossible && isProximityAlertEnabled) {
-            startProximityWatcher(destination, proximityDistance);
-        }
+    try {
+        const result = findRoute({
+            allFares,
+            startLat: userLocation.lat,
+            startLng: userLocation.lng,
+            end: destination,
+        });
+        
+        setTimeout(() => {
+            setPlan(result);
+            if (!result.isPossible && result.reason) {
+                setError(result.reason);
+            } else if (result.isPossible && isProximityAlertEnabled) {
+                startProximityWatcher(destination, proximityDistance);
+            }
+            setIsPlanning(false);
+        }, 500); // Simulate a short planning time for better UX
+    } catch (e) {
+        console.error("Route planning failed:", e);
+        const errorMessage = e instanceof Error ? e.message : "An unexpected error occurred during planning.";
+        setError(errorMessage);
         setIsPlanning(false);
-    }, 500); // Simulate a short planning time for better UX
+    }
   };
 
   const renderPlan = () => {
@@ -367,7 +374,7 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
         </Button>
       </div>
 
-      {error && !plan?.isPossible && (
+      {error && !isPlanning && (
         <Alert variant="destructive">
           <AlertTriangle className="h-4 w-4" />
           <AlertTitle>An Error Occurred</AlertTitle>

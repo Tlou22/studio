@@ -596,17 +596,15 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
                         <EmojiPicker theme={theme === 'dark' ? EmojiTheme.DARK : EmojiTheme.LIGHT} onEmojiClick={(emojiObject) => setNewMessage(m => m + emojiObject.emoji)} />
                     </PopoverContent>
                 </Popover>
-                 <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button type="button" variant="ghost" size="icon" disabled={isUploading || banStatus.isBanned || showPollCreator}><ImageIcon/></Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent>
-                        <DropdownMenuItem onClick={() => fileInputRef.current?.click()}><ImageIcon className="mr-2"/>Upload Image</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => setShowPollCreator(true)}><Users className="mr-2"/>Create Poll</DropdownMenuItem>
-                         <DropdownMenuItem onClick={handleRecordButtonClick}><Mic className="mr-2"/>Record Voice</DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                
+                <Button type="button" variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()} disabled={isUploading || banStatus.isBanned}>
+                    {isUploading ? <Loader2 className="animate-spin" /> : <ImageIcon/>}
+                </Button>
                 <input type="file" ref={fileInputRef} onChange={(e) => e.target.files && handleFileUpload(e.target.files[0], 'image')} className="hidden" accept="image/*" />
+                
+                <Button type="button" variant="ghost" size="icon" onClick={handleRecordButtonClick} disabled={isUploading || banStatus.isBanned}>
+                    <Mic/>
+                </Button>
 
                 <Button type="submit" disabled={banStatus.isBanned || (!newMessage.trim() && !editingMessage)}>
                     {editingMessage ? 'Save' : <Send className="h-4 w-4"/>}

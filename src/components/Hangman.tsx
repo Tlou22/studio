@@ -2,19 +2,54 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { generateHangmanWord } from '@/ai/flows/generate-hangman-word-flow';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
-import { Loader2, RefreshCw, Lightbulb, Gamepad2, AlertTriangle, Award } from 'lucide-react';
-import { useToast } from '@/hooks/use-toast';
+import { Loader2, RefreshCw, Lightbulb, Gamepad2, Award } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import useSound from 'use-sound';
 
-const categories = ["Animals", "Movies", "World Countries", "Technology", "Food"];
+const wordList: Record<string, { word: string; hint: string }[]> = {
+  Animals: [
+    { word: 'elephant', hint: 'A giant mammal with a long trunk.' },
+    { word: 'giraffe', hint: 'The tallest living terrestrial animal.' },
+    { word: 'penguin', hint: 'A flightless bird found in the Southern Hemisphere.' },
+    { word: 'crocodile', hint: 'A large predatory semi-aquatic reptile.' },
+    { word: 'kangaroo', hint: 'A marsupial from Australia known for hopping.' },
+  ],
+  Movies: [
+    { word: 'inception', hint: 'A thief who steals information by entering the subconscious.' },
+    { word: 'titanic', hint: 'A famous ship that sank in 1912.' },
+    { word: 'avatar', hint: 'Humans remotely control alien bodies on a lush world.' },
+    { word: 'jurassic', hint: 'A theme park of cloned dinosaurs runs amok.' },
+    { word: 'frozen', hint: 'A queen with icy powers accidentally curses her kingdom.' },
+  ],
+  'World Countries': [
+    { word: 'brazil', hint: 'The largest country in South America.' },
+    { word: 'japan', hint: 'An island nation known for sushi and samurai.' },
+    { word: 'egypt', hint: 'Home to ancient pyramids and the Sphinx.' },
+    { word: 'canada', hint: 'A large North American country known for maple syrup.' },
+    { word: 'australia', hint: 'A country and continent surrounded by oceans.' },
+  ],
+  Technology: [
+    { word: 'internet', hint: 'A global network of computers.' },
+    { word: 'bluetooth', hint: 'A short-range wireless technology standard.' },
+    { word: 'smartphone', hint: 'A mobile phone with an advanced operating system.' },
+    { word: 'algorithm', hint: 'A set of rules to be followed in calculations.' },
+    { word: 'software', hint: 'The programs and other operating information used by a computer.' },
+  ],
+  Food: [
+    { word: 'pizza', hint: 'A dish of Italian origin, consisting of a flat, round base of dough.' },
+    { word: 'sushi', hint: 'A Japanese dish of prepared vinegared rice.' },
+    { word: 'hamburger', hint: 'A sandwich consisting of one or more cooked patties of ground meat.' },
+    { word: 'chocolate', hint: 'A sweet, brown food preparation of roasted and ground cacao seeds.' },
+    { word: 'spaghetti', hint: 'A long, thin, solid, cylindrical pasta.' },
+  ],
+};
+
+const categories = Object.keys(wordList);
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'.split('');
 const MAX_WRONG_GUESSES = 6;
 
@@ -42,14 +77,12 @@ const HangmanFigure = ({ wrongGuesses }: { wrongGuesses: number }) => {
 };
 
 const Hangman = () => {
-    const { toast } = useToast();
-    const [gameState, setGameState] = useState<'setup' | 'loading' | 'playing' | 'won' | 'lost'>('setup');
+    const [gameState, setGameState] = useState<'setup' | 'playing' | 'won' | 'lost'>('setup');
     const [category, setCategory] = useState(categories[0]);
     const [wordToGuess, setWordToGuess] = useState('');
     const [hint, setHint] = useState('');
     const [guessedLetters, setGuessedLetters] = useState<string[]>([]);
     const [showHint, setShowHint] = useState(false);
-    const [error, setError] = useState<string | null>(null);
     const [wins, setWins] = useState(0);
 
     const [playGameOver] = useSound('/audio/gameover.wav');
@@ -78,22 +111,16 @@ const Hangman = () => {
     }, [wins]);
 
 
-    const startGame = useCallback(async () => {
-        setGameState('loading');
-        setError(null);
+    const startGame = useCallback(() => {
+        setGameState('playing');
         setGuessedLetters([]);
         setShowHint(false);
-        try {
-            const { word, hint: newHint } = await generateHangmanWord({ category });
-            if (!word) throw new Error("AI did not return a word.");
-            setWordToGuess(word.toLowerCase());
-            setHint(newHint);
-            setGameState('playing');
-        } catch (e: any) {
-            console.error(e);
-            setError(e.message || "Failed to start the game. Please try again.");
-            setGameState('setup');
-        }
+        
+        const categoryWords = wordList[category];
+        const { word, hint: newHint } = categoryWords[Math.floor(Math.random() * categoryWords.length)];
+        
+        setWordToGuess(word.toLowerCase());
+        setHint(newHint);
     }, [category]);
 
     useEffect(() => {
@@ -120,15 +147,8 @@ const Hangman = () => {
                 <CardContent className="p-6 space-y-6">
                     <div className="text-center">
                         <h3 className="text-xl font-semibold">Game Setup</h3>
-                        <p className="text-muted-foreground">Choose a category for the AI to generate a word.</p>
+                        <p className="text-muted-foreground">Choose a category for the word.</p>
                     </div>
-                     {error && (
-                        <Alert variant="destructive">
-                            <AlertTriangle className="h-4 w-4" />
-                            <AlertTitle>Error</AlertTitle>
-                            <AlertDescription>{error}</AlertDescription>
-                        </Alert>
-                    )}
                     <div className="flex justify-center items-center gap-2 p-3 rounded-md bg-muted border">
                         <Award className="w-6 h-6 text-yellow-500" />
                         <span className="font-semibold text-lg">Total Wins: {wins}</span>
@@ -156,7 +176,7 @@ const Hangman = () => {
         return (
             <div className="flex flex-col items-center justify-center h-64 gap-4">
                 <Loader2 className="w-12 h-12 animate-spin text-primary" />
-                <p className="text-lg text-muted-foreground">AI is thinking of a word in "{category}"...</p>
+                <p className="text-lg text-muted-foreground">Generating word for "{category}"...</p>
             </div>
         );
     }

@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { RotateCw } from 'lucide-react';
+import useSound from 'use-sound';
 
 // Player types
 type Player = 'X' | 'O';
@@ -23,6 +24,8 @@ const TicTacToe = () => {
     const [winner, setWinner] = useState<Player | 'Draw' | null>(null);
     const [isCpuThinking, setIsCpuThinking] = useState(false);
     const [scores, setScores] = useState({ X: 0, O: 0 });
+
+    const [playGameOver] = useSound('/audio/gameover.wav');
 
     const winningCombos = [
         [0, 1, 2], [3, 4, 5], [6, 7, 8], // rows
@@ -62,6 +65,12 @@ const TicTacToe = () => {
         }
         return null;
     }, [winningCombos]);
+
+    useEffect(() => {
+        if (winner) {
+            playGameOver();
+        }
+    }, [winner, playGameOver]);
 
     const handleClick = useCallback((index: number) => {
         if (board[index] || winner) {

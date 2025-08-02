@@ -42,11 +42,14 @@ const Boggle = () => {
         setScore(0);
         setCurrentPath([]);
         setCurrentWordDisplay('');
+        if (navigator.vibrate) {
+            navigator.vibrate(100);
+        }
         
         try {
-            const { board: newBoard, validWords: newValidWords } = await generateBoggleGame({ gridSize });
-            setBoard(newBoard);
-            setValidWords(newValidWords.map(w => w.toLowerCase())); // Ensure word list is lowercase
+            const result = await generateBoggleGame({ gridSize });
+            setBoard(result.board);
+            setValidWords(result.validWords.map(w => w.toLowerCase())); // Ensure word list is lowercase
             setTimeLeft(gameDuration);
             setGameState('playing');
         } catch (e: any) {
@@ -109,7 +112,7 @@ const Boggle = () => {
             setScore(prev => prev + wordScore);
             toast({ variant: 'success', title: `+${wordScore} Points!`, description: `You found "${word}"` });
         } else {
-            toast({ variant: 'destructive', title: 'Not a valid word', description: 'That word is not in the list for this board.' });
+            toast({ variant: 'destructive', title: 'Not a valid word', description: 'That word is not valid for this game.' });
         }
         clearSelection();
     }

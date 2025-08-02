@@ -121,7 +121,7 @@ const FareCalculator = () => {
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Left Column: Inputs */}
-        <div className="space-y-4">
+        <div className="space-y-4 p-4 rounded-lg bg-card/50 dark:bg-card/30 backdrop-blur-sm border border-primary/20">
           <div>
             <label htmlFor="farePerPerson" className="text-sm font-medium">Fare per Person ({currencySymbol})</label>
             <Input 

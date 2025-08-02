@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect, useRef } from 'react';
@@ -122,7 +121,7 @@ const FareCalculator = () => {
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Left Column: Inputs */}
-        <div className="space-y-4 p-4 rounded-lg bg-primary/10 border border-primary/20">
+        <div className="space-y-4 p-4 rounded-lg bg-accent-green/10 border border-accent-green/30">
           <div>
             <label htmlFor="farePerPerson" className="text-sm font-medium">Fare per Person ({currencySymbol})</label>
             <Input 

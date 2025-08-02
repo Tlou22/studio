@@ -4,7 +4,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import WaveSurfer from 'wavesurfer.js';
 import { Button } from './ui/button';
-import { Mic, Play, Pause, Send, Trash2, Loader2, AlertCircle } from 'lucide-react';
+import { Mic, Play, Pause, Send, Trash2, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
@@ -64,9 +64,7 @@ const VoiceNote = ({
       };
       mediaRecorder.current.start();
     } catch (err) {
-      // This is now a fallback, but good to have.
       console.error('Microphone access denied:', err);
-      setRecordingState('idle');
       toast({
         variant: 'destructive',
         title: 'Microphone Access Denied',

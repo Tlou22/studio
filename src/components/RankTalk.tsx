@@ -161,7 +161,7 @@ const MessageItem = ({ msg, identity, onVote, onEdit, onDelete, onReply, isThrea
     )
 }
 
-const ChatRoom = ({ rank, onBack, identity, micPermissionStatus }: { rank: Rank; onBack: () => void; identity: UserIdentity, micPermissionStatus: 'granted' | 'denied' | 'idle' }) => {
+const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; identity: UserIdentity }) => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [editingMessage, setEditingMessage] = useState<{ id: string, text: string } | null>(null);
@@ -458,21 +458,31 @@ const ChatRoom = ({ rank, onBack, identity, micPermissionStatus }: { rank: Rank;
       setExpandedThreads(prev => ({ ...prev, [messageId]: !prev[messageId] }));
   };
 
+  const handleRecordButtonClick = async () => {
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        // We have permission, so show the recorder UI.
+        setShowVoiceRecorder(true);
+        // We don't need the stream itself here, just the permission confirmation.
+        // The VoiceNote component will handle the stream.
+        stream.getTracks().forEach(track => track.stop());
+    } catch (err) {
+        console.warn("Microphone permission was not granted:", err);
+        toast({
+            variant: "destructive",
+            title: "Microphone Access Denied",
+            description: "To send voice notes, please enable microphone permissions in your browser settings.",
+        });
+    }
+  };
+
+
   return (
     <div className="h-[70vh] flex flex-col">
       <div className="flex items-center gap-4 mb-4">
         <Button variant="ghost" size="icon" onClick={onBack}><ArrowLeft /></Button>
         <h3 className="text-xl font-bold">{rank.name}</h3>
       </div>
-       {micPermissionStatus === 'denied' && (
-            <Alert variant="destructive" className="mb-4">
-                <AlertCircle className="h-4 w-4" />
-                <AlertTitle>Microphone Access Denied</AlertTitle>
-                <AlertDescription>
-                    To send voice notes, please enable microphone permissions in your browser settings.
-                </AlertDescription>
-            </Alert>
-        )}
       <ScrollArea className="flex-grow p-4 border rounded-lg" ref={scrollAreaRef}>
         <div className="space-y-4">
           {isLoading ? (
@@ -593,7 +603,7 @@ const ChatRoom = ({ rank, onBack, identity, micPermissionStatus }: { rank: Rank;
                     <DropdownMenuContent>
                         <DropdownMenuItem onClick={() => fileInputRef.current?.click()}><ImageIcon className="mr-2"/>Upload Image</DropdownMenuItem>
                         <DropdownMenuItem onClick={() => setShowPollCreator(true)}><Users className="mr-2"/>Create Poll</DropdownMenuItem>
-                         <DropdownMenuItem onClick={() => setShowVoiceRecorder(true)} disabled={micPermissionStatus === 'denied'}><Mic className="mr-2"/>Record Voice</DropdownMenuItem>
+                         <DropdownMenuItem onClick={handleRecordButtonClick}><Mic className="mr-2"/>Record Voice</DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
                 <input type="file" ref={fileInputRef} onChange={(e) => e.target.files && handleFileUpload(e.target.files[0], 'image')} className="hidden" accept="image/*" />
@@ -678,8 +688,6 @@ const RankTalk = () => {
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedRank, setSelectedRank] = useState<Rank | null>(null);
-  const [micPermissionStatus, setMicPermissionStatus] = useState<'idle' | 'granted' | 'denied'>('idle');
-
 
   useEffect(() => {
     try {
@@ -695,19 +703,6 @@ const RankTalk = () => {
       return;
     }
     
-    // Prompt for microphone access as soon as the feature is opened.
-    navigator.mediaDevices.getUserMedia({ audio: true })
-      .then(stream => {
-        setMicPermissionStatus('granted');
-        // We only requested permission, we don't need the stream now, so stop it.
-        stream.getTracks().forEach(track => track.stop());
-      })
-      .catch(err => {
-        console.warn("Microphone permission was not granted:", err.message);
-        setMicPermissionStatus('denied');
-      });
-
-
     const q = query(collection(db, "communityFares"));
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
       const rankMap = new Map<string, Rank>();
@@ -738,7 +733,7 @@ const RankTalk = () => {
   }
 
   if (selectedRank) {
-      return <ChatRoom rank={selectedRank} onBack={() => setSelectedRank(null)} identity={identity} micPermissionStatus={micPermissionStatus} />
+      return <ChatRoom rank={selectedRank} onBack={() => setSelectedRank(null)} identity={identity} />
   }
 
   return (

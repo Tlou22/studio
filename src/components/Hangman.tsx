@@ -101,7 +101,6 @@ const Hangman = () => {
             if (isGameWon) {
                 setGameState('won');
                 setWins(prev => prev + 1);
-                playGameOver();
             }
             if (isGameLost) {
                 setGameState('lost');

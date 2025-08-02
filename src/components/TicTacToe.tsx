@@ -67,7 +67,7 @@ const TicTacToe = () => {
     }, [winningCombos]);
 
     useEffect(() => {
-        if (winner) {
+        if (winner === 'O') { // 'O' is the CPU, so this is a loss for the user
             playGameOver();
         }
     }, [winner, playGameOver]);

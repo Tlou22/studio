@@ -30,17 +30,15 @@ const VoiceNote = ({
 
   const [recordingState, setRecordingState] = useState<'idle' | 'recording' | 'recorded' | 'playing'>('idle');
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
-  const [hasPermission, setHasPermission] = useState(true);
   const { toast } = useToast();
 
   const startRecording = useCallback(async () => {
+    // Permission is now handled by parent component, we assume it's granted.
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      setHasPermission(true);
       setRecordingState('recording');
       audioChunks.current = [];
 
-      // Initialize WaveSurfer for live visualization
       if (waveformRef.current) {
           wavesurfer.current?.destroy();
           wavesurfer.current = WaveSurfer.create({
@@ -61,23 +59,22 @@ const VoiceNote = ({
         const blob = new Blob(audioChunks.current, { type: 'audio/webm' });
         setRecordedBlob(blob);
         setRecordingState('recorded');
-        if(wavesurfer.current?.microphone) {
-          wavesurfer.current.microphone.stop();
-        }
+        wavesurfer.current?.microphone?.stop();
         stream.getTracks().forEach(track => track.stop());
       };
       mediaRecorder.current.start();
     } catch (err) {
+      // This is now a fallback, but good to have.
       console.error('Microphone access denied:', err);
-      setHasPermission(false);
       setRecordingState('idle');
       toast({
         variant: 'destructive',
         title: 'Microphone Access Denied',
         description: 'Please enable microphone permissions in your browser settings.',
       });
+      if (onCancel) onCancel();
     }
-  }, [toast, waveformColor]);
+  }, [toast, waveformColor, onCancel]);
 
   const stopRecording = useCallback(() => {
     if (mediaRecorder.current?.state === 'recording') {
@@ -163,15 +160,6 @@ const VoiceNote = ({
     }
   };
 
-  if (!hasPermission && isRecording) {
-      return (
-        <div className="flex items-center gap-2 p-2 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-sm">
-            <AlertCircle className="h-5 w-5"/>
-            <p>Microphone permission denied.</p>
-            <Button size="sm" variant="ghost" className="text-destructive hover:bg-destructive/20" onClick={handleCancel}>Cancel</Button>
-        </div>
-      )
-  }
 
   return (
     <div className={cn("flex items-center gap-2 p-2 rounded-lg w-full max-w-sm", isRecording ? "bg-muted" : "bg-card/50")}>

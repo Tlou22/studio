@@ -200,7 +200,7 @@ const FareCalculator = () => {
         {/* Right Column: Actions & Results */}
         <div className="flex flex-col space-y-4">
             {!isCalculated ? (
-                <Button onClick={handleCalculate} size="lg" className="w-full bg-accent-green/80 hover:bg-accent-green/90 text-white">
+                <Button onClick={handleCalculate} size="lg" className="w-full bg-accent-green/80 hover:bg-accent-green/90 text-primary-foreground">
                     Calculate Fare
                 </Button>
             ) : (
@@ -231,7 +231,7 @@ const FareCalculator = () => {
                       {change !== null && (
                         <div className="flex justify-between items-center text-lg border-t border-border pt-3">
                           <span className="font-medium text-muted-foreground">Change Owed:</span>
-                           <motion.span className="font-bold text-xl text-green-500 dark:text-green-400 tabular-nums">
+                           <motion.span className="font-bold text-xl text-accent-green tabular-nums">
                             {displayChange}
                            </motion.span>
                         </div>

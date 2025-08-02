@@ -1,8 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { planRoute, type PlanRouteOutput } from '@/ai/flows/plan-route-flow';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -17,6 +16,7 @@ import useSound from 'use-sound';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
+import { findRoute, type AlgorithmicPlan } from '@/lib/route-planner';
 
 
 type LocationStatus = 'idle' | 'loading' | 'success' | 'error';
@@ -27,7 +27,7 @@ interface MultiHopRoutePlannerProps {
 }
 
 const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoutePlannerProps) => {
-  const [plan, setPlan] = useState<PlanRouteOutput | null>(null);
+  const [plan, setPlan] = useState<AlgorithmicPlan | null>(null);
   const [isPlanning, setIsPlanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
@@ -47,27 +47,11 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
   const { toast } = useToast();
   const locationWatcherId = useRef<number | null>(null);
 
-  // Lazy-initialize the sound hook to prevent SSR issues
-  const [play] = useSound('/audio/alert.mp3', { soundEnabled: typeof window !== 'undefined' });
-  const playAlertSoundRef = useRef<(() => void) | null>(null);
+  const [playAlertSound, { stop: stopAlertSound }] = useSound('/audio/alert.mp3', {
+    soundEnabled: typeof window !== 'undefined'
+  });
 
-  useEffect(() => {
-    playAlertSoundRef.current = play;
-  }, [play]);
-
-  useEffect(() => {
-    handleGetUserLocation();
-
-    // Clean up watcher on component unmount
-    return () => {
-      if (locationWatcherId.current) {
-        navigator.geolocation.clearWatch(locationWatcherId.current);
-      }
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  
-  const handleGetUserLocation = () => {
+  const handleGetUserLocation = useCallback(() => {
     setLocationStatus('loading');
     setLocationError(null);
     if (navigator.geolocation) {
@@ -94,16 +78,26 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
         setLocationStatus('error');
         setLocationError("Geolocation is not supported by this browser.");
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    handleGetUserLocation();
+
+    return () => {
+      if (locationWatcherId.current) {
+        navigator.geolocation.clearWatch(locationWatcherId.current);
+      }
+      stopAlertSound();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   
   const startProximityWatcher = (destinationName: string, alertDistance: number) => {
-    // Clear any existing watcher
     if (locationWatcherId.current) {
       navigator.geolocation.clearWatch(locationWatcherId.current);
     }
     
-    // Find the coordinates of the destination rank
-    const destinationRank = allFares.find(fare => fare.to === destinationName);
+    const destinationRank = allFares.find(fare => fare.to === destinationName || fare.from === destinationName);
     if (!destinationRank || !destinationRank.lat || !destinationRank.lng) {
       console.warn("Could not find coordinates for destination:", destinationName);
       return;
@@ -123,9 +117,8 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
             description: `You are now less than ${alertDistance}m away from ${destinationName}.`,
             duration: 10000,
           });
-          if (playAlertSoundRef.current) playAlertSoundRef.current();
+          playAlertSound();
           setNotificationShown(true);
-          // Stop watching once the notification is shown
           if (locationWatcherId.current) {
             navigator.geolocation.clearWatch(locationWatcherId.current);
             locationWatcherId.current = null;
@@ -161,28 +154,26 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
     setIsPlanning(true);
     setPlan(null);
     setError(null);
-    setNotificationShown(false); // Reset notification status for new trip
-    setWasAlertEnabledForPlan(isProximityAlertEnabled); // Lock in the choice for this plan
+    setNotificationShown(false);
+    setWasAlertEnabledForPlan(isProximityAlertEnabled);
 
-    try {
-      const result = await planRoute({
+    // This is now an instantaneous, non-async call
+    const result = findRoute({
+        allFares,
         startLat: userLocation.lat,
         startLng: userLocation.lng,
         end: destination,
-      });
-      setPlan(result);
-      if (!result.isPossible && result.reason) {
-        setError(result.reason);
-      } else if (result.isPossible && isProximityAlertEnabled) {
-        startProximityWatcher(destination, proximityDistance);
-      }
-    } catch (e) {
-      console.error('Error planning route:', e);
-      const errorMessage = e instanceof Error ? e.message : 'An unexpected error occurred.';
-      setError(errorMessage);
-    } finally {
-      setIsPlanning(false);
-    }
+    });
+    
+    setTimeout(() => {
+        setPlan(result);
+        if (!result.isPossible && result.reason) {
+            setError(result.reason);
+        } else if (result.isPossible && isProximityAlertEnabled) {
+            startProximityWatcher(destination, proximityDistance);
+        }
+        setIsPlanning(false);
+    }, 500); // Simulate a short planning time for better UX
   };
 
   const renderPlan = () => {
@@ -193,19 +184,13 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
         <Alert variant="destructive" className="mt-6">
           <AlertTriangle className="h-4 w-4" />
           <AlertTitle>Route Not Found</AlertTitle>
-          <AlertDescription>{plan.reason || 'The AI could not find a route with the available community data.'}</AlertDescription>
+          <AlertDescription>{plan.reason || 'A route could not be found with the available community data.'}</AlertDescription>
         </Alert>
       );
     }
 
     const totalFare = plan.plan.reduce((acc, step) => {
-        if(step.fare) {
-            const fareNumber = parseFloat(step.fare.replace(/[^0-9.-]+/g,""));
-            if(!isNaN(fareNumber)) {
-                return acc + fareNumber;
-            }
-        }
-        return acc;
+        return acc + (step.fare || 0);
     }, 0);
 
     return (
@@ -239,7 +224,7 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
                       </div>
                       {step.fare && (
                         <div className="flex items-center gap-1 font-mono">
-                            <span>Fare: {currencySymbol}{parseFloat(step.fare).toFixed(2)}</span>
+                            <span>Fare: {currencySymbol}{step.fare.toFixed(2)}</span>
                         </div>
                       )}
                   </div>
@@ -393,8 +378,8 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
       {isPlanning && (
         <div className="flex flex-col items-center justify-center text-center p-8 bg-muted rounded-lg mt-6">
             <Loader2 className="h-12 w-12 animate-spin text-primary mb-4"/>
-            <p className="text-lg font-semibold">The AI is planning your route...</p>
-            <p className="text-muted-foreground">This may take a moment.</p>
+            <p className="text-lg font-semibold">Planning your route...</p>
+            <p className="text-muted-foreground">This should be quick.</p>
         </div>
       )}
 

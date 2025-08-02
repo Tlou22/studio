@@ -5,14 +5,14 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { db } from '@/lib/firebase';
 import {
     collection, query, onSnapshot, where, orderBy, addDoc, serverTimestamp,
-    limit, getDocs, doc, updateDoc, deleteDoc, Timestamp
+    limit, getDocs, doc, updateDoc, deleteDoc, Timestamp, runTransaction, increment
 } from "firebase/firestore";
 import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Loader2, Search, ArrowLeft, Send, Users, RefreshCw, MoreVertical, Pencil, Trash2, Smile, Image as ImageIcon } from 'lucide-react';
+import { Loader2, Search, ArrowLeft, Send, Users, RefreshCw, MoreVertical, Pencil, Trash2, Smile, Image as ImageIcon, ThumbsUp, ThumbsDown, UserX } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -22,6 +22,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import EmojiPicker, { Theme as EmojiTheme } from 'emoji-picker-react';
 import { useSettings } from '@/context/SettingsContext';
 import Image from 'next/image';
+import { formatDistanceToNow } from 'date-fns';
 
 interface Rank {
   id: string;
@@ -35,11 +36,19 @@ interface Message {
   avatarColor: string;
   timestamp: Timestamp;
   imageUrl?: string;
+  likes?: number;
+  dislikes?: number;
+  voters?: string[];
 }
 
 interface UserIdentity {
   username: string;
   avatarColor: string;
+}
+
+interface UserBanStatus {
+    isBanned: boolean;
+    message: string | null;
 }
 
 const animalNames = ["Springbok", "Meerkat", "Hadeda", "Gecko", "Kudu", "Zebra", "Lion", "Elephant", "Leopard", "Rhino", "Buffalo"];
@@ -61,6 +70,7 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
   const [editingMessage, setEditingMessage] = useState<{ id: string, text: string } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
+  const [banStatus, setBanStatus] = useState<UserBanStatus>({ isBanned: false, message: null });
   const { toast } = useToast();
   const { theme } = useSettings();
   const scrollAreaRef = useRef<HTMLDivElement>(null);
@@ -90,12 +100,35 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
       setIsLoading(false);
     });
 
-    return () => unsubscribe();
-  }, [rank.id]);
+    const checkBanStatus = async () => {
+        const userRef = doc(db, 'rankTalkUsers', identity.username);
+        const userSnap = await getDocs(query(collection(db, 'rankTalkUsers'), where('__name__', '==', identity.username)));
+        if (!userSnap.empty) {
+            const userData = userSnap.docs[0].data();
+            const banUntil = userData.banUntil?.toDate();
+            if (banUntil && banUntil > new Date()) {
+                const timeRemaining = formatDistanceToNow(banUntil);
+                setBanStatus({ isBanned: true, message: `You are banned for ${timeRemaining}.` });
+            } else if (userData.banLevel === 3) {
+                 setBanStatus({ isBanned: true, message: "You are permanently banned from commenting." });
+            } else {
+                setBanStatus({ isBanned: false, message: null });
+            }
+        }
+    };
+
+    checkBanStatus();
+    const interval = setInterval(checkBanStatus, 60000); // Re-check ban status every minute
+
+    return () => {
+        unsubscribe();
+        clearInterval(interval);
+    };
+  }, [rank.id, identity.username]);
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newMessage.trim() === "" || !db) return;
+    if (newMessage.trim() === "" || !db || banStatus.isBanned) return;
 
     if (editingMessage) {
         const messageRef = doc(db, "rankTalk", rank.id, "messages", editingMessage.id);
@@ -108,6 +141,9 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
           username: identity.username,
           avatarColor: identity.avatarColor,
           timestamp: serverTimestamp(),
+          likes: 0,
+          dislikes: 0,
+          voters: [],
         });
     }
     setNewMessage("");
@@ -115,7 +151,7 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file || !db) return;
+    if (!file || !db || banStatus.isBanned) return;
 
     if (file.size > 5 * 1024 * 1024) { // 5MB limit
       toast({ variant: 'destructive', title: 'File too large', description: 'Please upload an image smaller than 5MB.' });
@@ -136,6 +172,9 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
         avatarColor: identity.avatarColor,
         timestamp: serverTimestamp(),
         imageUrl: downloadURL,
+        likes: 0,
+        dislikes: 0,
+        voters: [],
       });
     } catch (error) {
         console.error("Error uploading image:", error);
@@ -147,6 +186,68 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
         }
     }
   };
+
+  const handleVote = async (messageId: string, authorUsername: string, voteType: 'like' | 'dislike') => {
+    if (!db) return;
+    const messageRef = doc(db, 'rankTalk', rank.id, 'messages', messageId);
+    const userRef = doc(db, 'rankTalkUsers', authorUsername);
+
+    try {
+        await runTransaction(db, async (transaction) => {
+            const messageSnap = await transaction.get(messageRef);
+            if (!messageSnap.exists()) throw new Error("Message not found");
+
+            const messageData = messageSnap.data();
+            const voters = messageData.voters || [];
+            if (voters.includes(identity.username)) {
+                toast({ title: "Already Voted", description: "You can only vote once per message." });
+                return; // Stop transaction
+            }
+
+            // Update message
+            const updatePayload: any = {
+                voters: [...voters, identity.username],
+            };
+            if (voteType === 'like') {
+                updatePayload.likes = increment(1);
+            } else {
+                updatePayload.dislikes = increment(1);
+            }
+            transaction.update(messageRef, updatePayload);
+
+            // If it's a dislike, update the user's total dislikes
+            if (voteType === 'dislike') {
+                const userSnap = await transaction.get(userRef);
+                if (userSnap.exists()) {
+                    const userData = userSnap.data();
+                    const newTotalDislikes = (userData.totalDislikes || 0) + 1;
+                    
+                    let banLevel = userData.banLevel || 0;
+                    let banUntil = userData.banUntil || null;
+
+                    if (newTotalDislikes >= 63) {
+                        banLevel = 3; // Permanent ban
+                        banUntil = null;
+                    } else if (newTotalDislikes >= 60) {
+                        banLevel = 2; // 1 month ban
+                        banUntil = Timestamp.fromMillis(Date.now() + 30 * 24 * 60 * 60 * 1000);
+                    } else if (newTotalDislikes >= 30) {
+                        banLevel = 1; // 1 week ban
+                        banUntil = Timestamp.fromMillis(Date.now() + 7 * 24 * 60 * 60 * 1000);
+                    }
+                    
+                    transaction.update(userRef, { totalDislikes: newTotalDislikes, banLevel, banUntil });
+                } else {
+                    transaction.set(userRef, { totalDislikes: 1, banLevel: 0, banUntil: null });
+                }
+            }
+        });
+    } catch (error) {
+        console.error("Error processing vote:", error);
+        toast({ variant: 'destructive', title: 'Vote Error', description: 'Could not process your vote.' });
+    }
+  };
+
 
   const startEdit = (message: Message) => {
       setEditingMessage({ id: message.id, text: message.text });
@@ -199,6 +300,16 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
                         <Image src={msg.imageUrl} alt="Uploaded by user" width={200} height={200} className="rounded-lg object-cover max-w-xs" />
                      </a>
                   )}
+                  <div className="flex items-center gap-2 mt-1">
+                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleVote(msg.id, msg.username, 'like')}>
+                          <ThumbsUp className="h-4 w-4 text-gray-500"/>
+                      </Button>
+                      <span className="text-xs font-mono">{msg.likes || 0}</span>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleVote(msg.id, msg.username, 'dislike')}>
+                          <ThumbsDown className="h-4 w-4 text-gray-500"/>
+                      </Button>
+                       <span className="text-xs font-mono">{msg.dislikes || 0}</span>
+                  </div>
                 </div>
                 {msg.username === identity.username && isActionAllowed(msg.timestamp) && (
                      <DropdownMenu>
@@ -216,27 +327,35 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
           )}
         </div>
       </ScrollArea>
+       {banStatus.isBanned && (
+            <Alert variant="destructive" className="mt-4">
+                <UserX className="h-4 w-4" />
+                <AlertTitle>You are Banned</AlertTitle>
+                <AlertDescription>{banStatus.message}</AlertDescription>
+            </Alert>
+        )}
       <form onSubmit={handleSendMessage} className="mt-4 flex items-center gap-2">
         <Input 
           value={newMessage}
           onChange={(e) => setNewMessage(e.target.value)}
-          placeholder="Type your message..."
+          placeholder={banStatus.isBanned ? "You cannot send messages while banned." : "Type your message..."}
           autoComplete="off"
+          disabled={banStatus.isBanned}
         />
         <Popover>
             <PopoverTrigger asChild>
-                <Button type="button" variant="ghost" size="icon"><Smile /></Button>
+                <Button type="button" variant="ghost" size="icon" disabled={banStatus.isBanned}><Smile /></Button>
             </PopoverTrigger>
             <PopoverContent className="p-0 border-none">
                 <EmojiPicker theme={theme === 'dark' ? EmojiTheme.DARK : EmojiTheme.LIGHT} onEmojiClick={(emojiObject) => setNewMessage(m => m + emojiObject.emoji)} />
             </PopoverContent>
         </Popover>
-        <Button type="button" variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
+        <Button type="button" variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()} disabled={isUploading || banStatus.isBanned}>
             {isUploading ? <Loader2 className="animate-spin" /> : <ImageIcon />}
         </Button>
         <input type="file" ref={fileInputRef} onChange={handleImageUpload} className="hidden" accept="image/*" />
 
-        <Button type="submit">
+        <Button type="submit" disabled={banStatus.isBanned}>
             {editingMessage ? 'Save' : <Send className="h-4 w-4"/>}
         </Button>
       </form>

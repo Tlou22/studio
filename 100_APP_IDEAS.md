@@ -58,14 +58,14 @@ This list provides a wide range of potential features to enhance the TaxiWav app
 
 ### Route & Fare Intelligence
 
-41. **AI "Cheapest Route" Planner:** Suggests multi-hop routes that might be cheaper, even if slightly longer.
+41. **Algorithmic "Cheapest Route" Planner:** Suggests multi-hop routes that might be cheaper, even if slightly longer, using a pathfinding algorithm.
 42. **Fare Fluctuation Graph:** Show how the fare for a specific route has changed over time based on community data.
 43. **"Off-Peak" Travel Advisor:** Suggests slightly different travel times to avoid the busiest periods on your route.
 44. **Predictive Fare AI:** An AI tool to predict what a fare *should* be for a route that is not yet in the database.
 45. **Multi-hop Fare Aggregator:** When planning a multi-hop trip, show the total estimated fare.
 46. **Walking Distance Calculator:** Show how much walking is required between hops in a multi-hop journey.
 47. **Alternative Rank Suggester:** If your nearest rank doesn't go to your destination, suggest the next closest one that does.
-48. **Dynamic Route Planner:** The AI route planner can re-route you mid-journey if there are reported delays.
+48. **Dynamic Route Planner:** The route planner can re-route you mid-journey if there are reported delays.
 49. **"Is this a fair price?" checker:** Quickly input a fare and route to see how it compares to community data.
 50. **Route Popularity Index:** Show which routes are the busiest based on user submissions.
 

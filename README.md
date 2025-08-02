@@ -32,10 +32,10 @@ To be a friendly and powerful communication and utility assistant for taxi commu
     *   Users can upvote/downvote fares to verify their accuracy.
     *   Use an AI flow (`consolidateRanks`) to determine the canonical name for a rank based on multiple user submissions.
 
-5.  **AI Route Planner:**
-    *   Use Genkit to plan a multi-hop taxi journey from the user's current location to a selected destination.
-    *   Leverage the `searchRanks` AI tool to find nearby ranks and chain together routes from community-submitted data.
-    *   Present the final plan as a step-by-step guide with clear instructions for each leg of the journey.
+5.  **Route Planner:**
+    *   Uses a fast, local algorithm (Breadth-First Search) to plan a multi-hop taxi journey from the user's current location to a selected destination.
+    *   It builds a graph of community-submitted ranks and routes to find the most efficient path.
+    *   Presents the final plan as a step-by-step guide with clear instructions for each leg of the journey.
     *   Includes an optional proximity alert that notifies the user when they are near their destination.
 
 6.  **AI Community Bot:**
@@ -60,7 +60,7 @@ The application is connected to Firebase for backend services. The core connecti
 
 -   **Initialization**: The app is initialized using credentials stored in environment variables (e.g., `NEXT_PUBLIC_FIREBASE_API_KEY`), which are loaded from the `.env` file.
 -   **Firestore Database**: The primary service used is Firestore.
-    -   **`communityFares` Collection**: This is the main collection where all user-submitted rank and fare data is stored. Each document represents a single fare from an origin (`from`, `lat`, `lng`) to a destination (`to`) with a specific `fare`. This collection powers the "Ranks & Fares" feature and is the primary data source for the AI Route Planner.
+    -   **`communityFares` Collection**: This is the main collection where all user-submitted rank and fare data is stored. Each document represents a single fare from an origin (`from`, `lat`, `lng`) to a destination (`to`) with a specific `fare`. This collection powers the "Ranks & Fares" feature and is the primary data source for the Route Planner.
 
 ### AI with Genkit
 
@@ -71,9 +71,9 @@ All Artificial Intelligence features are powered by **Genkit**.
 
 ## Component Deep Dive
 
-### AI Route Planner (`MultiHopRoutePlanner.tsx`)
+### Route Planner (`MultiHopRoutePlanner.tsx`)
 - **Core Functionality**: This component allows a user to select a destination from a list populated by community-submitted data. It uses the user's current geolocation as the starting point.
-- **AI Planning**: On submission, it calls the `planRoute` Genkit flow. This flow receives the user's coordinates and the destination name. It uses the `searchRanks` tool to find nearby ranks, checks their available routes, and chains together a multi-hop journey to the final destination. The result is a step-by-step plan.
+- **Algorithmic Planning**: On submission, it calls the `findRoute` local function (`/lib/route-planner.ts`). This function receives the user's coordinates and the destination name. It builds a graph of all available community fares and uses a Breadth-First Search (BFS) algorithm to find a path with the fewest hops. The result is a step-by-step plan.
 - **Proximity Alert**:
   - Before generating a plan, the user is presented with a switch to **opt-in** to a proximity alert.
   - If enabled, the user can also use a **slider** to choose the alert distance (from 250m to 2km).

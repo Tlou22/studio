@@ -42,7 +42,7 @@ export default function Home() {
       {
         href: "/route-planner",
         title: "Route Planner",
-        description: "Let the AI plan a multi-hop taxi journey for you.",
+        description: "Plan a multi-hop taxi journey using community data.",
         icon: <Route className="w-8 h-8 text-primary" />,
         color: 'purple'
       },

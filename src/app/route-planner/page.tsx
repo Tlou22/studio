@@ -30,8 +30,8 @@ export default function RoutePlannerPage() {
           </Button>
           <Card className="bg-card">
             <CardHeader>
-              <CardTitle className="text-primary flex items-center"><Route className="w-6 h-6 mr-2" />AI Route Planner</CardTitle>
-              <CardDescription>Select your destination, and the AI will generate a step-by-step taxi route for you.</CardDescription>
+              <CardTitle className="text-primary flex items-center"><Route className="w-6 h-6 mr-2" />Route Planner</CardTitle>
+              <CardDescription>Select your destination, and the app will generate a step-by-step taxi route for you.</CardDescription>
             </CardHeader>
             <CardContent>
               <MultiHopRoutePlanner availableDestinations={destinations} allFares={allFares} />

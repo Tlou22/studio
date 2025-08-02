@@ -1,35 +1,140 @@
+'use client';
 
 import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import Header from "@/components/Header";
-import MonkeyWarrior from "@/components/MonkeyWarrior";
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Mountain } from "lucide-react";
+import { ArrowLeft, Gamepad2, Puzzle, BrainCircuit, Type } from "lucide-react";
+import { cn } from '@/lib/utils';
+import { motion } from 'framer-motion';
 
-export default function MonkeyWarriorPage() {
+
+const DotsAndBoxesIcon = () => (
+    <svg width="40" height="40" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-primary">
+        <circle cx="25" cy="25" r="10" fill="currentColor"/>
+        <circle cx="75" cy="25" r="10" fill="currentColor"/>
+        <circle cx="25" cy="75" r="10" fill="currentColor"/>
+        <circle cx="75" cy="75" r="10" fill="currentColor"/>
+        <rect x="25" y="18" width="50" height="14" rx="7" fill="currentColor" fillOpacity="0.5"/>
+        <rect x="18" y="25" width="14" height="50" rx="7" fill="currentColor" fillOpacity="0.5"/>
+    </svg>
+);
+
+const HangmanIcon = () => (
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-accent-green">
+        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z" fill="currentColor"/>
+        <path d="M15.5 12c0-1.93-1.57-3.5-3.5-3.5S8.5 10.07 8.5 12c0 1.93 1.57 3.5 3.5 3.5s3.5-1.57 3.5-3.5z" fill="currentColor" fillOpacity="0.5"/>
+    </svg>
+);
+
+
+export default function GamesPage() {
+    const games = [
+        {
+            href: "/games/tic-tac-toe",
+            title: "Tic-Tac-Toe",
+            description: "The classic game of Xs and Os. Play against a friend.",
+            icon: <Gamepad2 className="w-8 h-8 text-primary" />,
+            color: 'purple',
+        },
+        {
+            href: "/games/sliding-puzzle",
+            title: "Sliding Puzzle",
+            description: "Slide tiles to solve a numbered or image-based puzzle.",
+            icon: <Puzzle className="w-8 h-8 text-primary" />,
+            color: 'purple',
+        },
+         {
+            href: "/games/memory-match",
+            title: "AI Memory Match",
+            description: "Test your memory with AI-generated card images.",
+            icon: <BrainCircuit className="w-8 h-8 text-accent-green" />,
+            color: 'green',
+        },
+        {
+            href: "/games/dots-and-boxes",
+            title: "Dots and Boxes",
+            description: "A strategic game of claiming territory. Play against an AI.",
+            icon: <DotsAndBoxesIcon />,
+            color: 'purple',
+        },
+        {
+            href: "/games/hangman",
+            title: "Hangman",
+            description: "Guess the AI-generated word before it's too late.",
+            icon: <HangmanIcon />,
+            color: 'green',
+        },
+    ];
+    
+  const containerVariants = {
+    hidden: { opacity: 0 },
+    visible: {
+      opacity: 1,
+      transition: {
+        staggerChildren: 0.1,
+      },
+    },
+  };
+
+  const itemVariants = {
+    hidden: { y: 20, opacity: 0 },
+    visible: { y: 0, opacity: 1 },
+    hover: { scale: 1.03, transition: { type: 'spring', stiffness: 300 } },
+  };
+
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <Header />
-      <main className="flex-grow p-4 md:p-8 flex flex-col items-center">
-        <div className="w-full max-w-5xl">
+      <main className="flex-grow p-4 md:p-8">
+        <div className="max-w-5xl mx-auto">
           <Button asChild variant="ghost" className="mb-4 -ml-4">
-            <Link href="/games">
+            <Link href="/">
               <ArrowLeft className="w-4 h-4 mr-2" />
-              Back to Games
+              Back to Home
             </Link>
           </Button>
-          <Card className="bg-card overflow-hidden">
-            <CardHeader>
-              <CardTitle className="text-primary flex items-center">
-                  <Mountain className="w-6 h-6 mr-2" />
-                  Monkey Warrior
-              </CardTitle>
-              <CardDescription>A young warrior's journey to the Sacred Mountain.</CardDescription>
-            </CardHeader>
-            <CardContent className="p-0">
-                <MonkeyWarrior />
-            </CardContent>
-          </Card>
+          <div className="text-center mb-8">
+            <h2 className="text-3xl font-bold text-foreground">Game Center</h2>
+            <p className="text-muted-foreground">Take a break and play a game.</p>
+          </div>
+          <motion.div 
+            className="grid grid-cols-1 md:grid-cols-2 gap-6"
+            variants={containerVariants}
+            initial="hidden"
+            animate="visible"
+           >
+            {games.map((game) => (
+                <motion.div
+                    key={game.title}
+                    variants={itemVariants}
+                    whileHover="hover"
+                    className="h-full"
+                >
+                  <Link href={game.href} className="group rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background h-full block">
+                    <Card className={cn(
+                        "h-full border-2 transition-all duration-300 flex flex-col justify-between",
+                        game.color === 'purple' ? "bg-primary/10 border-primary/30 hover:border-primary/60" : "bg-accent-green/10 border-accent-green/30 hover:border-accent-green/60"
+                      )}>
+                      <CardHeader className="flex-grow">
+                        <div className="flex items-start gap-4">
+                            <div className={cn(
+                                "w-12 h-12 rounded-full flex items-center justify-center shrink-0",
+                                game.color === 'purple' ? "bg-primary/20 text-primary" : "bg-accent-green/20 text-accent-green"
+                            )}>
+                                {game.icon}
+                            </div>
+                            <div className="flex-1">
+                                <CardTitle className="text-foreground">{game.title}</CardTitle>
+                                <CardDescription className="mt-1">{game.description}</CardDescription>
+                            </div>
+                        </div>
+                      </CardHeader>
+                    </Card>
+                  </Link>
+                </motion.div>
+            ))}
+          </motion.div>
         </div>
       </main>
     </div>

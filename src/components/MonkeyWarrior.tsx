@@ -1,135 +1,142 @@
-
 'use client';
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { motion } from 'framer-motion';
+import Link from 'next/link';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import Header from "@/components/Header";
 import { Button } from '@/components/ui/button';
-import { Play } from 'lucide-react';
+import { ArrowLeft, Gamepad2, Puzzle, BrainCircuit, Type } from "lucide-react";
+import { cn } from '@/lib/utils';
+import { motion } from 'framer-motion';
 
-const GAME_WIDTH = 500;
-const GAME_HEIGHT = 700;
-const PLAYER_SIZE = 40;
-const PLAYER_SPEED = 200; // pixels per second
 
-const MonkeyWarrior = () => {
-    const [gameState, setGameState] = useState<'menu' | 'playing' | 'gameOver'>('menu');
-    const [playerPos, setPlayerPos] = useState({ x: GAME_WIDTH / 2 - PLAYER_SIZE / 2, y: GAME_HEIGHT - PLAYER_SIZE - 20 });
-    const targetPosRef = useRef({ x: playerPos.x, y: playerPos.y });
-    const gameLoopRef = useRef<number>();
-    const lastTimeRef = useRef<number>();
+const DotsAndBoxesIcon = () => (
+    <svg width="40" height="40" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-primary">
+        <circle cx="25" cy="25" r="10" fill="currentColor"/>
+        <circle cx="75" cy="25" r="10" fill="currentColor"/>
+        <circle cx="25" cy="75" r="10" fill="currentColor"/>
+        <circle cx="75" cy="75" r="10" fill="currentColor"/>
+        <rect x="25" y="18" width="50" height="14" rx="7" fill="currentColor" fillOpacity="0.5"/>
+        <rect x="18" y="25" width="14" height="50" rx="7" fill="currentColor" fillOpacity="0.5"/>
+    </svg>
+);
 
-    const gameAreaRef = useRef<HTMLDivElement>(null);
+const HangmanIcon = () => (
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-accent-green">
+        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z" fill="currentColor"/>
+        <path d="M15.5 12c0-1.93-1.57-3.5-3.5-3.5S8.5 10.07 8.5 12c0 1.93 1.57 3.5 3.5 3.5s3.5-1.57 3.5-3.5z" fill="currentColor" fillOpacity="0.5"/>
+    </svg>
+);
 
-    const handleCanvasClick = (e: React.MouseEvent<HTMLDivElement>) => {
-        if (gameState !== 'playing' || !gameAreaRef.current) return;
 
-        const rect = gameAreaRef.current.getBoundingClientRect();
-        const scaleX = GAME_WIDTH / rect.width;
-        const scaleY = GAME_HEIGHT / rect.height;
-
-        const x = (e.clientX - rect.left) * scaleX - PLAYER_SIZE / 2;
-        const y = (e.clientY - rect.top) * scaleY - PLAYER_SIZE / 2;
-
-        targetPosRef.current = { x, y };
-    };
-
-    const gameLoop = useCallback((time: number) => {
-        if (lastTimeRef.current === undefined) {
-            lastTimeRef.current = time;
-            gameLoopRef.current = requestAnimationFrame(gameLoop);
-            return;
-        }
-
-        const deltaTime = (time - lastTimeRef.current) / 1000; // time in seconds
-
-        setPlayerPos(currentPos => {
-            const dx = targetPosRef.current.x - currentPos.x;
-            const dy = targetPosRef.current.y - currentPos.y;
-            const distance = Math.sqrt(dx * dx + dy * dy);
-
-            if (distance < 1) {
-                return currentPos;
-            }
-
-            const moveDistance = PLAYER_SPEED * deltaTime;
-            const newX = currentPos.x + (dx / distance) * moveDistance;
-            const newY = currentPos.y + (dy / distance) * moveDistance;
-
-            return { x: newX, y: newY };
-        });
-
-        lastTimeRef.current = time;
-        gameLoopRef.current = requestAnimationFrame(gameLoop);
-    }, []);
-
-    useEffect(() => {
-        if (gameState === 'playing') {
-            lastTimeRef.current = undefined;
-            gameLoopRef.current = requestAnimationFrame(gameLoop);
-        } else {
-            if (gameLoopRef.current) {
-                cancelAnimationFrame(gameLoopRef.current);
-            }
-        }
-
-        return () => {
-            if (gameLoopRef.current) {
-                cancelAnimationFrame(gameLoopRef.current);
-            }
-        };
-    }, [gameState, gameLoop]);
+export default function GamesPage() {
+    const games = [
+        {
+            href: "/games/tic-tac-toe",
+            title: "Tic-Tac-Toe",
+            description: "The classic game of Xs and Os. Play against a friend.",
+            icon: <Gamepad2 className="w-8 h-8 text-primary" />,
+            color: 'purple',
+        },
+        {
+            href: "/games/sliding-puzzle",
+            title: "Sliding Puzzle",
+            description: "Slide tiles to solve a numbered or image-based puzzle.",
+            icon: <Puzzle className="w-8 h-8 text-primary" />,
+            color: 'purple',
+        },
+         {
+            href: "/games/memory-match",
+            title: "AI Memory Match",
+            description: "Test your memory with AI-generated card images.",
+            icon: <BrainCircuit className="w-8 h-8 text-accent-green" />,
+            color: 'green',
+        },
+        {
+            href: "/games/dots-and-boxes",
+            title: "Dots and Boxes",
+            description: "A strategic game of claiming territory. Play against an AI.",
+            icon: <DotsAndBoxesIcon />,
+            color: 'purple',
+        },
+        {
+            href: "/games/hangman",
+            title: "Hangman",
+            description: "Guess the AI-generated word before it's too late.",
+            icon: <HangmanIcon />,
+            color: 'green',
+        },
+    ];
     
-    const startGame = () => {
-        setPlayerPos({ x: GAME_WIDTH / 2 - PLAYER_SIZE / 2, y: GAME_HEIGHT - PLAYER_SIZE - 20 });
-        targetPosRef.current = { x: GAME_WIDTH / 2 - PLAYER_SIZE / 2, y: GAME_HEIGHT - PLAYER_SIZE - 20 };
-        setGameState('playing');
-    };
+  const containerVariants = {
+    hidden: { opacity: 0 },
+    visible: {
+      opacity: 1,
+      transition: {
+        staggerChildren: 0.1,
+      },
+    },
+  };
 
-    const renderMenu = () => (
-        <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center z-10">
-            <h2 className="text-5xl font-bold text-white mb-8">Monkey Warrior</h2>
-            <Button onClick={startGame} size="lg">
-                <Play className="mr-2" />
-                Start Game
-            </Button>
+  const itemVariants = {
+    hidden: { y: 20, opacity: 0 },
+    visible: { y: 0, opacity: 1 },
+    hover: { scale: 1.03, transition: { type: 'spring', stiffness: 300 } },
+  };
+
+  return (
+    <div className="min-h-screen bg-background text-foreground flex flex-col">
+      <Header />
+      <main className="flex-grow p-4 md:p-8">
+        <div className="max-w-5xl mx-auto">
+          <Button asChild variant="ghost" className="mb-4 -ml-4">
+            <Link href="/">
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Back to Home
+            </Link>
+          </Button>
+          <div className="text-center mb-8">
+            <h2 className="text-3xl font-bold text-foreground">Game Center</h2>
+            <p className="text-muted-foreground">Take a break and play a game.</p>
+          </div>
+          <motion.div 
+            className="grid grid-cols-1 md:grid-cols-2 gap-6"
+            variants={containerVariants}
+            initial="hidden"
+            animate="visible"
+           >
+            {games.map((game) => (
+                <motion.div
+                    key={game.title}
+                    variants={itemVariants}
+                    whileHover="hover"
+                    className="h-full"
+                >
+                  <Link href={game.href} className="group rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background h-full block">
+                    <Card className={cn(
+                        "h-full border-2 transition-all duration-300 flex flex-col justify-between",
+                        game.color === 'purple' ? "bg-primary/10 border-primary/30 hover:border-primary/60" : "bg-accent-green/10 border-accent-green/30 hover:border-accent-green/60"
+                      )}>
+                      <CardHeader className="flex-grow">
+                        <div className="flex items-start gap-4">
+                            <div className={cn(
+                                "w-12 h-12 rounded-full flex items-center justify-center shrink-0",
+                                game.color === 'purple' ? "bg-primary/20 text-primary" : "bg-accent-green/20 text-accent-green"
+                            )}>
+                                {game.icon}
+                            </div>
+                            <div className="flex-1">
+                                <CardTitle className="text-foreground">{game.title}</CardTitle>
+                                <CardDescription className="mt-1">{game.description}</CardDescription>
+                            </div>
+                        </div>
+                      </CardHeader>
+                    </Card>
+                  </Link>
+                </motion.div>
+            ))}
+          </motion.div>
         </div>
-    );
-
-    const Player = () => (
-        <motion.div
-            style={{
-                position: 'absolute',
-                width: PLAYER_SIZE,
-                height: PLAYER_SIZE,
-                backgroundColor: '#f97316' /* orange-500 */,
-                borderRadius: '50%',
-                border: '3px solid #9a3412' /* orange-800 */,
-            }}
-            animate={{
-                x: playerPos.x,
-                y: playerPos.y,
-            }}
-            transition={{ duration: 0, ease: 'linear' }}
-        >
-            <div className="relative w-full h-full">
-                <div className="absolute top-1/4 left-1/4 w-1/4 h-1/4 bg-black rounded-full" />
-                <div className="absolute top-1/4 right-1/4 w-1/4 h-1/4 bg-black rounded-full" />
-            </div>
-        </motion.div>
-    );
-
-    return (
-        <div 
-            ref={gameAreaRef}
-            className="relative bg-blue-200 dark:bg-gray-800 w-full cursor-pointer overflow-hidden" 
-            style={{ aspectRatio: `${GAME_WIDTH}/${GAME_HEIGHT}` }}
-            onClick={handleCanvasClick}
-        >
-            {gameState === 'menu' && renderMenu()}
-
-            {gameState !== 'menu' && <Player />}
-        </div>
-    );
-};
-
-export default MonkeyWarrior;
+      </main>
+    </div>
+  );
+}

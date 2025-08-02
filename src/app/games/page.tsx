@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import Header from "@/components/Header";
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Gamepad2, Puzzle, BrainCircuit } from "lucide-react";
+import { ArrowLeft, Gamepad2, Puzzle, BrainCircuit, Type } from "lucide-react";
 import { cn } from '@/lib/utils';
 import { motion } from 'framer-motion';
 
@@ -65,6 +65,13 @@ export default function GamesPage() {
             description: "Guess the AI-generated word before it's too late.",
             icon: <HangmanIcon />,
             color: 'green',
+        },
+        {
+            href: "/games/boggle",
+            title: "Boggle",
+            description: "Find as many words as you can in a grid of letters.",
+            icon: <Type className="w-8 h-8 text-primary" />,
+            color: 'purple',
         },
     ];
     

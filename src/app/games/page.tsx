@@ -10,19 +10,6 @@ import { cn } from '@/lib/utils';
 import { motion } from 'framer-motion';
 
 
-const MancalaIcon = () => (
-    <svg width="40" height="40" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-primary">
-        <circle cx="30" cy="50" r="20" stroke="currentColor" strokeWidth="5"/>
-        <circle cx="1" cy="1" r="5" transform="translate(20 40)" fill="currentColor"/>
-        <circle cx="1" cy="1" r="5" transform="translate(30 40)" fill="currentColor"/>
-        <circle cx="1" cy="1" r="5" transform="translate(25 50)" fill="currentColor"/>
-        <circle cx="70" cy="50" r="20" stroke="currentColor" strokeWidth="5"/>
-        <circle cx="1" cy="1" r="5" transform="translate(60 40)" fill="currentColor"/>
-        <circle cx="1" cy="1" r="5" transform="translate(70 40)" fill="currentColor"/>
-        <circle cx="1" cy="1" r="5" transform="translate(65 50)" fill="currentColor"/>
-    </svg>
-);
-
 const DotsAndBoxesIcon = () => (
     <svg width="40" height="40" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-primary">
         <circle cx="25" cy="25" r="10" fill="currentColor"/>
@@ -43,13 +30,6 @@ export default function GamesPage() {
             description: "The classic game of Xs and Os. Play against a friend.",
             icon: <Gamepad2 className="w-8 h-8 text-primary" />,
             color: 'purple',
-        },
-        {
-            href: "/games/mancala",
-            title: "Mancala",
-            description: "A classic strategy game of sowing and capturing stones.",
-            icon: <MancalaIcon />,
-            color: 'green',
         },
         {
             href: "/games/sliding-puzzle",

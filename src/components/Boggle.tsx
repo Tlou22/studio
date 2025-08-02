@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
-import { Loader2, RefreshCw, Gamepad2, AlertTriangle, Clock, Trophy, BookOpen, Eraser } from 'lucide-react';
+import { Loader2, RefreshCw, Gamepad2, AlertTriangle, Clock, Trophy, BookOpen, Eraser, Check } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -26,7 +26,6 @@ const Boggle = () => {
     const [allWords, setAllWords] = useState<string[]>([]);
     const [foundWords, setFoundWords] = useState<string[]>([]);
     
-    const [isSelecting, setIsSelecting] = useState(false);
     const [currentPath, setCurrentPath] = useState<number[]>([]);
     const [currentWordDisplay, setCurrentWordDisplay] = useState('');
 
@@ -41,6 +40,8 @@ const Boggle = () => {
         setError(null);
         setFoundWords([]);
         setScore(0);
+        setCurrentPath([]);
+        setCurrentWordDisplay('');
         
         try {
             const { board: newBoard, allWords: newAllWords } = await generateBoggleGame({ gridSize });
@@ -83,9 +84,16 @@ const Boggle = () => {
         return 11;
     };
 
-    const submitWord = (word: string) => {
+    const clearSelection = () => {
+        setCurrentPath([]);
+        setCurrentWordDisplay('');
+    };
+
+    const submitCurrentWord = () => {
+        const word = currentWordDisplay;
         if (word.length < 3) {
             toast({ variant: 'destructive', title: 'Too short!', description: 'Words must be at least 3 letters long.' });
+            clearSelection();
             return;
         }
 
@@ -99,68 +107,51 @@ const Boggle = () => {
         } else {
             toast({ variant: 'destructive', title: 'Not a valid word', description: 'That word is not on the board or is not a valid word.' });
         }
+        clearSelection();
     }
     
-    const clearSelection = () => {
-        setCurrentPath([]);
-        setCurrentWordDisplay('');
-    };
-
-    const handleInteractionStart = (index: number) => {
-        setIsSelecting(true);
-        clearSelection();
-        setCurrentPath([index]);
-        const letter = board.flat()[index];
-        setCurrentWordDisplay(letter === 'Q' ? 'QU' : letter);
-    };
-
-    const handleInteractionMove = (index: number) => {
-        if (!isSelecting || currentPath.includes(index)) return;
-
-        const lastIndex = currentPath[currentPath.length - 1];
-        const lastRow = Math.floor(lastIndex / gridSize);
-        const lastCol = lastIndex % gridSize;
-        const newRow = Math.floor(index / gridSize);
-        const newCol = index % gridSize;
-
-        const isAdjacent = Math.abs(lastRow - newRow) <= 1 && Math.abs(lastCol - newCol) <= 1;
-
-        if (isAdjacent) {
-            setCurrentPath([...currentPath, index]);
-            const newLetter = board.flat()[index];
-            setCurrentWordDisplay(prev => prev + (newLetter === 'Q' ? 'QU' : newLetter));
+    const handleTileClick = (index: number) => {
+        // Backspace: if user clicks the last letter in path
+        if (currentPath.length > 0 && currentPath[currentPath.length - 1] === index) {
+            const newPath = currentPath.slice(0, -1);
+            setCurrentPath(newPath);
+            const newWord = newPath.map(i => {
+                const letter = board.flat()[i];
+                return letter === 'Q' ? 'QU' : letter;
+            }).join('');
+            setCurrentWordDisplay(newWord);
+            return;
         }
-    };
-
-    const handleInteractionEnd = () => {
-        if (!isSelecting) return;
-        setIsSelecting(false);
-        if (currentWordDisplay) {
-            submitWord(currentWordDisplay);
+        
+        // Ignore if already in path
+        if (currentPath.includes(index)) {
+            return;
         }
-        clearSelection();
-    };
 
-    // Mouse event handlers
-    const onMouseDown = (index: number) => handleInteractionStart(index);
-    const onMouseEnter = (index: number) => handleInteractionMove(index);
-    const onMouseUp = () => handleInteractionEnd();
-    
-    // Touch event handlers
-    const onTouchStart = (e: React.TouchEvent, index: number) => {
-        e.preventDefault();
-        handleInteractionStart(index);
-    };
-    const onTouchMove = (e: React.TouchEvent) => {
-        e.preventDefault();
-        const touch = e.touches[0];
-        const element = document.elementFromPoint(touch.clientX, touch.clientY);
-        if (element && element.getAttribute('data-tile-index')) {
-            const index = parseInt(element.getAttribute('data-tile-index')!, 10);
-            handleInteractionMove(index);
+        // If path is not empty, check if new tile is adjacent to last tile
+        if (currentPath.length > 0) {
+            const lastIndex = currentPath[currentPath.length - 1];
+            const lastRow = Math.floor(lastIndex / gridSize);
+            const lastCol = lastIndex % gridSize;
+            const newRow = Math.floor(index / gridSize);
+            const newCol = index % gridSize;
+
+            const isAdjacent = Math.abs(lastRow - newRow) <= 1 && Math.abs(lastCol - newCol) <= 1;
+            if (!isAdjacent) {
+                toast({ variant: 'destructive', title: 'Not adjacent', description: 'Please select an adjacent letter.' });
+                return;
+            }
         }
+        
+        // Add tile to path
+        const newPath = [...currentPath, index];
+        setCurrentPath(newPath);
+        const newWord = newPath.map(i => {
+            const letter = board.flat()[i];
+            return letter === 'Q' ? 'QU' : letter;
+        }).join('');
+        setCurrentWordDisplay(newWord);
     };
-    const onTouchEnd = () => handleInteractionEnd();
 
     const renderSetup = () => (
         <Card className="w-full max-w-md">
@@ -191,12 +182,7 @@ const Boggle = () => {
     );
     
     const renderGame = () => (
-        <div 
-            className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full"
-            onMouseUp={onMouseUp}
-            onTouchEnd={onTouchEnd}
-            onMouseLeave={onMouseUp} // End selection if mouse leaves the grid
-        >
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full">
             {/* Left/Top: Game Board */}
             <div className="md:col-span-2 space-y-4">
                 <div className="h-10 px-3 py-2 border rounded-md bg-muted flex items-center justify-center text-2xl font-bold tracking-widest min-h-[44px]">
@@ -205,27 +191,30 @@ const Boggle = () => {
                 <div
                     className="grid gap-2 p-2 bg-muted rounded-lg"
                     style={{ gridTemplateColumns: `repeat(${gridSize}, 1fr)` }}
-                    onTouchMove={onTouchMove}
                 >
                     {board.flat().map((letter, index) => (
-                        <div 
+                        <motion.div 
                             key={index}
                             data-tile-index={index}
                             className={cn(
                                 "aspect-square border rounded-md flex items-center justify-center text-3xl md:text-4xl font-bold shadow-sm cursor-pointer transition-colors",
                                 currentPath.includes(index) ? "bg-primary text-primary-foreground" : "bg-card text-primary"
                             )}
-                            onMouseDown={() => onMouseDown(index)}
-                            onMouseEnter={() => onMouseEnter(index)}
-                            onTouchStart={(e) => onTouchStart(e, index)}
+                            onClick={() => handleTileClick(index)}
+                            whileTap={{ scale: 0.95 }}
                         >
                             {letter === 'Q' ? 'Qu' : letter}
-                        </div>
+                        </motion.div>
                     ))}
                 </div>
-                 <Button onClick={clearSelection} variant="outline" className="w-full">
-                    <Eraser className="mr-2 h-4 w-4"/> Clear Selection
-                </Button>
+                 <div className="flex gap-2">
+                    <Button onClick={clearSelection} variant="outline" className="w-full">
+                        <Eraser className="mr-2 h-4 w-4"/> Clear
+                    </Button>
+                    <Button onClick={submitCurrentWord} className="w-full" disabled={!currentWordDisplay}>
+                        <Check className="mr-2 h-4 w-4"/> Submit
+                    </Button>
+                </div>
             </div>
             {/* Right/Bottom: Info & Found Words */}
             <div className="space-y-4">

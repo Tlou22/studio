@@ -3,6 +3,7 @@ import { type FirebaseOptions, initializeApp, getApps, getApp } from "firebase/a
 import { getFirestore } from "firebase/firestore";
 import { isSupported } from "firebase/messaging";
 import { getAuth } from "firebase/auth";
+import { getStorage } from "firebase/storage";
 
 export const firebaseConfig: FirebaseOptions = {
     apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -58,3 +59,4 @@ export async function getFcmToken(): Promise<string | null> {
 const app = getFirebaseApp();
 export const db = app ? getFirestore(app) : null;
 export const auth = app ? getAuth(app) : null;
+export const storage = app ? getStorage(app) : null;

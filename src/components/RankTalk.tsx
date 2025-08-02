@@ -3,16 +3,25 @@
 
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, query, onSnapshot, where, orderBy, addDoc, serverTimestamp, limit, getDocs } from "firebase/firestore";
+import {
+    collection, query, onSnapshot, where, orderBy, addDoc, serverTimestamp,
+    limit, getDocs, doc, updateDoc, deleteDoc, Timestamp
+} from "firebase/firestore";
+import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Loader2, Search, ArrowLeft, Send, Users, RefreshCw } from 'lucide-react';
+import { Loader2, Search, ArrowLeft, Send, Users, RefreshCw, MoreVertical, Pencil, Trash2, Smile, Image as ImageIcon } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import EmojiPicker, { Theme as EmojiTheme } from 'emoji-picker-react';
+import { useSettings } from '@/context/SettingsContext';
+import Image from 'next/image';
 
 interface Rank {
   id: string;
@@ -24,7 +33,8 @@ interface Message {
   text: string;
   username: string;
   avatarColor: string;
-  timestamp: any;
+  timestamp: Timestamp;
+  imageUrl?: string;
 }
 
 interface UserIdentity {
@@ -48,8 +58,22 @@ const generateRandomIdentity = (): UserIdentity => {
 const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; identity: UserIdentity }) => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
+  const [editingMessage, setEditingMessage] = useState<{ id: string, text: string } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isUploading, setIsUploading] = useState(false);
+  const { toast } = useToast();
+  const { theme } = useSettings();
   const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const scrollToBottom = () => {
+    if (scrollAreaRef.current) {
+        const viewport = scrollAreaRef.current.querySelector('div[data-radix-scroll-area-viewport]');
+        if (viewport) {
+            viewport.scrollTop = viewport.scrollHeight;
+        }
+    }
+  };
 
   useEffect(() => {
     if (!db) return;
@@ -60,6 +84,7 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
       const msgs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Message)).reverse();
       setMessages(msgs);
       setIsLoading(false);
+      setTimeout(scrollToBottom, 100);
     }, (error) => {
       console.error("Error fetching messages:", error);
       setIsLoading(false);
@@ -68,27 +93,76 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
     return () => unsubscribe();
   }, [rank.id]);
 
-  useEffect(() => {
-    if (scrollAreaRef.current) {
-        const viewport = scrollAreaRef.current.querySelector('div[data-radix-scroll-area-viewport]');
-        if (viewport) {
-            viewport.scrollTop = viewport.scrollHeight;
-        }
-    }
-  }, [messages]);
-
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (newMessage.trim() === "" || !db) return;
 
-    const messagesRef = collection(db, "rankTalk", rank.id, "messages");
-    await addDoc(messagesRef, {
-      text: newMessage,
-      username: identity.username,
-      avatarColor: identity.avatarColor,
-      timestamp: serverTimestamp(),
-    });
+    if (editingMessage) {
+        const messageRef = doc(db, "rankTalk", rank.id, "messages", editingMessage.id);
+        await updateDoc(messageRef, { text: newMessage });
+        setEditingMessage(null);
+    } else {
+        const messagesRef = collection(db, "rankTalk", rank.id, "messages");
+        await addDoc(messagesRef, {
+          text: newMessage,
+          username: identity.username,
+          avatarColor: identity.avatarColor,
+          timestamp: serverTimestamp(),
+        });
+    }
     setNewMessage("");
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !db) return;
+
+    if (file.size > 5 * 1024 * 1024) { // 5MB limit
+      toast({ variant: 'destructive', title: 'File too large', description: 'Please upload an image smaller than 5MB.' });
+      return;
+    }
+
+    setIsUploading(true);
+    try {
+      const storage = getStorage();
+      const storageRef = ref(storage, `rankTalkImages/${rank.id}_${Date.now()}_${file.name}`);
+      const snapshot = await uploadBytes(storageRef, file);
+      const downloadURL = await getDownloadURL(snapshot.ref);
+
+      const messagesRef = collection(db, "rankTalk", rank.id, "messages");
+      await addDoc(messagesRef, {
+        text: '',
+        username: identity.username,
+        avatarColor: identity.avatarColor,
+        timestamp: serverTimestamp(),
+        imageUrl: downloadURL,
+      });
+    } catch (error) {
+        console.error("Error uploading image:", error);
+        toast({ variant: 'destructive', title: 'Upload Failed', description: 'Could not upload the image. Please try again.' });
+    } finally {
+        setIsUploading(false);
+        if (fileInputRef.current) {
+            fileInputRef.current.value = "";
+        }
+    }
+  };
+
+  const startEdit = (message: Message) => {
+      setEditingMessage({ id: message.id, text: message.text });
+      setNewMessage(message.text);
+  };
+  
+  const handleDelete = async (messageId: string) => {
+    if (!db) return;
+    await deleteDoc(doc(db, "rankTalk", rank.id, "messages", messageId));
+  };
+  
+  const isActionAllowed = (timestamp: Timestamp) => {
+      if (!timestamp) return false;
+      const now = Date.now();
+      const messageTime = timestamp.toDate().getTime();
+      return (now - messageTime) < 2 * 60 * 1000; // 2 minutes
   };
 
   return (
@@ -105,22 +179,38 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
              <div className="text-center text-muted-foreground p-8">Be the first to say something!</div>
           ) : (
             messages.map((msg) => (
-              <div key={msg.id} className="flex items-start gap-3">
+              <div key={msg.id} className="flex items-start gap-3 group">
                 <div 
                   className="w-10 h-10 rounded-full flex-shrink-0 flex items-center justify-center text-white font-bold text-lg"
                   style={{ backgroundColor: msg.avatarColor }}
                 >
                   {msg.username.charAt(0)}
                 </div>
-                <div>
+                <div className="flex-grow">
                   <div className="flex items-center gap-2">
                     <span className="font-semibold" style={{ color: msg.avatarColor }}>{msg.username}</span>
                     <span className="text-xs text-muted-foreground">
                       {msg.timestamp?.toDate().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </span>
                   </div>
-                  <p className="text-sm break-words">{msg.text}</p>
+                  {msg.text && <p className="text-sm break-words whitespace-pre-wrap">{msg.text}</p>}
+                  {msg.imageUrl && (
+                     <a href={msg.imageUrl} target="_blank" rel="noopener noreferrer" className="mt-2 block">
+                        <Image src={msg.imageUrl} alt="Uploaded by user" width={200} height={200} className="rounded-lg object-cover max-w-xs" />
+                     </a>
+                  )}
                 </div>
+                {msg.username === identity.username && isActionAllowed(msg.timestamp) && (
+                     <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity"><MoreVertical /></Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent>
+                            <DropdownMenuItem onClick={() => startEdit(msg)} disabled={!!msg.imageUrl}><Pencil className="mr-2"/>Edit</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleDelete(msg.id)} className="text-destructive"><Trash2 className="mr-2"/>Delete</DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                )}
               </div>
             ))
           )}
@@ -133,7 +223,22 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
           placeholder="Type your message..."
           autoComplete="off"
         />
-        <Button type="submit"><Send className="h-4 w-4"/></Button>
+        <Popover>
+            <PopoverTrigger asChild>
+                <Button type="button" variant="ghost" size="icon"><Smile /></Button>
+            </PopoverTrigger>
+            <PopoverContent className="p-0 border-none">
+                <EmojiPicker theme={theme === 'dark' ? EmojiTheme.DARK : EmojiTheme.LIGHT} onEmojiClick={(emojiObject) => setNewMessage(m => m + emojiObject.emoji)} />
+            </PopoverContent>
+        </Popover>
+        <Button type="button" variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
+            {isUploading ? <Loader2 className="animate-spin" /> : <ImageIcon />}
+        </Button>
+        <input type="file" ref={fileInputRef} onChange={handleImageUpload} className="hidden" accept="image/*" />
+
+        <Button type="submit">
+            {editingMessage ? 'Save' : <Send className="h-4 w-4"/>}
+        </Button>
       </form>
     </div>
   );

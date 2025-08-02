@@ -12,7 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Loader2, Search, ArrowLeft, Send, Users, RefreshCw, MoreVertical, Pencil, Trash2, Smile, Image as ImageIcon, ThumbsUp, ThumbsDown, UserX, MessageSquareReply, X } from 'lucide-react';
+import { Loader2, Search, ArrowLeft, Send, Users, RefreshCw, MoreVertical, Pencil, Trash2, Smile, Image as ImageIcon, ThumbsUp, ThumbsDown, UserX, MessageSquareReply, X, Mic } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -23,6 +23,7 @@ import EmojiPicker, { Theme as EmojiTheme } from 'emoji-picker-react';
 import { useSettings } from '@/context/SettingsContext';
 import Image from 'next/image';
 import { formatDistanceToNow } from 'date-fns';
+import VoiceNote from './VoiceNote';
 
 interface Message {
   id: string;
@@ -31,6 +32,7 @@ interface Message {
   avatarColor: string;
   timestamp: Timestamp;
   imageUrl?: string;
+  audioUrl?: string;
   likes?: number;
   dislikes?: number;
   voters?: string[];
@@ -85,6 +87,8 @@ const MessageItem = ({
       return (now - messageTime) < 2 * 60 * 1000; // 2 minutes
   };
 
+  const isEditable = isActionAllowed(msg.timestamp) && !msg.imageUrl && !msg.audioUrl;
+
   return (
     <div key={msg.id} className="flex items-start gap-3 group">
         <div 
@@ -105,6 +109,11 @@ const MessageItem = ({
                 <a href={msg.imageUrl} target="_blank" rel="noopener noreferrer" className="mt-2 block">
                 <Image src={msg.imageUrl} alt="Uploaded by user" width={200} height={200} className="rounded-lg object-cover max-w-xs" />
                 </a>
+            )}
+            {msg.audioUrl && (
+                <div className="mt-2">
+                    <VoiceNote audioUrl={msg.audioUrl} waveformColor={msg.avatarColor} />
+                </div>
             )}
             <div className="flex items-center gap-2 mt-1">
                 <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onVote(msg.id, msg.username, 'like')}>
@@ -128,7 +137,9 @@ const MessageItem = ({
                 <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity"><MoreVertical /></Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent>
-                <DropdownMenuItem onClick={() => onEdit(msg)} disabled={!!msg.imageUrl}><Pencil className="mr-2"/>Edit</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => onEdit(msg)} disabled={!isEditable}>
+                    <Pencil className="mr-2"/>Edit
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => onDelete(msg.id)} className="text-destructive"><Trash2 className="mr-2"/>Delete</DropdownMenuItem>
             </DropdownMenuContent>
             </DropdownMenu>
@@ -146,6 +157,7 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
   const [isUploading, setIsUploading] = useState(false);
   const [banStatus, setBanStatus] = useState<UserBanStatus>({ isBanned: false, message: null });
   const [expandedThreads, setExpandedThreads] = useState<Record<string, boolean>>({});
+  const [showVoiceRecorder, setShowVoiceRecorder] = useState(false);
   const { toast } = useToast();
   const { theme } = useSettings();
   const scrollAreaRef = useRef<HTMLDivElement>(null);
@@ -244,35 +256,40 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
     setReplyingTo(null);
   };
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !db || banStatus.isBanned) return;
+  const handleFileUpload = async (file: File, type: 'image' | 'audio') => {
+    if (!db || banStatus.isBanned) return;
 
-    if (file.size > 5 * 1024 * 1024) { // 5MB limit
-      toast({ variant: 'destructive', title: 'File too large', description: 'Please upload an image smaller than 5MB.' });
+    const sizeLimit = 5 * 1024 * 1024; // 5MB
+    if (file.size > sizeLimit) {
+      toast({ variant: 'destructive', title: 'File too large', description: `Please upload a file smaller than 5MB.` });
       return;
     }
 
     setIsUploading(true);
     try {
       const storage = getStorage();
-      const storageRef = ref(storage, `rankTalkImages/${rank.id}_${Date.now()}_${file.name}`);
+      const storagePath = type === 'image' ? 'rankTalkImages' : 'rankTalkAudio';
+      const storageRef = ref(storage, `${storagePath}/${rank.id}_${Date.now()}_${file.name}`);
       const snapshot = await uploadBytes(storageRef, file);
       const downloadURL = await getDownloadURL(snapshot.ref);
 
       const messagesRef = collection(db, "rankTalk", rank.id, "messages");
-      const newMsg = await addDoc(messagesRef, {
+      const messageData: any = {
         text: '',
         username: identity.username,
         avatarColor: identity.avatarColor,
         timestamp: serverTimestamp(),
-        imageUrl: downloadURL,
         likes: 0,
         dislikes: 0,
         voters: [],
         parentId: replyingTo?.id || null,
         replyCount: 0,
-      });
+      };
+
+      if (type === 'image') messageData.imageUrl = downloadURL;
+      if (type === 'audio') messageData.audioUrl = downloadURL;
+      
+      await addDoc(messagesRef, messageData);
 
       if (replyingTo) {
           const parentRef = doc(db, "rankTalk", rank.id, "messages", replyingTo.id);
@@ -280,14 +297,13 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
       }
 
     } catch (error) {
-        console.error("Error uploading image:", error);
-        toast({ variant: 'destructive', title: 'Upload Failed', description: 'Could not upload the image. Please try again.' });
+        console.error(`Error uploading ${type}:`, error);
+        toast({ variant: 'destructive', title: 'Upload Failed', description: `Could not upload the ${type}. Please try again.` });
     } finally {
         setIsUploading(false);
         setReplyingTo(null);
-        if (fileInputRef.current) {
-            fileInputRef.current.value = "";
-        }
+        if (fileInputRef.current) fileInputRef.current.value = "";
+        setShowVoiceRecorder(false);
     }
   };
 
@@ -357,11 +373,13 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
       setReplyingTo(null);
       setEditingMessage({ id: message.id, text: message.text });
       setNewMessage(message.text);
+      setShowVoiceRecorder(false);
   };
 
   const startReply = (message: Message) => {
       setEditingMessage(null);
       setReplyingTo(message);
+      setShowVoiceRecorder(false);
   }
   
   const handleDelete = async (messageId: string) => {
@@ -372,7 +390,6 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
   const toggleThread = (messageId: string) => {
       setExpandedThreads(prev => ({ ...prev, [messageId]: !prev[messageId] }));
   };
-
 
   return (
     <div className="h-[70vh] flex flex-col">
@@ -445,31 +462,42 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
                 <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => { setEditingMessage(null); setNewMessage(""); }}><X className="h-4 w-4"/></Button>
             </div>
         )}
-        <form onSubmit={handleSendMessage} className="flex items-center gap-2">
-            <Input 
-            value={newMessage}
-            onChange={(e) => setNewMessage(e.target.value)}
-            placeholder={banStatus.isBanned ? "You cannot send messages while banned." : "Type your message..."}
-            autoComplete="off"
-            disabled={banStatus.isBanned}
+        {showVoiceRecorder ? (
+            <VoiceNote 
+                isRecording
+                onSend={(blob) => handleFileUpload(blob, 'audio')}
+                onCancel={() => setShowVoiceRecorder(false)}
+                waveformColor={identity.avatarColor}
             />
-            <Popover>
-                <PopoverTrigger asChild>
-                    <Button type="button" variant="ghost" size="icon" disabled={banStatus.isBanned}><Smile /></Button>
-                </PopoverTrigger>
-                <PopoverContent className="p-0 border-none">
-                    <EmojiPicker theme={theme === 'dark' ? EmojiTheme.DARK : EmojiTheme.LIGHT} onEmojiClick={(emojiObject) => setNewMessage(m => m + emojiObject.emoji)} />
-                </PopoverContent>
-            </Popover>
-            <Button type="button" variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()} disabled={isUploading || banStatus.isBanned}>
-                {isUploading ? <Loader2 className="animate-spin" /> : <ImageIcon />}
-            </Button>
-            <input type="file" ref={fileInputRef} onChange={handleImageUpload} className="hidden" accept="image/*" />
+        ) : (
+            <form onSubmit={handleSendMessage} className="flex items-center gap-2">
+                <Input 
+                    value={newMessage}
+                    onChange={(e) => setNewMessage(e.target.value)}
+                    placeholder={banStatus.isBanned ? "You cannot send messages while banned." : "Type your message..."}
+                    autoComplete="off"
+                    disabled={banStatus.isBanned}
+                />
+                <Popover>
+                    <PopoverTrigger asChild>
+                        <Button type="button" variant="ghost" size="icon" disabled={banStatus.isBanned}><Smile /></Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="p-0 border-none">
+                        <EmojiPicker theme={theme === 'dark' ? EmojiTheme.DARK : EmojiTheme.LIGHT} onEmojiClick={(emojiObject) => setNewMessage(m => m + emojiObject.emoji)} />
+                    </PopoverContent>
+                </Popover>
+                <Button type="button" variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()} disabled={isUploading || banStatus.isBanned}>
+                    {isUploading ? <Loader2 className="animate-spin" /> : <ImageIcon />}
+                </Button>
+                <input type="file" ref={fileInputRef} onChange={(e) => e.target.files && handleFileUpload(e.target.files[0], 'image')} className="hidden" accept="image/*" />
 
-            <Button type="submit" disabled={banStatus.isBanned}>
-                {editingMessage ? 'Save' : <Send className="h-4 w-4"/>}
-            </Button>
-        </form>
+                <Button type="button" variant="ghost" size="icon" onClick={() => setShowVoiceRecorder(true)} disabled={isUploading || banStatus.isBanned}><Mic /></Button>
+
+                <Button type="submit" disabled={banStatus.isBanned || !newMessage.trim() || editingMessage}>
+                    {editingMessage ? 'Save' : <Send className="h-4 w-4"/>}
+                </Button>
+            </form>
+        )}
       </div>
     </div>
   );

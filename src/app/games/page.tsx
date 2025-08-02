@@ -45,13 +45,6 @@ export default function GamesPage() {
             icon: <Puzzle className="w-8 h-8 text-primary" />,
             color: 'purple',
         },
-         {
-            href: "/games/memory-match",
-            title: "AI Memory Match",
-            description: "Test your memory with AI-generated card images.",
-            icon: <BrainCircuit className="w-8 h-8 text-accent-green" />,
-            color: 'green',
-        },
         {
             href: "/games/dots-and-boxes",
             title: "Dots and Boxes",
@@ -62,7 +55,7 @@ export default function GamesPage() {
         {
             href: "/games/hangman",
             title: "Hangman",
-            description: "Guess the AI-generated word before it's too late.",
+            description: "Guess the word before it's too late.",
             icon: <HangmanIcon />,
             color: 'green',
         },

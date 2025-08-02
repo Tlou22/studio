@@ -48,6 +48,9 @@ const Boggle = () => {
         
         try {
             const result = await generateBoggleGame({ gridSize });
+            if (!result || !result.board || !result.validWords) {
+                throw new Error("The AI returned an invalid game format.");
+            }
             setBoard(result.board);
             setValidWords(result.validWords.map(w => w.toLowerCase())); // Ensure word list is lowercase
             setTimeLeft(gameDuration);

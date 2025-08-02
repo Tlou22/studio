@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 
-const categories = ["Animals", "Movies", "South African Places", "Technology", "Food"];
+const categories = ["Animals", "Movies", "World Countries", "Technology", "Food"];
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'.split('');
 const MAX_WRONG_GUESSES = 6;
 

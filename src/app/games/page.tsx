@@ -61,7 +61,7 @@ export default function GamesPage() {
         },
         {
             href: "/games/hangman",
-            title: "AI Hangman",
+            title: "Hangman",
             description: "Guess the AI-generated word before it's too late.",
             icon: <HangmanIcon />,
             color: 'green',

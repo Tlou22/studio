@@ -12,6 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
+import useSound from 'use-sound';
 
 const categories = ["Animals", "Movies", "World Countries", "Technology", "Food"];
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'.split('');
@@ -50,6 +51,8 @@ const Hangman = () => {
     const [showHint, setShowHint] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [wins, setWins] = useState(0);
+
+    const [playGameOver] = useSound('/audio/gameover.wav');
 
     const wrongGuesses = guessedLetters.filter(letter => !wordToGuess.includes(letter)).length;
     const isGameWon = wordToGuess && wordToGuess.split('').every(letter => guessedLetters.includes(letter));
@@ -98,12 +101,14 @@ const Hangman = () => {
             if (isGameWon) {
                 setGameState('won');
                 setWins(prev => prev + 1);
+                playGameOver();
             }
             if (isGameLost) {
                 setGameState('lost');
+                playGameOver();
             }
         }
-    }, [isGameWon, isGameLost, guessedLetters, gameState]);
+    }, [isGameWon, isGameLost, guessedLetters, gameState, playGameOver]);
 
     const handleGuess = (letter: string) => {
         if (gameState !== 'playing' || guessedLetters.includes(letter)) return;

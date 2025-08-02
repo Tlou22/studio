@@ -34,7 +34,7 @@ export default function GamesPage() {
         {
             href: "/games/tic-tac-toe",
             title: "Tic-Tac-Toe",
-            description: "The classic game of Xs and Os. Play against a friend.",
+            description: "The classic game of Xs and Os. Play against a cpu.",
             icon: <Gamepad2 className="w-8 h-8 text-primary" />,
             color: 'purple',
         },

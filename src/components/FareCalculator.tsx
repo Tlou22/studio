@@ -265,5 +265,3 @@ const FareCalculator = () => {
 };
 
 export default FareCalculator;
-
-    

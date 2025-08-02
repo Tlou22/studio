@@ -78,7 +78,7 @@ const generateBoggleGameFlow = ai.defineFlow(
       Board:
       ${boardString}
 
-      Your task is to return a JSON object with a single key "allWords", which is an array of all the valid words you found, sorted from longest to shortest.
+      Your task is to return a JSON object with a single key "allWords", which is an array of all the valid words you found, sorted from longest to shortest. Return the words in uppercase.
     `;
 
     const { output } = await ai.generate({

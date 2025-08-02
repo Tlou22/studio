@@ -1,9 +1,9 @@
 
 'use server';
 /**
- * @fileOverview An AI flow to generate a Boggle game board and its solution.
+ * @fileOverview An AI flow to generate a Boggle game board.
  *
- * - generateBoggleGame - A function that takes a grid size and returns a board and all possible words.
+ * - generateBoggleGame - A function that takes a grid size and returns a board.
  */
 
 import { ai, isApiKeyConfigured } from '@/ai/genkit';
@@ -15,9 +15,9 @@ const GenerateBoggleGameInputSchema = z.object({
 });
 export type GenerateBoggleGameInput = z.infer<typeof GenerateBoggleGameInputSchema>;
 
+// The output is now just the board. Word validation is handled separately.
 const GenerateBoggleGameOutputSchema = z.object({
   board: z.array(z.array(z.string())).describe("The generated game board, represented as a 2D array of strings (letters)."),
-  allWords: z.array(z.string()).describe('A comprehensive list of all valid English words of 3 or more letters that can be found on the board.'),
 });
 export type GenerateBoggleGameOutput = z.infer<typeof GenerateBoggleGameOutputSchema>;
 
@@ -51,8 +51,7 @@ const generateBoggleGameFlow = ai.defineFlow(
             boardLetters.push(letter);
         }
     } else {
-        // For other sizes, we'll just generate random letters for now. A more complex
-        // frequency-based generation could be implemented here.
+        // For other sizes, we'll just generate random letters for now.
         const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
         for (let i = 0; i < gridSize * gridSize; i++) {
             boardLetters.push(alphabet[Math.floor(Math.random() * alphabet.length)]);
@@ -64,37 +63,8 @@ const generateBoggleGameFlow = ai.defineFlow(
     for (let i = 0; i < gridSize; i++) {
         board.push(boardLetters.slice(i * gridSize, (i + 1) * gridSize));
     }
-    const boardString = board.map(row => row.join(' ')).join('\n');
-
-    const prompt = `
-      You are a Boggle game expert. Given the following ${gridSize}x${gridSize} Boggle board, find all possible valid English words.
-
-      Rules:
-      1. Words must be at least 3 letters long.
-      2. Letters must be adjacent (horizontally, vertically, or diagonally).
-      3. A letter's cell cannot be used more than once in a single word.
-      4. The letter 'Q' on the board represents 'Qu'.
-
-      Board:
-      ${boardString}
-
-      Your task is to return a JSON object with a single key "allWords", which is an array of all the valid words you found, sorted from longest to shortest. Return the words in uppercase.
-    `;
-
-    const { output } = await ai.generate({
-        model: googleAI.model('gemini-1.5-flash-latest'),
-        prompt: prompt,
-        responseFormat: 'json',
-    });
-
-    if (!output || !output.allWords || !Array.isArray(output.allWords)) {
-        throw new Error("Failed to generate a valid word list from the AI.");
-    }
-
-    return {
-        board,
-        allWords: output.allWords.map((word: string) => word.toUpperCase()),
-    };
+    
+    return { board };
   }
 );
 

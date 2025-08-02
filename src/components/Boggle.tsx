@@ -3,6 +3,7 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { generateBoggleGame } from '@/ai/flows/generate-boggle-game-flow';
+import { validateBoggleWord } from '@/ai/flows/validate-boggle-word-flow';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -23,11 +24,11 @@ const Boggle = () => {
     const [gridSize, setGridSize] = useState(4);
     const [gameDuration, setGameDuration] = useState(180); // 3 minutes in seconds
     const [board, setBoard] = useState<string[][]>([]);
-    const [allWords, setAllWords] = useState<string[]>([]);
     const [foundWords, setFoundWords] = useState<string[]>([]);
     
     const [currentPath, setCurrentPath] = useState<number[]>([]);
     const [currentWordDisplay, setCurrentWordDisplay] = useState('');
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     const [score, setScore] = useState(0);
     const [error, setError] = useState<string | null>(null);
@@ -44,9 +45,8 @@ const Boggle = () => {
         setCurrentWordDisplay('');
         
         try {
-            const { board: newBoard, allWords: newAllWords } = await generateBoggleGame({ gridSize });
+            const { board: newBoard } = await generateBoggleGame({ gridSize });
             setBoard(newBoard);
-            setAllWords(newAllWords);
             setTimeLeft(gameDuration);
             setGameState('playing');
         } catch (e: any) {
@@ -89,7 +89,7 @@ const Boggle = () => {
         setCurrentWordDisplay('');
     };
 
-    const submitCurrentWord = () => {
+    const submitCurrentWord = async () => {
         const word = currentWordDisplay;
         if (word.length < 3) {
             toast({ variant: 'destructive', title: 'Too short!', description: 'Words must be at least 3 letters long.' });
@@ -99,18 +99,31 @@ const Boggle = () => {
 
         if (foundWords.includes(word)) {
             toast({ variant: 'destructive', title: 'Already Found!', description: 'You have already found this word.' });
-        } else if (allWords.includes(word)) {
-            const wordScore = getScoreForWord(word);
-            setFoundWords(prev => [word, ...prev]);
-            setScore(prev => prev + wordScore);
-            toast({ variant: 'success', title: `+${wordScore} Points!`, description: `You found "${word}"` });
-        } else {
-            toast({ variant: 'destructive', title: 'Not a valid word', description: 'That word is not valid for this game.' });
+            clearSelection();
+            return;
         }
-        clearSelection();
+
+        setIsSubmitting(true);
+        try {
+            const { isValid, reason } = await validateBoggleWord({ board, word });
+            if (isValid) {
+                const wordScore = getScoreForWord(word);
+                setFoundWords(prev => [word, ...prev]);
+                setScore(prev => prev + wordScore);
+                toast({ variant: 'success', title: `+${wordScore} Points!`, description: `You found "${word}"` });
+            } else {
+                toast({ variant: 'destructive', title: 'Not a valid word', description: reason || 'That word is not valid for this game.' });
+            }
+        } catch(e: any) {
+            toast({ variant: 'destructive', title: 'Validation Error', description: e.message || 'Could not validate word.' });
+        } finally {
+            setIsSubmitting(false);
+            clearSelection();
+        }
     }
     
     const handleTileClick = (index: number) => {
+        if (isSubmitting) return;
         // Backspace: if user clicks the last letter in path
         if (currentPath.length > 0 && currentPath[currentPath.length - 1] === index) {
             const newPath = currentPath.slice(0, -1);
@@ -186,7 +199,7 @@ const Boggle = () => {
             {/* Left/Top: Game Board */}
             <div className="md:col-span-2 space-y-4">
                 <div className="h-10 px-3 py-2 border rounded-md bg-muted flex items-center justify-center text-2xl font-bold tracking-widest min-h-[44px]">
-                    {currentWordDisplay}
+                    {currentWordDisplay || (isSubmitting && <Loader2 className="h-5 w-5 animate-spin" />)}
                 </div>
                 <div
                     className="grid gap-2 p-2 bg-muted rounded-lg"
@@ -208,11 +221,12 @@ const Boggle = () => {
                     ))}
                 </div>
                  <div className="flex gap-2">
-                    <Button onClick={clearSelection} variant="outline" className="w-full">
+                    <Button onClick={clearSelection} variant="outline" className="w-full" disabled={isSubmitting}>
                         <Eraser className="mr-2 h-4 w-4"/> Clear
                     </Button>
-                    <Button onClick={submitCurrentWord} className="w-full" disabled={!currentWordDisplay}>
-                        <Check className="mr-2 h-4 w-4"/> Submit
+                    <Button onClick={submitCurrentWord} className="w-full" disabled={!currentWordDisplay || isSubmitting}>
+                        {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Check className="mr-2 h-4 w-4"/>}
+                        {isSubmitting ? 'Checking...' : 'Submit'}
                     </Button>
                 </div>
             </div>

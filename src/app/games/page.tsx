@@ -66,13 +66,6 @@ export default function GamesPage() {
             icon: <HangmanIcon />,
             color: 'green',
         },
-        {
-            href: "/games/boggle",
-            title: "Boggle",
-            description: "Find as many words as you can in a grid of letters.",
-            icon: <Type className="w-8 h-8 text-primary" />,
-            color: 'purple',
-        },
     ];
     
   const containerVariants = {

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
@@ -5,15 +6,18 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import { Award, Puzzle, RefreshCw, Loader2 } from 'lucide-react';
+import { Award, Puzzle, RefreshCw, Loader2, AlertCircle } from 'lucide-react';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { Input } from './ui/input';
 import { generatePuzzleImage } from '@/ai/flows/generate-puzzle-image-flow';
 import { useToast } from '@/hooks/use-toast';
+import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 
 type PuzzleType = 'number' | 'image';
 type GridSize = 3 | 4;
+
+const MAX_DAILY_GENERATIONS = 3;
 
 const SlidingPuzzle = () => {
     const [gridSize, setGridSize] = useState<GridSize>(3);
@@ -28,7 +32,28 @@ const SlidingPuzzle = () => {
     const [isGeneratingImage, setIsGeneratingImage] = useState(false);
     const { toast } = useToast();
 
+    const [dailyGenerations, setDailyGenerations] = useState(0);
+
     const tileCount = useMemo(() => gridSize * gridSize, [gridSize]);
+
+    useEffect(() => {
+        try {
+            const today = new Date().toISOString().split('T')[0];
+            const storedDate = localStorage.getItem('puzzleLastGenDate');
+            const storedCount = localStorage.getItem('puzzleGenCount');
+
+            if (storedDate === today) {
+                setDailyGenerations(Number(storedCount) || 0);
+            } else {
+                // New day, reset the count
+                localStorage.setItem('puzzleLastGenDate', today);
+                localStorage.setItem('puzzleGenCount', '0');
+                setDailyGenerations(0);
+            }
+        } catch (error) {
+            console.warn("Could not access localStorage for puzzle generation count.", error);
+        }
+    }, []);
 
     const isSolvable = useCallback((shuffledTiles: number[]): boolean => {
         let inversions = 0;
@@ -95,6 +120,10 @@ const SlidingPuzzle = () => {
     
     const startGame = async () => {
         if (puzzleType === 'image') {
+            if (dailyGenerations >= MAX_DAILY_GENERATIONS) {
+                toast({ variant: 'destructive', title: 'Daily Limit Reached', description: 'You have used all your AI image generations for today.' });
+                return;
+            }
             if (!imageTheme.trim()) {
                 toast({ variant: 'destructive', title: 'Theme is required', description: 'Please enter a theme for the AI to generate an image.' });
                 return;
@@ -103,6 +132,11 @@ const SlidingPuzzle = () => {
             try {
                 const imageUrl = await generatePuzzleImage({ theme: imageTheme });
                 setGeneratedImageSrc(imageUrl);
+
+                const newCount = dailyGenerations + 1;
+                setDailyGenerations(newCount);
+                localStorage.setItem('puzzleGenCount', String(newCount));
+
                 setGameStarted(true);
             } catch (error: any) {
                 console.error("Image generation failed:", error);
@@ -140,8 +174,8 @@ const SlidingPuzzle = () => {
                 className={cn(
                     "relative flex items-center justify-center font-bold text-4xl md:text-5xl rounded-lg shadow-lg select-none aspect-square transition-colors",
                     isEmpty 
-                        ? "bg-yellow-900/70 cursor-default" 
-                        : "bg-orange-200 text-yellow-900 border-2 border-orange-300/50 hover:border-orange-400 cursor-pointer",
+                        ? "bg-muted cursor-default" 
+                        : "bg-primary/20 text-primary-foreground border-2 border-primary/30 hover:border-primary/50 cursor-pointer",
                     puzzleType === 'image' && !isEmpty && "border-black/20 text-transparent" // hide number for image puzzle
                 )}
                 onClick={() => !isEmpty && handleTileClick(index)}
@@ -152,6 +186,8 @@ const SlidingPuzzle = () => {
         );
     };
     
+    const canGenerateImage = dailyGenerations < MAX_DAILY_GENERATIONS;
+
     if (!gameStarted) {
         return (
             <Card className="max-w-md mx-auto">
@@ -176,7 +212,20 @@ const SlidingPuzzle = () => {
                                 placeholder="e.g., A majestic lion"
                                 value={imageTheme}
                                 onChange={(e) => setImageTheme(e.target.value)}
+                                disabled={!canGenerateImage}
                             />
+                             <p className={cn("text-xs", canGenerateImage ? "text-muted-foreground" : "text-destructive")}>
+                                AI generations left today: {MAX_DAILY_GENERATIONS - dailyGenerations}
+                            </p>
+                            {!canGenerateImage && (
+                                <Alert variant="destructive" className="mt-2">
+                                    <AlertCircle className="h-4 w-4" />
+                                    <AlertTitle>Daily Limit Reached</AlertTitle>
+                                    <AlertDescription>
+                                        Please come back tomorrow to generate more images, or play the number puzzle.
+                                    </AlertDescription>
+                                </Alert>
+                            )}
                         </div>
                     )}
 
@@ -187,7 +236,7 @@ const SlidingPuzzle = () => {
                             <div className="flex items-center space-x-2"><RadioGroupItem value="4" id="4x4" /><Label htmlFor="4x4">15-Puzzle (4x4)</Label></div>
                         </RadioGroup>
                     </div>
-                    <Button onClick={startGame} className="w-full" disabled={isGeneratingImage}>
+                    <Button onClick={startGame} className="w-full" disabled={isGeneratingImage || (puzzleType === 'image' && !canGenerateImage)}>
                         {isGeneratingImage ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Puzzle className="mr-2 h-4 w-4" />}
                         {isGeneratingImage ? 'Generating Image...' : 'Start Game'}
                     </Button>
@@ -206,7 +255,7 @@ const SlidingPuzzle = () => {
                 </div>
             </div>
             <div
-                className="relative grid bg-yellow-700 p-2 rounded-lg shadow-inner"
+                className="relative grid bg-muted/50 p-2 rounded-lg shadow-inner"
                 style={{
                     gridTemplateColumns: `repeat(${gridSize}, minmax(0, 1fr))`,
                     gap: '8px',

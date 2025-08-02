@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import Header from "@/components/Header";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Mic, Calculator, MessageSquare, Search, Route, Gamepad2, Bot } from "lucide-react";
+import { Mic, Calculator, MessageSquare, Search, Route, Gamepad2, Bot, MessageCircle } from "lucide-react";
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 
@@ -54,11 +54,18 @@ export default function Home() {
         color: 'green'
       },
       {
+        href: "/rank-talk",
+        title: "Rank Talk",
+        description: "Live chat with commuters at your taxi rank.",
+        icon: <MessageCircle className="w-8 h-8 text-primary" />,
+        color: 'purple'
+      },
+      {
         href: "/community-bot",
         title: "AI Community Bot",
         description: "Ask questions about ranks, routes, or how the app works.",
-        icon: <Bot className="w-8 h-8 text-primary" />,
-        color: 'purple'
+        icon: <Bot className="w-8 h-8 text-accent-green" />,
+        color: 'green'
       }
     ];
 

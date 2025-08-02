@@ -122,7 +122,7 @@ const FareCalculator = () => {
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Left Column: Inputs */}
-        <div className="space-y-4 p-4 rounded-lg bg-card/10 dark:bg-card/30 backdrop-blur-sm border border-primary/20">
+        <div className="space-y-4 p-4 rounded-lg bg-primary/10 border border-primary/20">
           <div>
             <label htmlFor="farePerPerson" className="text-sm font-medium">Fare per Person ({currencySymbol})</label>
             <Input 
@@ -201,11 +201,11 @@ const FareCalculator = () => {
         {/* Right Column: Actions & Results */}
         <div className="flex flex-col space-y-4">
             {!isCalculated ? (
-                <Button onClick={handleCalculate} size="lg" className="w-full bg-accent-green/80 hover:bg-accent-green/90 text-primary-foreground">
+                <Button onClick={handleCalculate} size="lg" className="w-full bg-accent-green hover:bg-accent-green/90 text-primary-foreground">
                     Calculate Fare
                 </Button>
             ) : (
-                <Button onClick={handleNextCalculation} size="lg" className="w-full bg-primary/80 hover:bg-primary/90">
+                <Button onClick={handleNextCalculation} size="lg" className="w-full bg-primary hover:bg-primary/90">
                     <RefreshCcw className="mr-2 h-4 w-4" />
                     Next Calculation
                 </Button>
@@ -220,7 +220,7 @@ const FareCalculator = () => {
                   transition={{ duration: 0.3 }}
                   className="flex-grow space-y-3"
                 >
-                  <Card className="bg-card/10 dark:bg-card/30 backdrop-blur-sm border-primary/20 h-full">
+                  <Card className="bg-primary/10 border-primary/20 h-full">
                     <CardContent className="p-4 space-y-3">
                       <div className="flex justify-between items-center text-lg">
                         <span className="font-medium text-muted-foreground">Total Fare:</span>

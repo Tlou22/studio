@@ -70,6 +70,11 @@ function buildGraph(allFares: Fare[]): Graph {
     const graph: Graph = {};
 
     allFares.forEach(fare => {
+        // Guard against incomplete data from Firestore
+        if (typeof fare.from !== 'string' || typeof fare.to !== 'string') {
+            return; // Skip this fare if 'from' or 'to' is not a string
+        }
+
         const fromName = (fare.notes || fare.from).trim();
         const toName = fare.to.trim();
 
@@ -93,7 +98,10 @@ function buildGraph(allFares: Fare[]): Graph {
         // Ensure 'to' rank exists in the graph as a potential starting point for other journeys
         if (!graph[toName]) {
             // We don't have lat/lng for 'to' ranks, so we find a corresponding 'from' fare
-            const toRankFare = allFares.find(f => (f.notes || f.from).trim() === toName);
+            const toRankFare = allFares.find(f => {
+                if (typeof f.from !== 'string') return false;
+                return (f.notes || f.from).trim() === toName;
+            });
             if (toRankFare && toRankFare.lat && toRankFare.lng) {
                 graph[toName] = {
                     name: toName,

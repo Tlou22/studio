@@ -20,8 +20,8 @@ export default function MemoryMatchPage() {
           </Button>
           <Card className="bg-card">
             <CardHeader>
-              <CardTitle className="text-primary flex items-center"><BrainCircuit className="w-6 h-6 mr-2" />AI Memory Match</CardTitle>
-              <CardDescription>Select a theme and grid size, then match the AI-generated pairs!</CardDescription>
+              <CardTitle className="text-primary flex items-center"><BrainCircuit className="w-6 h-6 mr-2" />Memory Match</CardTitle>
+              <CardDescription>Test your memory by matching the pairs!</CardDescription>
             </CardHeader>
             <CardContent className="flex items-center justify-center p-2 md:p-6">
                 <MemoryMatch />

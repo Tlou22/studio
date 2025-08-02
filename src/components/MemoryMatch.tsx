@@ -1,18 +1,11 @@
 
 "use client";
 
-import { useState, useEffect } from 'react';
-import { generateMemoryMatchImages } from '@/ai/flows/generate-memory-match-images-flow';
+import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
-import { Loader2, RefreshCw, AlertTriangle, CheckCircle, BrainCircuit } from 'lucide-react';
-import { useToast } from "@/hooks/use-toast";
+import { RefreshCw, CheckCircle, BrainCircuit } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Alert, AlertDescription, AlertTitle } from './ui/alert';
-import { Card, CardContent } from './ui/card';
-import { Label } from './ui/label';
-import { Input } from './ui/input';
-import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import Image from 'next/image';
 
 interface Card {
@@ -21,64 +14,51 @@ interface Card {
   imageSrc: string;
   isFlipped: boolean;
   isMatched: boolean;
+  'data-ai-hint': string;
 }
 
-const themes = ["South African animals", "Common fruits", "Household objects", "Geometric shapes", "Musical instruments"];
+const predefinedPairs = [
+    { imageSrc: 'https://placehold.co/100x100.png', hint: 'taxi car' },
+    { imageSrc: 'https://placehold.co/100x100.png', hint: 'city scape' },
+    { imageSrc: 'https://placehold.co/100x100.png', hint: 'road sign' },
+    { imageSrc: 'https://placehold.co/100x100.png', hint: 'traffic light' },
+    { imageSrc: 'https://placehold.co/100x100.png', hint: 'map destination' },
+    { imageSrc: 'https://placehold.co/100x100.png', hint: 'steering wheel' },
+    { imageSrc: 'https://placehold.co/100x100.png', hint: 'bus stop' },
+    { imageSrc: 'https://placehold.co/100x100.png', hint: 'person waving' },
+];
 
 const MemoryMatch = () => {
-    const [gridSize, setGridSize] = useState(4);
     const [cards, setCards] = useState<Card[]>([]);
     const [flippedCards, setFlippedCards] = useState<number[]>([]);
     const [moves, setMoves] = useState(0);
     const [isChecking, setIsChecking] = useState(false);
-    const [isLoading, setIsLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-    const [isGameStarted, setIsGameStarted] = useState(false);
     const [isGameOver, setIsGameOver] = useState(false);
-    const [theme, setTheme] = useState(themes[0]);
 
-    const { toast } = useToast();
-
-    const createGameBoard = async () => {
-        setIsLoading(true);
-        setError(null);
+    const createGameBoard = useCallback(() => {
         setIsGameOver(false);
-        try {
-            const numPairs = (gridSize * gridSize) / 2;
-            const imagePairs = await generateMemoryMatchImages({ theme, numPairs });
-            
-            const gameCards = imagePairs.flatMap((pair, index) => {
-                const cardPair: Card[] = [
-                    { id: index * 2, pairId: pair.id, imageSrc: pair.imageSrc, isFlipped: false, isMatched: false },
-                    { id: index * 2 + 1, pairId: pair.id, imageSrc: pair.imageSrc, isFlipped: false, isMatched: false },
-                ];
-                return cardPair;
-            });
+        const gameCards = predefinedPairs.flatMap((pair, index) => {
+            const cardPair: Card[] = [
+                { id: index * 2, pairId: index, imageSrc: pair.imageSrc, isFlipped: false, isMatched: false, 'data-ai-hint': pair.hint },
+                { id: index * 2 + 1, pairId: index, imageSrc: pair.imageSrc, isFlipped: false, isMatched: false, 'data-ai-hint': pair.hint },
+            ];
+            return cardPair;
+        });
 
-            // Fisher-Yates shuffle
-            for (let i = gameCards.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [gameCards[i], gameCards[j]] = [gameCards[j], gameCards[i]];
-            }
-            
-            setCards(gameCards);
-            setMoves(0);
-            setFlippedCards([]);
-            setIsGameStarted(true);
-
-        } catch (e: any) {
-            console.error("Failed to generate game board:", e);
-            const errorMessage = e.message || 'An unknown error occurred while setting up the game.';
-            setError(errorMessage);
-            toast({
-                variant: 'destructive',
-                title: 'Game Setup Failed',
-                description: errorMessage,
-            });
-        } finally {
-            setIsLoading(false);
+        // Fisher-Yates shuffle
+        for (let i = gameCards.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [gameCards[i], gameCards[j]] = [gameCards[j], gameCards[i]];
         }
-    };
+        
+        setCards(gameCards);
+        setMoves(0);
+        setFlippedCards([]);
+    }, []);
+
+    useEffect(() => {
+        createGameBoard();
+    }, [createGameBoard]);
     
     useEffect(() => {
         if (flippedCards.length === 2) {
@@ -106,10 +86,10 @@ const MemoryMatch = () => {
     }, [flippedCards, cards]);
 
     useEffect(() => {
-        if (isGameStarted && cards.length > 0 && cards.every(card => card.isMatched)) {
+        if (cards.length > 0 && cards.every(card => card.isMatched)) {
             setIsGameOver(true);
         }
-    }, [cards, isGameStarted]);
+    }, [cards]);
 
     const handleCardClick = (index: number) => {
         if (isChecking || cards[index].isFlipped || flippedCards.length === 2) {
@@ -122,61 +102,19 @@ const MemoryMatch = () => {
             setMoves(prev => prev + 1);
         }
     };
-
-    if (!isGameStarted) {
-        return (
-            <Card className="w-full max-w-md">
-                <CardContent className="p-6 space-y-6">
-                    <div className="text-center">
-                        <h3 className="text-xl font-semibold">Game Setup</h3>
-                        <p className="text-muted-foreground">Configure your memory game</p>
-                    </div>
-                     {error && (
-                        <Alert variant="destructive">
-                            <AlertTriangle className="h-4 w-4" />
-                            <AlertTitle>Error</AlertTitle>
-                            <AlertDescription>{error}</AlertDescription>
-                        </Alert>
-                    )}
-                    <div className="space-y-2">
-                        <Label htmlFor="theme">Theme</Label>
-                        <Input id="theme" value={theme} onChange={(e) => setTheme(e.target.value)} placeholder="e.g., Cute monsters"/>
-                        <div className="flex flex-wrap gap-1 pt-1">
-                            {themes.map(t => (
-                                <Button key={t} size="sm" variant="outline" onClick={() => setTheme(t)}>{t}</Button>
-                            ))}
-                        </div>
-                    </div>
-                     <div className="space-y-2">
-                        <Label>Grid Size</Label>
-                        <RadioGroup defaultValue={String(gridSize)} onValueChange={(v) => setGridSize(Number(v))} className="flex gap-4">
-                            <div className="flex items-center space-x-2"><RadioGroupItem value="4" id="4x4" /><Label htmlFor="4x4">4x4 (8 pairs)</Label></div>
-                            <div className="flex items-center space-x-2"><RadioGroupItem value="6" id="6x6" /><Label htmlFor="6x6">6x6 (18 pairs)</Label></div>
-                        </RadioGroup>
-                         <p className="text-xs text-muted-foreground">Note: 6x6 grid requires generating 18 images and may take a while.</p>
-                    </div>
-                    <Button onClick={createGameBoard} disabled={isLoading} className="w-full">
-                        {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/>Generating Game...</> : "Start Game"}
-                    </Button>
-                </CardContent>
-            </Card>
-        );
-    }
     
     return (
         <div className="flex flex-col items-center gap-4 w-full">
              <div className="flex justify-between items-center w-full max-w-2xl px-2">
                 <div className="font-mono text-lg">Moves: <span className="font-bold">{moves}</span></div>
                 <div className="flex gap-2">
-                    <Button onClick={() => setIsGameStarted(false)} variant="outline">Change Setup</Button>
-                    <Button onClick={createGameBoard} disabled={isLoading}>{isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <RefreshCw className="mr-2 h-4 w-4" />}New Game</Button>
+                    <Button onClick={createGameBoard}><RefreshCw className="mr-2 h-4 w-4" />New Game</Button>
                 </div>
             </div>
             <div 
-                className="relative grid gap-2 md:gap-4 p-2 md:p-4 bg-muted/50 rounded-lg"
+                className="relative grid grid-cols-4 gap-2 md:gap-4 p-2 md:p-4 bg-muted/50 rounded-lg"
                 style={{
-                    gridTemplateColumns: `repeat(${gridSize}, minmax(0, 1fr))`,
-                    width: 'clamp(320px, 90vw, 700px)',
+                    width: 'clamp(320px, 90vw, 500px)',
                 }}
             >
                 <AnimatePresence>
@@ -189,7 +127,7 @@ const MemoryMatch = () => {
                         <CheckCircle className="w-16 h-16 text-green-400" />
                         <h2 className="text-3xl md:text-4xl font-bold text-white">You Won!</h2>
                         <p className="text-white/80 text-lg">Completed in {moves} moves.</p>
-                        <Button onClick={createGameBoard} disabled={isLoading}>Play Again with Same Theme</Button>
+                        <Button onClick={createGameBoard}>Play Again</Button>
                     </motion.div>
                 )}
                 </AnimatePresence>
@@ -211,7 +149,7 @@ const MemoryMatch = () => {
                                 "absolute w-full h-full bg-card rounded-md flex items-center justify-center shadow-md p-2",
                                 card.isMatched && "ring-2 ring-green-500"
                             )} style={{ transform: 'rotateY(180deg)', backfaceVisibility: 'hidden' }}>
-                                <Image src={card.imageSrc} alt={`Card ${card.pairId}`} layout="fill" objectFit="contain" className="p-1"/>
+                                <Image data-ai-hint={card['data-ai-hint']} src={card.imageSrc} alt={`Card ${card.pairId}`} layout="fill" objectFit="contain" className="p-1"/>
                             </div>
                         </motion.div>
                     </div>

@@ -105,14 +105,14 @@ const Boggle = () => {
 
         setIsSubmitting(true);
         try {
-            const { isValid, reason } = await validateBoggleWord({ board, word });
-            if (isValid) {
+            const result = await validateBoggleWord({ board, word });
+            if (result.isValid) {
                 const wordScore = getScoreForWord(word);
                 setFoundWords(prev => [word, ...prev]);
                 setScore(prev => prev + wordScore);
                 toast({ variant: 'success', title: `+${wordScore} Points!`, description: `You found "${word}"` });
             } else {
-                toast({ variant: 'destructive', title: 'Not a valid word', description: reason || 'That word is not valid for this game.' });
+                toast({ variant: 'destructive', title: 'Not a valid word', description: result.reason || 'That word is not valid for this game.' });
             }
         } catch(e: any) {
             toast({ variant: 'destructive', title: 'Validation Error', description: e.message || 'Could not validate word.' });

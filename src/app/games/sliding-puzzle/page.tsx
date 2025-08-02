@@ -23,7 +23,7 @@ export default function SlidingPuzzlePage() {
               <CardDescription>Slide the tiles to solve the puzzle. Can you do it?</CardDescription>
             </CardHeader>
             <CardContent>
-              <SlidingPuzzle imageSrc="/assets/taxi.png" />
+              <SlidingPuzzle />
             </CardContent>
           </Card>
         </div>

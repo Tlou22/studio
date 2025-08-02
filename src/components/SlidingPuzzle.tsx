@@ -5,24 +5,28 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import { Award, Puzzle, RefreshCw } from 'lucide-react';
+import { Award, Puzzle, RefreshCw, Loader2 } from 'lucide-react';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
+import { Input } from './ui/input';
+import { generatePuzzleImage } from '@/ai/flows/generate-puzzle-image-flow';
+import { useToast } from '@/hooks/use-toast';
 
 type PuzzleType = 'number' | 'image';
 type GridSize = 3 | 4;
 
-interface SlidingPuzzleProps {
-    imageSrc: string;
-}
-
-const SlidingPuzzle = ({ imageSrc }: SlidingPuzzleProps) => {
+const SlidingPuzzle = () => {
     const [gridSize, setGridSize] = useState<GridSize>(3);
     const [puzzleType, setPuzzleType] = useState<PuzzleType>('number');
     const [tiles, setTiles] = useState<number[]>([]);
     const [moves, setMoves] = useState(0);
     const [isSolved, setIsSolved] = useState(false);
     const [gameStarted, setGameStarted] = useState(false);
+
+    const [imageTheme, setImageTheme] = useState('A cute baby tiger');
+    const [generatedImageSrc, setGeneratedImageSrc] = useState<string | null>(null);
+    const [isGeneratingImage, setIsGeneratingImage] = useState(false);
+    const { toast } = useToast();
 
     const tileCount = useMemo(() => gridSize * gridSize, [gridSize]);
 
@@ -87,21 +91,40 @@ const SlidingPuzzle = ({ imageSrc }: SlidingPuzzleProps) => {
         if (gameStarted) {
             shuffleTiles();
         }
-    }, [gridSize, puzzleType, gameStarted, shuffleTiles]);
+    }, [gameStarted, shuffleTiles]);
     
-    const startGame = () => {
-        setGameStarted(true);
+    const startGame = async () => {
+        if (puzzleType === 'image') {
+            if (!imageTheme.trim()) {
+                toast({ variant: 'destructive', title: 'Theme is required', description: 'Please enter a theme for the AI to generate an image.' });
+                return;
+            }
+            setIsGeneratingImage(true);
+            try {
+                const imageUrl = await generatePuzzleImage({ theme: imageTheme });
+                setGeneratedImageSrc(imageUrl);
+                setGameStarted(true);
+            } catch (error: any) {
+                console.error("Image generation failed:", error);
+                toast({ variant: 'destructive', title: 'Image Generation Failed', description: error.message || "Could not create the puzzle image." });
+            } finally {
+                setIsGeneratingImage(false);
+            }
+        } else {
+            setGeneratedImageSrc(null);
+            setGameStarted(true);
+        }
     };
 
     const renderTile = (tileValue: number, index: number) => {
         const isEmpty = tileValue === tileCount - 1;
         const tileStyle: React.CSSProperties = {};
         
-        if (puzzleType === 'image' && !isEmpty) {
+        if (puzzleType === 'image' && !isEmpty && generatedImageSrc) {
             const solvedRow = Math.floor(tileValue / gridSize);
             const solvedCol = tileValue % gridSize;
             
-            tileStyle.backgroundImage = `url(${imageSrc})`;
+            tileStyle.backgroundImage = `url(${generatedImageSrc})`;
             tileStyle.backgroundSize = `${gridSize * 100}% ${gridSize * 100}%`;
             tileStyle.backgroundPosition = `${solvedCol * 100 / (gridSize - 1)}% ${solvedRow * 100 / (gridSize - 1)}%`;
         }
@@ -139,20 +162,34 @@ const SlidingPuzzle = ({ imageSrc }: SlidingPuzzleProps) => {
                     </div>
                     <div className="space-y-4">
                         <Label>Puzzle Type</Label>
-                        <RadioGroup defaultValue={puzzleType} onValueChange={(v) => setPuzzleType(v as PuzzleType)} className="flex gap-4">
+                        <RadioGroup value={puzzleType} onValueChange={(v) => setPuzzleType(v as PuzzleType)} className="flex gap-4">
                             <div className="flex items-center space-x-2"><RadioGroupItem value="number" id="number" /><Label htmlFor="number">Numbers</Label></div>
-                            <div className="flex items-center space-x-2"><RadioGroupItem value="image" id="image" /><Label htmlFor="image">Image</Label></div>
+                            <div className="flex items-center space-x-2"><RadioGroupItem value="image" id="image" /><Label htmlFor="image">AI Image</Label></div>
                         </RadioGroup>
                     </div>
+
+                    {puzzleType === 'image' && (
+                        <div className="space-y-2">
+                            <Label htmlFor="image-theme">Image Theme</Label>
+                            <Input 
+                                id="image-theme"
+                                placeholder="e.g., A majestic lion"
+                                value={imageTheme}
+                                onChange={(e) => setImageTheme(e.target.value)}
+                            />
+                        </div>
+                    )}
+
                      <div className="space-y-4">
                         <Label>Grid Size</Label>
-                         <RadioGroup defaultValue={String(gridSize)} onValueChange={(v) => setGridSize(Number(v) as GridSize)} className="flex gap-4">
+                         <RadioGroup value={String(gridSize)} onValueChange={(v) => setGridSize(Number(v) as GridSize)} className="flex gap-4">
                             <div className="flex items-center space-x-2"><RadioGroupItem value="3" id="3x3" /><Label htmlFor="3x3">8-Puzzle (3x3)</Label></div>
                             <div className="flex items-center space-x-2"><RadioGroupItem value="4" id="4x4" /><Label htmlFor="4x4">15-Puzzle (4x4)</Label></div>
                         </RadioGroup>
                     </div>
-                    <Button onClick={startGame} className="w-full">
-                        <Puzzle className="mr-2 h-4 w-4" /> Start Game
+                    <Button onClick={startGame} className="w-full" disabled={isGeneratingImage}>
+                        {isGeneratingImage ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Puzzle className="mr-2 h-4 w-4" />}
+                        {isGeneratingImage ? 'Generating Image...' : 'Start Game'}
                     </Button>
                 </CardContent>
             </Card>
@@ -165,7 +202,7 @@ const SlidingPuzzle = ({ imageSrc }: SlidingPuzzleProps) => {
                 <div className="font-mono text-lg">Moves: <span className="font-bold">{moves}</span></div>
                 <div className="flex gap-2">
                     <Button onClick={() => setGameStarted(false)} variant="outline">Change Puzzle</Button>
-                    <Button onClick={shuffleTiles}><RefreshCw className="mr-2 h-4 w-4" />New Game</Button>
+                    <Button onClick={() => gameStarted && shuffleTiles()}><RefreshCw className="mr-2 h-4 w-4" />New Game</Button>
                 </div>
             </div>
             <div
@@ -191,10 +228,10 @@ const SlidingPuzzle = ({ imageSrc }: SlidingPuzzleProps) => {
                 </AnimatePresence>
                 {tiles.map(renderTile)}
             </div>
-            {puzzleType === 'image' && (
+            {puzzleType === 'image' && generatedImageSrc && (
                 <div className="mt-4">
                     <p className="text-sm text-muted-foreground mb-2">Reference Image:</p>
-                    <img src={imageSrc} alt="Reference Puzzle" className="w-32 h-32 rounded-md shadow-lg" />
+                    <img src={generatedImageSrc} alt="Reference Puzzle" className="w-32 h-32 rounded-md shadow-lg" />
                 </div>
             )}
         </div>

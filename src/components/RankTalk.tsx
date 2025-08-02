@@ -12,7 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Loader2, Search, ArrowLeft, Send, Users, RefreshCw, MoreVertical, Pencil, Trash2, Smile, Image as ImageIcon, ThumbsUp, ThumbsDown, UserX } from 'lucide-react';
+import { Loader2, Search, ArrowLeft, Send, Users, RefreshCw, MoreVertical, Pencil, Trash2, Smile, Image as ImageIcon, ThumbsUp, ThumbsDown, UserX, MessageSquareReply, X } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -24,11 +24,6 @@ import { useSettings } from '@/context/SettingsContext';
 import Image from 'next/image';
 import { formatDistanceToNow } from 'date-fns';
 
-interface Rank {
-  id: string;
-  name: string;
-}
-
 interface Message {
   id: string;
   text: string;
@@ -39,6 +34,8 @@ interface Message {
   likes?: number;
   dislikes?: number;
   voters?: string[];
+  parentId?: string | null;
+  replyCount?: number;
 }
 
 interface UserIdentity {
@@ -64,17 +61,107 @@ const generateRandomIdentity = (): UserIdentity => {
   };
 };
 
+const MessageItem = ({ 
+    msg, 
+    identity, 
+    onVote, 
+    onEdit, 
+    onDelete, 
+    onReply,
+    isThreaded = false
+}: { 
+    msg: Message, 
+    identity: UserIdentity,
+    onVote: (messageId: string, authorUsername: string, voteType: 'like' | 'dislike') => void,
+    onEdit: (message: Message) => void,
+    onDelete: (messageId: string) => void,
+    onReply: (message: Message) => void,
+    isThreaded?: boolean
+}) => {
+    const isActionAllowed = (timestamp: Timestamp) => {
+      if (!timestamp) return false;
+      const now = Date.now();
+      const messageTime = timestamp.toDate().getTime();
+      return (now - messageTime) < 2 * 60 * 1000; // 2 minutes
+  };
+
+  return (
+    <div key={msg.id} className="flex items-start gap-3 group">
+        <div 
+            className="w-10 h-10 rounded-full flex-shrink-0 flex items-center justify-center text-white font-bold text-lg"
+            style={{ backgroundColor: msg.avatarColor }}
+        >
+            {msg.username.charAt(0)}
+        </div>
+        <div className="flex-grow">
+            <div className="flex items-center gap-2">
+            <span className="font-semibold" style={{ color: msg.avatarColor }}>{msg.username}</span>
+            <span className="text-xs text-muted-foreground">
+                {msg.timestamp?.toDate().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            </span>
+            </div>
+            {msg.text && <p className="text-sm break-words whitespace-pre-wrap">{msg.text}</p>}
+            {msg.imageUrl && (
+                <a href={msg.imageUrl} target="_blank" rel="noopener noreferrer" className="mt-2 block">
+                <Image src={msg.imageUrl} alt="Uploaded by user" width={200} height={200} className="rounded-lg object-cover max-w-xs" />
+                </a>
+            )}
+            <div className="flex items-center gap-2 mt-1">
+                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onVote(msg.id, msg.username, 'like')}>
+                    <ThumbsUp className="h-4 w-4 text-gray-500"/>
+                </Button>
+                <span className="text-xs font-mono">{msg.likes || 0}</span>
+                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onVote(msg.id, msg.username, 'dislike')}>
+                    <ThumbsDown className="h-4 w-4 text-gray-500"/>
+                </Button>
+                <span className="text-xs font-mono">{msg.dislikes || 0}</span>
+                {!isThreaded && (
+                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onReply(msg)}>
+                    <MessageSquareReply className="h-4 w-4 text-gray-500"/>
+                  </Button>
+                )}
+            </div>
+        </div>
+        {msg.username === identity.username && isActionAllowed(msg.timestamp) && (
+            <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity"><MoreVertical /></Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+                <DropdownMenuItem onClick={() => onEdit(msg)} disabled={!!msg.imageUrl}><Pencil className="mr-2"/>Edit</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => onDelete(msg.id)} className="text-destructive"><Trash2 className="mr-2"/>Delete</DropdownMenuItem>
+            </DropdownMenuContent>
+            </DropdownMenu>
+        )}
+    </div>
+  )
+}
+
 const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; identity: UserIdentity }) => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [editingMessage, setEditingMessage] = useState<{ id: string, text: string } | null>(null);
+  const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
   const [banStatus, setBanStatus] = useState<UserBanStatus>({ isBanned: false, message: null });
+  const [expandedThreads, setExpandedThreads] = useState<Record<string, boolean>>({});
   const { toast } = useToast();
   const { theme } = useSettings();
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const { parentMessages, repliesMap } = useMemo(() => {
+    const parentMessages = messages.filter(m => !m.parentId);
+    const repliesMap = new Map<string, Message[]>();
+    messages.filter(m => m.parentId).forEach(reply => {
+      const parentReplies = repliesMap.get(reply.parentId!) || [];
+      parentReplies.push(reply);
+      repliesMap.set(reply.parentId!, parentReplies);
+    });
+    return { parentMessages, repliesMap };
+  }, [messages]);
+
 
   const scrollToBottom = () => {
     if (scrollAreaRef.current) {
@@ -88,7 +175,7 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
   useEffect(() => {
     if (!db) return;
     const messagesRef = collection(db, "rankTalk", rank.id, "messages");
-    const q = query(messagesRef, orderBy("timestamp", "desc"), limit(50));
+    const q = query(messagesRef, orderBy("timestamp", "desc"), limit(100)); // Fetch more to get replies
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const msgs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Message)).reverse();
@@ -144,9 +231,17 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
           likes: 0,
           dislikes: 0,
           voters: [],
+          parentId: replyingTo?.id || null,
+          replyCount: 0,
         });
+
+        if (replyingTo) {
+            const parentRef = doc(db, "rankTalk", rank.id, "messages", replyingTo.id);
+            await updateDoc(parentRef, { replyCount: increment(1) });
+        }
     }
     setNewMessage("");
+    setReplyingTo(null);
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -166,7 +261,7 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
       const downloadURL = await getDownloadURL(snapshot.ref);
 
       const messagesRef = collection(db, "rankTalk", rank.id, "messages");
-      await addDoc(messagesRef, {
+      const newMsg = await addDoc(messagesRef, {
         text: '',
         username: identity.username,
         avatarColor: identity.avatarColor,
@@ -175,12 +270,21 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
         likes: 0,
         dislikes: 0,
         voters: [],
+        parentId: replyingTo?.id || null,
+        replyCount: 0,
       });
+
+      if (replyingTo) {
+          const parentRef = doc(db, "rankTalk", rank.id, "messages", replyingTo.id);
+          await updateDoc(parentRef, { replyCount: increment(1) });
+      }
+
     } catch (error) {
         console.error("Error uploading image:", error);
         toast({ variant: 'destructive', title: 'Upload Failed', description: 'Could not upload the image. Please try again.' });
     } finally {
         setIsUploading(false);
+        setReplyingTo(null);
         if (fileInputRef.current) {
             fileInputRef.current.value = "";
         }
@@ -250,21 +354,25 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
 
 
   const startEdit = (message: Message) => {
+      setReplyingTo(null);
       setEditingMessage({ id: message.id, text: message.text });
       setNewMessage(message.text);
   };
+
+  const startReply = (message: Message) => {
+      setEditingMessage(null);
+      setReplyingTo(message);
+  }
   
   const handleDelete = async (messageId: string) => {
     if (!db) return;
     await deleteDoc(doc(db, "rankTalk", rank.id, "messages", messageId));
   };
   
-  const isActionAllowed = (timestamp: Timestamp) => {
-      if (!timestamp) return false;
-      const now = Date.now();
-      const messageTime = timestamp.toDate().getTime();
-      return (now - messageTime) < 2 * 60 * 1000; // 2 minutes
+  const toggleThread = (messageId: string) => {
+      setExpandedThreads(prev => ({ ...prev, [messageId]: !prev[messageId] }));
   };
+
 
   return (
     <div className="h-[70vh] flex flex-col">
@@ -279,50 +387,40 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
           ) : messages.length === 0 ? (
              <div className="text-center text-muted-foreground p-8">Be the first to say something!</div>
           ) : (
-            messages.map((msg) => (
-              <div key={msg.id} className="flex items-start gap-3 group">
-                <div 
-                  className="w-10 h-10 rounded-full flex-shrink-0 flex items-center justify-center text-white font-bold text-lg"
-                  style={{ backgroundColor: msg.avatarColor }}
-                >
-                  {msg.username.charAt(0)}
+            parentMessages.map((msg) => (
+                <div key={msg.id}>
+                    <MessageItem 
+                        msg={msg} 
+                        identity={identity} 
+                        onVote={handleVote}
+                        onEdit={startEdit}
+                        onDelete={handleDelete}
+                        onReply={startReply}
+                    />
+                    {(repliesMap.get(msg.id) || msg.replyCount || 0) > 0 && (
+                        <div className="ml-8 pl-4 border-l-2">
+                            <Button variant="link" size="sm" onClick={() => toggleThread(msg.id)} className="text-primary p-0 h-auto">
+                                {expandedThreads[msg.id] ? 'Hide' : `View ${msg.replyCount || repliesMap.get(msg.id)?.length || 0} replies`}
+                            </Button>
+                        </div>
+                    )}
+                    {expandedThreads[msg.id] && repliesMap.has(msg.id) && (
+                         <div className="ml-8 mt-2 space-y-3 pl-4 border-l-2">
+                            {repliesMap.get(msg.id)?.map(reply => (
+                                <MessageItem 
+                                    key={reply.id}
+                                    msg={reply}
+                                    identity={identity}
+                                    onVote={handleVote}
+                                    onEdit={startEdit}
+                                    onDelete={handleDelete}
+                                    onReply={startReply}
+                                    isThreaded
+                                />
+                            ))}
+                        </div>
+                    )}
                 </div>
-                <div className="flex-grow">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold" style={{ color: msg.avatarColor }}>{msg.username}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {msg.timestamp?.toDate().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </span>
-                  </div>
-                  {msg.text && <p className="text-sm break-words whitespace-pre-wrap">{msg.text}</p>}
-                  {msg.imageUrl && (
-                     <a href={msg.imageUrl} target="_blank" rel="noopener noreferrer" className="mt-2 block">
-                        <Image src={msg.imageUrl} alt="Uploaded by user" width={200} height={200} className="rounded-lg object-cover max-w-xs" />
-                     </a>
-                  )}
-                  <div className="flex items-center gap-2 mt-1">
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleVote(msg.id, msg.username, 'like')}>
-                          <ThumbsUp className="h-4 w-4 text-gray-500"/>
-                      </Button>
-                      <span className="text-xs font-mono">{msg.likes || 0}</span>
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleVote(msg.id, msg.username, 'dislike')}>
-                          <ThumbsDown className="h-4 w-4 text-gray-500"/>
-                      </Button>
-                       <span className="text-xs font-mono">{msg.dislikes || 0}</span>
-                  </div>
-                </div>
-                {msg.username === identity.username && isActionAllowed(msg.timestamp) && (
-                     <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity"><MoreVertical /></Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent>
-                            <DropdownMenuItem onClick={() => startEdit(msg)} disabled={!!msg.imageUrl}><Pencil className="mr-2"/>Edit</DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleDelete(msg.id)} className="text-destructive"><Trash2 className="mr-2"/>Delete</DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                )}
-              </div>
             ))
           )}
         </div>
@@ -334,31 +432,45 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
                 <AlertDescription>{banStatus.message}</AlertDescription>
             </Alert>
         )}
-      <form onSubmit={handleSendMessage} className="mt-4 flex items-center gap-2">
-        <Input 
-          value={newMessage}
-          onChange={(e) => setNewMessage(e.target.value)}
-          placeholder={banStatus.isBanned ? "You cannot send messages while banned." : "Type your message..."}
-          autoComplete="off"
-          disabled={banStatus.isBanned}
-        />
-        <Popover>
-            <PopoverTrigger asChild>
-                <Button type="button" variant="ghost" size="icon" disabled={banStatus.isBanned}><Smile /></Button>
-            </PopoverTrigger>
-            <PopoverContent className="p-0 border-none">
-                <EmojiPicker theme={theme === 'dark' ? EmojiTheme.DARK : EmojiTheme.LIGHT} onEmojiClick={(emojiObject) => setNewMessage(m => m + emojiObject.emoji)} />
-            </PopoverContent>
-        </Popover>
-        <Button type="button" variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()} disabled={isUploading || banStatus.isBanned}>
-            {isUploading ? <Loader2 className="animate-spin" /> : <ImageIcon />}
-        </Button>
-        <input type="file" ref={fileInputRef} onChange={handleImageUpload} className="hidden" accept="image/*" />
+      <div className="mt-4 space-y-2">
+        {replyingTo && !editingMessage && (
+            <div className="text-sm p-2 bg-muted rounded-md flex justify-between items-center">
+                <span>Replying to <span className="font-semibold" style={{ color: replyingTo.avatarColor }}>@{replyingTo.username}</span></span>
+                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setReplyingTo(null)}><X className="h-4 w-4"/></Button>
+            </div>
+        )}
+         {editingMessage && (
+            <div className="text-sm p-2 bg-muted rounded-md flex justify-between items-center">
+                <span>Editing message...</span>
+                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => { setEditingMessage(null); setNewMessage(""); }}><X className="h-4 w-4"/></Button>
+            </div>
+        )}
+        <form onSubmit={handleSendMessage} className="flex items-center gap-2">
+            <Input 
+            value={newMessage}
+            onChange={(e) => setNewMessage(e.target.value)}
+            placeholder={banStatus.isBanned ? "You cannot send messages while banned." : "Type your message..."}
+            autoComplete="off"
+            disabled={banStatus.isBanned}
+            />
+            <Popover>
+                <PopoverTrigger asChild>
+                    <Button type="button" variant="ghost" size="icon" disabled={banStatus.isBanned}><Smile /></Button>
+                </PopoverTrigger>
+                <PopoverContent className="p-0 border-none">
+                    <EmojiPicker theme={theme === 'dark' ? EmojiTheme.DARK : EmojiTheme.LIGHT} onEmojiClick={(emojiObject) => setNewMessage(m => m + emojiObject.emoji)} />
+                </PopoverContent>
+            </Popover>
+            <Button type="button" variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()} disabled={isUploading || banStatus.isBanned}>
+                {isUploading ? <Loader2 className="animate-spin" /> : <ImageIcon />}
+            </Button>
+            <input type="file" ref={fileInputRef} onChange={handleImageUpload} className="hidden" accept="image/*" />
 
-        <Button type="submit" disabled={banStatus.isBanned}>
-            {editingMessage ? 'Save' : <Send className="h-4 w-4"/>}
-        </Button>
-      </form>
+            <Button type="submit" disabled={banStatus.isBanned}>
+                {editingMessage ? 'Save' : <Send className="h-4 w-4"/>}
+            </Button>
+        </form>
+      </div>
     </div>
   );
 };

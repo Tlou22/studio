@@ -43,7 +43,7 @@ To be a friendly and powerful communication and utility assistant for taxi commu
     *   Uses the `searchRanks` tool to answer questions about taxi ranks and routes.
 
 7.  **Game Center:**
-    *   A central hub for simple games to pass the time during a commute (Tic-Tac-Toe, Mancala, Sliding Puzzle).
+    *   A central hub for simple games to pass the time during a commute (Tic-Tac-Toe, Dots and Boxes, Sliding Puzzle).
 
 8.  **Settings:**
     *   Toggle between Light and Dark themes.

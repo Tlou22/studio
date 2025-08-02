@@ -105,7 +105,7 @@ const Boggle = () => {
             setScore(prev => prev + wordScore);
             toast({ variant: 'success', title: `+${wordScore} Points!`, description: `You found "${word}"` });
         } else {
-            toast({ variant: 'destructive', title: 'Not a valid word', description: 'That word is not on the board or is not a valid word.' });
+            toast({ variant: 'destructive', title: 'Not a valid word', description: 'That word is not valid for this game.' });
         }
         clearSelection();
     }
@@ -239,30 +239,29 @@ const Boggle = () => {
     );
     
     const renderResults = () => {
-        const missedWords = allWords.filter(word => !foundWords.includes(word));
         return (
-            <div className="w-full max-w-4xl">
+            <div className="w-full max-w-2xl">
                  <Card className="text-center">
                     <CardHeader><CardTitle className="text-3xl">Time's Up!</CardTitle></CardHeader>
                     <CardContent className="space-y-4">
                         <p className="text-xl">You found <span className="font-bold text-primary">{foundWords.length}</span> words for a total of <span className="font-bold text-primary">{score}</span> points!</p>
-                        <p className="text-muted-foreground">There were a total of {allWords.length} possible words.</p>
+                        <p className="text-muted-foreground">Well done!</p>
                         <div className="flex justify-center gap-4">
                             <Button onClick={startGame}><RefreshCw className="mr-2 h-4 w-4"/>Play Again</Button>
                             <Button variant="outline" onClick={() => setGameState('setup')}>Change Settings</Button>
                         </div>
                     </CardContent>
                 </Card>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-                    <Card>
-                        <CardHeader><CardTitle className="flex items-center gap-2"><Trophy className="h-5 w-5 text-green-500"/>Your Words ({foundWords.length})</CardTitle></CardHeader>
-                        <CardContent><ScrollArea className="h-64 pr-4"><div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1 font-mono">{foundWords.sort().map(word => <p key={word}>{word}</p>)}</div></ScrollArea></CardContent>
-                    </Card>
-                     <Card>
-                        <CardHeader><CardTitle className="flex items-center gap-2"><BookOpen className="h-5 w-5 text-red-500"/>Missed Words ({missedWords.length})</CardTitle></CardHeader>
-                        <CardContent><ScrollArea className="h-64 pr-4"><div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1 font-mono text-muted-foreground">{missedWords.sort().map(word => <p key={word}>{word}</p>)}</div></ScrollArea></CardContent>
-                    </Card>
-                </div>
+                <Card className="mt-4">
+                    <CardHeader><CardTitle className="flex items-center gap-2"><Trophy className="h-5 w-5 text-green-500"/>Your Found Words ({foundWords.length})</CardTitle></CardHeader>
+                    <CardContent>
+                        <ScrollArea className="h-64 pr-4">
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-1 font-mono">
+                                {foundWords.sort().map(word => <p key={word}>{word}</p>)}
+                            </div>
+                        </ScrollArea>
+                    </CardContent>
+                </Card>
             </div>
         )
     };

@@ -22,9 +22,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import EmojiPicker, { Theme as EmojiTheme } from 'emoji-picker-react';
 import { useSettings } from '@/context/SettingsContext';
 import Image from 'next/image';
-import { MessageItem, PollItem } from './RankTalkItems';
 import VoiceNote from './VoiceNote';
 import { Progress } from '@/components/ui/progress';
+import { formatDistanceToNow } from 'date-fns';
 
 interface Rank {
   id: string;
@@ -75,6 +75,91 @@ const generateRandomIdentity = (): UserIdentity => {
     avatarColor: avatarColors[Math.floor(Math.random() * avatarColors.length)],
   };
 };
+
+const PollItem = ({ msg, onVote, identity }: { msg: Message, onVote: (msgId: string, optionIndex: number) => void, identity: UserIdentity }) => {
+    if (!msg.poll) return null;
+
+    const totalVotes = msg.poll.options.reduce((acc, opt) => acc + opt.voters.length, 0);
+    const hasVoted = msg.poll.options.some(opt => opt.voters.includes(identity.username));
+
+    return (
+        <div className="p-3 rounded-lg bg-card border space-y-3">
+            <p className="font-semibold">{msg.poll.question}</p>
+            <div className="space-y-2">
+                {msg.poll.options.map((option, index) => {
+                    const percentage = totalVotes > 0 ? (option.voters.length / totalVotes) * 100 : 0;
+                    const isVotedFor = option.voters.includes(identity.username);
+
+                    return (
+                        <div key={index} className="space-y-1">
+                            <Button
+                                variant={isVotedFor ? 'secondary' : 'outline'}
+                                className={cn("w-full justify-between h-auto py-2 px-3", hasVoted && !isVotedFor && "opacity-60")}
+                                onClick={() => !hasVoted && onVote(msg.id, index)}
+                                disabled={hasVoted}
+                            >
+                                <span>{option.text}</span>
+                                {hasVoted && <span className="font-bold">{percentage.toFixed(0)}%</span>}
+                            </Button>
+                            {hasVoted && <Progress value={percentage} className="h-2" />}
+                        </div>
+                    );
+                })}
+            </div>
+            <p className="text-xs text-muted-foreground">{totalVotes} vote(s)</p>
+        </div>
+    );
+};
+
+
+const MessageItem = ({ msg, identity, onVote, onEdit, onDelete, onReply, isThreaded }: { msg: Message, identity: UserIdentity, onVote: (msgId: string, authorUsername: string, voteType: 'like' | 'dislike') => void, onEdit: (msg: Message) => void, onDelete: (msgId: string) => void, onReply: (msg: Message) => void, isThreaded?: boolean }) => {
+    const isAuthor = msg.username === identity.username;
+    const canAction = isAuthor && (Date.now() - msg.timestamp.toDate().getTime()) < 2 * 60 * 1000;
+    const hasVoted = msg.voters?.includes(identity.username);
+
+    return (
+        <motion.div
+            layout="position"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className={cn("flex items-start gap-3", isThreaded && "pl-0")}
+        >
+            <div
+                className="w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-sm flex-shrink-0"
+                style={{ backgroundColor: msg.avatarColor }}
+            >
+                {msg.username.charAt(0)}
+            </div>
+            <div className="flex-grow">
+                <div className="flex items-center gap-2 text-sm">
+                    <span className="font-bold" style={{ color: msg.avatarColor }}>@{msg.username}</span>
+                    <span className="text-xs text-muted-foreground">{formatDistanceToNow(msg.timestamp.toDate(), { addSuffix: true })}</span>
+                </div>
+                <div className="prose prose-sm dark:prose-invert max-w-none break-words">
+                    {msg.text && <p>{msg.text}</p>}
+                    {msg.imageUrl && <Image src={msg.imageUrl} alt="User upload" width={200} height={200} className="rounded-lg mt-2 max-w-xs" />}
+                    {msg.audioUrl && <VoiceNote audioUrl={msg.audioUrl} waveformColor={msg.avatarColor} />}
+                </div>
+                 <div className="flex items-center gap-1 text-muted-foreground mt-1">
+                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => !hasVoted && onVote(msg.id, msg.username, 'like')} disabled={hasVoted}><ThumbsUp className="h-4 w-4" /> <span className="text-xs ml-1">{msg.likes || 0}</span></Button>
+                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => !hasVoted && onVote(msg.id, msg.username, 'dislike')} disabled={hasVoted}><ThumbsDown className="h-4 w-4" /> <span className="text-xs ml-1">{msg.dislikes || 0}</span></Button>
+                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onReply(msg)}><MessageSquareReply className="h-4 w-4" /></Button>
+                    {canAction && (
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-7 w-7"><MoreVertical className="h-4 w-4" /></Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent>
+                                { !msg.imageUrl && !msg.audioUrl && <DropdownMenuItem onClick={() => onEdit(msg)}><Pencil className="mr-2 h-4 w-4"/>Edit</DropdownMenuItem> }
+                                <DropdownMenuItem onClick={() => onDelete(msg.id)} className="text-destructive"><Trash2 className="mr-2 h-4 w-4"/>Delete</DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    )}
+                </div>
+            </div>
+        </motion.div>
+    )
+}
 
 const ChatRoom = ({ rank, onBack, identity, micPermissionStatus }: { rank: Rank; onBack: () => void; identity: UserIdentity, micPermissionStatus: 'granted' | 'denied' | 'idle' }) => {
   const [messages, setMessages] = useState<Message[]>([]);

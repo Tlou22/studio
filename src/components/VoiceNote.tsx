@@ -61,7 +61,9 @@ const VoiceNote = ({
         const blob = new Blob(audioChunks.current, { type: 'audio/webm' });
         setRecordedBlob(blob);
         setRecordingState('recorded');
-        wavesurfer.current?.microphone.stop();
+        if(wavesurfer.current?.microphone) {
+          wavesurfer.current.microphone.stop();
+        }
         stream.getTracks().forEach(track => track.stop());
       };
       mediaRecorder.current.start();
@@ -99,6 +101,13 @@ const VoiceNote = ({
   useEffect(() => {
     if (isRecording && recordingState === 'idle') {
       startRecording();
+    }
+    // Cleanup on component unmount
+    return () => {
+      if(mediaRecorder.current?.state === 'recording'){
+        mediaRecorder.current.stop();
+      }
+      wavesurfer.current?.destroy();
     }
   }, [isRecording, recordingState, startRecording]);
 

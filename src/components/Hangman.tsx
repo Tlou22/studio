@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -6,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
-import { Loader2, RefreshCw, Lightbulb, Gamepad2, AlertTriangle } from 'lucide-react';
+import { Loader2, RefreshCw, Lightbulb, Gamepad2, AlertTriangle, Award } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -48,10 +49,31 @@ const Hangman = () => {
     const [guessedLetters, setGuessedLetters] = useState<string[]>([]);
     const [showHint, setShowHint] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [wins, setWins] = useState(0);
 
     const wrongGuesses = guessedLetters.filter(letter => !wordToGuess.includes(letter)).length;
-    const isGameWon = wordToGuess.split('').every(letter => guessedLetters.includes(letter));
+    const isGameWon = wordToGuess && wordToGuess.split('').every(letter => guessedLetters.includes(letter));
     const isGameLost = wrongGuesses >= MAX_WRONG_GUESSES;
+    
+    useEffect(() => {
+        try {
+            const savedWins = localStorage.getItem('hangmanWins');
+            if (savedWins) {
+                setWins(JSON.parse(savedWins));
+            }
+        } catch (error) {
+            console.error("Could not load wins from localStorage", error);
+        }
+    }, []);
+
+    useEffect(() => {
+        try {
+            localStorage.setItem('hangmanWins', JSON.stringify(wins));
+        } catch (error) {
+            console.error("Could not save wins to localStorage", error);
+        }
+    }, [wins]);
+
 
     const startGame = useCallback(async () => {
         setGameState('loading');
@@ -72,9 +94,16 @@ const Hangman = () => {
     }, [category]);
 
     useEffect(() => {
-        if (isGameWon) setGameState('won');
-        if (isGameLost) setGameState('lost');
-    }, [isGameWon, isGameLost, guessedLetters]);
+        if (gameState === 'playing') {
+            if (isGameWon) {
+                setGameState('won');
+                setWins(prev => prev + 1);
+            }
+            if (isGameLost) {
+                setGameState('lost');
+            }
+        }
+    }, [isGameWon, isGameLost, guessedLetters, gameState]);
 
     const handleGuess = (letter: string) => {
         if (gameState !== 'playing' || guessedLetters.includes(letter)) return;
@@ -96,6 +125,10 @@ const Hangman = () => {
                             <AlertDescription>{error}</AlertDescription>
                         </Alert>
                     )}
+                    <div className="flex justify-center items-center gap-2 p-3 rounded-md bg-muted border">
+                        <Award className="w-6 h-6 text-yellow-500" />
+                        <span className="font-semibold text-lg">Total Wins: {wins}</span>
+                    </div>
                     <div className="space-y-2">
                         <Label>Category</Label>
                         <RadioGroup defaultValue={category} onValueChange={setCategory} className="flex flex-wrap gap-x-4 gap-y-2">

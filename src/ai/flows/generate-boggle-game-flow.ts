@@ -1,9 +1,9 @@
 
 'use server';
 /**
- * @fileOverview An AI flow to generate a Boggle game board.
+ * @fileOverview An AI flow to generate a Boggle game board and its solution.
  *
- * - generateBoggleGame - A function that takes a grid size and returns a board.
+ * - generateBoggleGame - A function that takes a grid size and returns a board and a list of all possible words.
  */
 
 import { ai, isApiKeyConfigured } from '@/ai/genkit';
@@ -15,19 +15,12 @@ const GenerateBoggleGameInputSchema = z.object({
 });
 export type GenerateBoggleGameInput = z.infer<typeof GenerateBoggleGameInputSchema>;
 
-// The output is now just the board. Word validation is handled separately.
 const GenerateBoggleGameOutputSchema = z.object({
   board: z.array(z.array(z.string())).describe("The generated game board, represented as a 2D array of strings (letters)."),
+  validWords: z.array(z.string()).describe("A comprehensive list of all valid English words that can be formed on the generated board according to Boggle rules."),
 });
 export type GenerateBoggleGameOutput = z.infer<typeof GenerateBoggleGameOutputSchema>;
 
-// Boggle dice for a classic 4x4 game. 'Qu' is represented as 'Q'.
-const classicDice = [
-    "AAEEGN", "ELRTTY", "AOOTTW", "ABBJOO",
-    "EHRTVW", "CIMOTU", "DISTTY", "EIOSST",
-    "DELRVY", "ACHOPS", "HIMNQU", "EEINSU",
-    "EEGHNW", "AFFKPS", "HLNNRZ", "DEILRX"
-];
 
 const generateBoggleGameFlow = ai.defineFlow(
   {
@@ -39,32 +32,33 @@ const generateBoggleGameFlow = ai.defineFlow(
     if (!isApiKeyConfigured()) {
         throw new Error("AI features are not configured. Please set the GEMINI_API_KEY.");
     }
+
+    const prompt = ai.definePrompt({
+        name: 'generateBoggleGamePrompt',
+        model: googleAI.model('gemini-1.5-flash-latest'),
+        output: { schema: GenerateBoggleGameOutputSchema },
+        system: `You are a Boggle game creator. Your task is to generate a random, square Boggle board of a specified size and a complete list of all possible valid English words on that board.
+
+        Rules:
+        1.  The board letters should be a random but sensible distribution. The letter 'Q' should be treated as 'QU'.
+        2.  The 'validWords' list must be comprehensive and include all findable words of 3 letters or more.
+        3.  The board should be represented as a 2D array of uppercase letters.
+        4.  The word list should be an array of lowercase strings.
+        `
+    });
     
-    // Generate a board using a classic dice-based method for better playability.
-    let boardLetters: string[] = [];
-    if (gridSize === 4) {
-        let dice = [...classicDice];
-        for (let i = 0; i < 16; i++) {
-            const randomDieIndex = Math.floor(Math.random() * dice.length);
-            const die = dice.splice(randomDieIndex, 1)[0];
-            const letter = die[Math.floor(Math.random() * die.length)];
-            boardLetters.push(letter);
-        }
-    } else {
-        // For other sizes, we'll just generate random letters for now.
-        const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-        for (let i = 0; i < gridSize * gridSize; i++) {
-            boardLetters.push(alphabet[Math.floor(Math.random() * alphabet.length)]);
-        }
+    const { output } = await prompt({
+        prompt: `Generate a ${gridSize}x${gridSize} Boggle board and find all possible words.`
+    });
+
+    if (!output || !output.board || !output.validWords) {
+        throw new Error("The AI failed to generate a complete Boggle game. Please try again.");
     }
 
-    // Convert flat array to 2D grid
-    const board: string[][] = [];
-    for (let i = 0; i < gridSize; i++) {
-        board.push(boardLetters.slice(i * gridSize, (i + 1) * gridSize));
-    }
-    
-    return { board };
+    // Ensure all words are lowercase for consistent checking
+    output.validWords = output.validWords.map(word => word.toLowerCase());
+
+    return output;
   }
 );
 

@@ -21,19 +21,24 @@ export const firebaseConfig: FirebaseOptions = {
 const getFirebaseApp = () => {
     // Check if all required config keys are present
     if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
-        console.error("Firebase not configured, cannot get Firebase services.");
         return null;
     }
     return getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 };
 
+const app = getFirebaseApp();
+const db = app ? getFirestore(app) : null;
+const auth = app ? getAuth(app) : null;
+const storage = app ? getStorage(app) : null;
+
 export async function getFcmToken(): Promise<string | null> {
     if (typeof window === 'undefined') {
         return null;
     }
-
-    const app = getFirebaseApp();
-    if (!app) return null;
+    
+    // Ensure app is initialized before proceeding
+    const appInstance = getFirebaseApp();
+    if (!appInstance) return null;
 
     const isMessagingSupported = await isSupported();
     if (!isMessagingSupported) {
@@ -42,7 +47,7 @@ export async function getFcmToken(): Promise<string | null> {
     }
 
     const { getMessaging, getToken } = await import("firebase/messaging");
-    const messaging = getMessaging(app);
+    const messaging = getMessaging(appInstance);
 
     try {
         const permission = await Notification.requestPermission();
@@ -58,10 +63,5 @@ export async function getFcmToken(): Promise<string | null> {
         return null;
     }
 }
-
-const app = getFirebaseApp();
-const db = app ? getFirestore(app) : null;
-const auth = app ? getAuth(app) : null;
-const storage = app ? getStorage(app) : null;
 
 export { db, auth, storage };

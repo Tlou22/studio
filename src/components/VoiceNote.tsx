@@ -5,7 +5,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import WaveSurfer from 'wavesurfer.js';
 import { Button } from './ui/button';
-import { Mic, Play, Pause, Send, Trash2, Loader2, StopCircle } from 'lucide-react';
+import { Mic, Play, Pause, Send, Trash2, StopCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { AlertCircle } from 'lucide-react';
@@ -60,9 +60,23 @@ const VoiceNote = ({
                 const url = URL.createObjectURL(blob);
                 if (wavesurfer.current) {
                     wavesurfer.current.load(url);
+                } else {
+                    const ws = WaveSurfer.create({
+                        container: waveformRef.current,
+                        waveColor: waveformColor,
+                        progressColor: '#383351',
+                        height: 48,
+                        barWidth: 2,
+                        barGap: 1.5,
+                        barRadius: 2,
+                        url,
+                    });
+                    wavesurfer.current = ws;
+                    ws.on('play', () => setRecordingState('playing'));
+                    ws.on('pause', () => setRecordingState('recorded'));
+                    ws.on('finish', () => setRecordingState('recorded'));
                 }
             }
-            // Stop all tracks on the stream
             stream.getTracks().forEach(track => track.stop());
         };
 
@@ -76,7 +90,7 @@ const VoiceNote = ({
         if (onError) onError(message);
         if (onCancel) onCancel();
     }
-  }, [recordingState, onCancel, onError]);
+  }, [recordingState, onCancel, onError, waveformColor]);
 
   const stopRecording = useCallback(() => {
     if (mediaRecorder.current?.state === 'recording') {
@@ -102,7 +116,6 @@ const VoiceNote = ({
     if (isRecording && recordingState === 'idle') {
       startRecording();
     }
-    // Cleanup on component unmount
     return () => {
       if(mediaRecorder.current?.state === 'recording'){
         mediaRecorder.current.stop();
@@ -110,9 +123,9 @@ const VoiceNote = ({
     }
   }, [isRecording, recordingState, startRecording]);
 
-  // Effect for playback/waveform initialization
+  // Effect for playback/waveform initialization for existing audio
   useEffect(() => {
-    if (!waveformRef.current) return;
+    if (!waveformRef.current || !audioUrl) return;
     
     wavesurfer.current?.destroy();
 
@@ -125,18 +138,16 @@ const VoiceNote = ({
       barGap: 1.5,
       barRadius: 2,
       url: audioUrl,
-      interact: !!audioUrl, // Only allow interaction for existing audio
     });
 
+    ws.on('ready', () => {
+        setRecordingState('recorded');
+    });
     ws.on('play', () => setRecordingState('playing'));
     ws.on('pause', () => setRecordingState('recorded'));
     ws.on('finish', () => setRecordingState('recorded'));
     
     wavesurfer.current = ws;
-
-    if (audioUrl) {
-      setRecordingState('recorded');
-    }
 
     return () => {
       ws.destroy();
@@ -175,8 +186,8 @@ const VoiceNote = ({
       >
         {recordingState === 'recording' ? <StopCircle className="text-red-500 h-6 w-6" /> : null}
         {recordingState === 'playing' ? <Pause /> : null}
-        {(recordingState === 'recorded' || recordingState === 'idle') && !isPlayPauseDisabled ? <Play /> : null}
-        {recordingState === 'idle' && isRecording ? <Loader2 className="animate-spin" /> : null}
+        {recordingState === 'recorded' && !isPlayPauseDisabled ? <Play /> : null}
+        {recordingState === 'idle' && isRecording ? <Mic className="h-5 w-5 animate-pulse text-red-500" /> : null}
       </Button>
 
       <div ref={waveformRef} className="flex-grow h-12" />
@@ -188,13 +199,9 @@ const VoiceNote = ({
               <Button onClick={handleSend} size="icon" variant="ghost" className="text-green-500 h-10 w-10"><Send /></Button>
               <Button onClick={handleCancel} size="icon" variant="ghost" className="text-destructive h-10 w-10"><Trash2 /></Button>
             </>
-          ) : recordingState === 'recording' ? (
-             <div className="flex items-center justify-center w-14">
-                <Mic className="text-red-500 animate-pulse" />
-             </div>
           ) : (
-             <div className="flex items-center justify-center w-14">
-                <Loader2 className="animate-spin" />
+             <div className="flex items-center justify-center w-14 h-10">
+                {recordingState === 'recording' && <Mic className="text-red-500 animate-pulse" />}
              </div>
           )}
         </div>

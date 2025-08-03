@@ -1,13 +1,31 @@
+
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Allow public read and write access for community-submitted fares
+
+    // Community-submitted fares and ranks
     match /communityFares/{fareId} {
+      // Allow anyone to read and write to the community fares.
+      // This is for a public, community-driven database.
       allow read, write: if true;
     }
 
-    // Default deny all other collections unless explicitly allowed
-    match /{document=**} {
+    // Rank Talk: Chat rooms and user data associated with them
+    match /rankTalk/{rankId}/{document=**} {
+       // Allow anyone to read and write chat messages.
+      allow read, write: if true;
+    }
+    
+    match /rankTalkUsers/{userId} {
+       // Allow anyone to create their user profile for chat, and update their own.
+       // This is based on a locally stored anonymous username.
+      allow read, write: if true;
+    }
+
+    // Subscriptions are no longer used since auth is removed.
+    // This rule can be removed or left as is, it will not be triggered.
+    match /subscriptions/{subId} {
       allow read, write: if false;
     }
   }

@@ -2,14 +2,30 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
+    
+    // Rules for user profile pictures
+    match /profile-pictures/{userId}/{fileName} {
+      allow read;
+      allow write: if request.auth != null && request.auth.uid == userId;
+    }
+
     // Rules for Rank Talk images
-    // This allows anyone to upload images to this specific folder.
-    // In a real production app with user accounts, you would want to restrict this
-    // to authenticated users and check file size, type, etc.
-    // e.g., allow write: if request.auth != null && request.resource.size < 5 * 1024 * 1024;
-    match /rankTalkImages/{imageId} {
-      allow read; // Allow anyone to read images
-      allow write; // Allow anyone to upload images.
+    match /rankTalkImages/{allPaths=**} {
+      // Allow read access to anyone (e.g., to display images in chat)
+      allow read;
+      // Allow write access only if the user is signed in
+      // and the uploaded file is an image smaller than 5MB.
+      allow write: if request.auth != null
+                   && request.resource.size < 5 * 1024 * 1024
+                   && request.resource.contentType.matches('image/.*');
+    }
+
+     // Rules for Rank Talk audio
+    match /rankTalkAudio/{allPaths=**} {
+      allow read;
+      allow write: if request.auth != null
+                   && request.resource.size < 2 * 1024 * 1024 // 2MB limit for audio
+                   && request.resource.contentType.matches('audio/.*');
     }
   }
 }

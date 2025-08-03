@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { type FirebaseOptions, initializeApp, getApps, getApp } from "firebase/app";
@@ -59,6 +60,8 @@ export async function getFcmToken(): Promise<string | null> {
 }
 
 const app = getFirebaseApp();
-export const db = app ? getFirestore(app) : null;
-export const auth = app ? getAuth(app) : null;
-export const storage = app ? getStorage(app) : null;
+const db = app ? getFirestore(app) : null;
+const auth = app ? getAuth(app) : null;
+const storage = app ? getStorage(app) : null;
+
+export { db, auth, storage };

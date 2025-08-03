@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState, useEffect, useRef, useMemo } from 'react';
@@ -7,7 +8,7 @@ import {
     collection, query, onSnapshot, where, orderBy, addDoc, serverTimestamp,
     limit, getDocs, doc, updateDoc, deleteDoc, Timestamp, runTransaction, increment
 } from "firebase/firestore";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -172,7 +173,6 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
   const [expandedThreads, setExpandedThreads] = useState<Record<string, boolean>>({});
   const [showVoiceRecorder, setShowVoiceRecorder] = useState(false);
   const [micPermissionDenied, setMicPermissionDenied] = useState(false);
-  
   const [showPollCreator, setShowPollCreator] = useState(false);
   const [pollQuestion, setPollQuestion] = useState("");
   const [pollOptions, setPollOptions] = useState<string[]>(["", ""]);
@@ -303,7 +303,7 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
   };
 
   const handleFileUpload = async (file: File, type: 'image' | 'audio') => {
-    if (!db || !storage || banStatus.isBanned) return;
+    if (!storage || banStatus.isBanned) return;
 
     const sizeLimit = 5 * 1024 * 1024; // 5MB
     if (file.size > sizeLimit) {
@@ -314,8 +314,8 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
     setIsUploading(true);
     try {
       const storagePath = type === 'image' ? 'rankTalkImages' : 'rankTalkAudio';
-      const storageRef = ref(storage, `${storagePath}/${rank.id}_${Date.now()}_${file.name}`);
-      const snapshot = await uploadBytes(storageRef, file);
+      const fileRef = ref(storage, `${storagePath}/${rank.id}_${Date.now()}_${file.name}`);
+      const snapshot = await uploadBytes(fileRef, file);
       const downloadURL = await getDownloadURL(snapshot.ref);
 
       const messagesRef = collection(db, "rankTalk", rank.id, "messages");

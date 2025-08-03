@@ -61,7 +61,7 @@ const generateRandomIdentity = (): UserIdentity => {
 
 const MessageItem = ({ msg, identity, onEdit, onDelete }: { msg: Message, identity: UserIdentity, onEdit: (msg: Message) => void, onDelete: (msgId: string) => void }) => {
     const isAuthor = msg.username === identity.username;
-    const canAction = isAuthor && msg.timestamp && (Date.now() - msg.timestamp.toDate().getTime()) < 2 * 60 * 1000;
+    const canAction = isAuthor && msg.timestamp && (Date.now() - msg.timestamp.toDate().getTime()) < 24 * 60 * 60 * 1000;
 
     return (
         <motion.div

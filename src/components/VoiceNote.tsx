@@ -38,41 +38,36 @@ const VoiceNote = ({
 
   const startRecording = useCallback(async () => {
     setPermissionError(null);
-    setRecordingState('recording');
-    audioChunks.current = [];
-    
+    if (recordingState !== 'idle') return;
+
     try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-
-        if (waveformRef.current) {
-            wavesurfer.current?.destroy();
-            wavesurfer.current = WaveSurfer.create({
-              container: waveformRef.current,
-              waveColor: waveformColor,
-              progressColor: '#383351',
-              height: 64,
-              barWidth: 2,
-              barGap: 1,
-              barRadius: 2,
-              interact: false,
-            });
-        }
-  
+        setRecordingState('recording');
+        audioChunks.current = [];
+        
         mediaRecorder.current = new MediaRecorder(stream);
-        mediaRecorder.current.ondataavailable = (event) => audioChunks.current.push(event.data);
-        mediaRecorder.current.onstop = () => {
-          const blob = new Blob(audioChunks.current, { type: 'audio/webm' });
-          setRecordedBlob(blob);
-          setRecordingState('recorded');
-
-          if (waveformRef.current) {
-              const url = URL.createObjectURL(blob);
-              wavesurfer.current?.load(url);
-          }
-          
-          stream.getTracks().forEach(track => track.stop());
+        
+        mediaRecorder.current.ondataavailable = (event) => {
+            audioChunks.current.push(event.data);
         };
+
+        mediaRecorder.current.onstop = () => {
+            const blob = new Blob(audioChunks.current, { type: 'audio/webm' });
+            setRecordedBlob(blob);
+            setRecordingState('recorded');
+
+            if (waveformRef.current) {
+                const url = URL.createObjectURL(blob);
+                if (wavesurfer.current) {
+                    wavesurfer.current.load(url);
+                }
+            }
+            // Stop all tracks on the stream
+            stream.getTracks().forEach(track => track.stop());
+        };
+
         mediaRecorder.current.start();
+
     } catch (err: any) {
         console.error("Microphone access was not granted or failed:", err);
         const message = "Microphone Access Denied. To send voice notes, please enable microphone permissions in your browser settings.";
@@ -81,7 +76,7 @@ const VoiceNote = ({
         if (onError) onError(message);
         if (onCancel) onCancel();
     }
-  }, [waveformColor, onCancel, onError]);
+  }, [recordingState, onCancel, onError]);
 
   const stopRecording = useCallback(() => {
     if (mediaRecorder.current?.state === 'recording') {
@@ -112,37 +107,42 @@ const VoiceNote = ({
       if(mediaRecorder.current?.state === 'recording'){
         mediaRecorder.current.stop();
       }
-      wavesurfer.current?.destroy();
     }
   }, [isRecording, recordingState, startRecording]);
 
-  // Effect for playback mode
+  // Effect for playback/waveform initialization
   useEffect(() => {
-    if (audioUrl && waveformRef.current) {
-      wavesurfer.current?.destroy(); // Clean up previous instance
-      const ws = WaveSurfer.create({
-        container: waveformRef.current,
-        waveColor: waveformColor,
-        progressColor: '#383351',
-        height: 48,
-        barWidth: 2,
-        barGap: 1.5,
-        barRadius: 2,
-        url: audioUrl,
-      });
+    if (!waveformRef.current) return;
+    
+    wavesurfer.current?.destroy();
 
-      ws.on('play', () => setRecordingState('playing'));
-      ws.on('pause', () => setRecordingState('recorded'));
-      ws.on('finish', () => setRecordingState('recorded'));
-      
-      wavesurfer.current = ws;
+    const ws = WaveSurfer.create({
+      container: waveformRef.current,
+      waveColor: waveformColor,
+      progressColor: '#383351',
+      height: 48,
+      barWidth: 2,
+      barGap: 1.5,
+      barRadius: 2,
+      url: audioUrl,
+      interact: !!audioUrl, // Only allow interaction for existing audio
+    });
+
+    ws.on('play', () => setRecordingState('playing'));
+    ws.on('pause', () => setRecordingState('recorded'));
+    ws.on('finish', () => setRecordingState('recorded'));
+    
+    wavesurfer.current = ws;
+
+    if (audioUrl) {
       setRecordingState('recorded');
-
-      return () => {
-        ws.destroy();
-      };
     }
+
+    return () => {
+      ws.destroy();
+    };
   }, [audioUrl, waveformColor]);
+
 
   const togglePlay = () => {
     if (wavesurfer.current) {
@@ -179,7 +179,7 @@ const VoiceNote = ({
         {recordingState === 'idle' && isRecording ? <Loader2 className="animate-spin" /> : null}
       </Button>
 
-      <div ref={waveformRef} className="flex-grow h-16" />
+      <div ref={waveformRef} className="flex-grow h-12" />
 
       {isRecording && (
         <div className="flex items-center gap-1">

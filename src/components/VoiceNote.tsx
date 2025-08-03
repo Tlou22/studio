@@ -5,7 +5,6 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import WaveSurfer from 'wavesurfer.js';
 import { Button } from './ui/button';
 import { Mic, Play, Pause, Send, Trash2, Loader2 } from 'lucide-react';
-import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
 interface VoiceNoteProps {
@@ -30,49 +29,45 @@ const VoiceNote = ({
 
   const [recordingState, setRecordingState] = useState<'idle' | 'recording' | 'recorded' | 'playing'>('idle');
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
-  const { toast } = useToast();
 
   const startRecording = useCallback(async () => {
-    // Permission is now handled by parent component, we assume it's granted.
+    // This component now assumes permission is already granted by the parent.
+    setRecordingState('recording');
+    audioChunks.current = [];
+    
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      setRecordingState('recording');
-      audioChunks.current = [];
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
 
-      if (waveformRef.current) {
-          wavesurfer.current?.destroy();
-          wavesurfer.current = WaveSurfer.create({
-            container: waveformRef.current,
-            waveColor: waveformColor,
-            progressColor: '#383351',
-            height: 64,
-            barWidth: 2,
-            barGap: 1,
-            barRadius: 2,
-          });
-          wavesurfer.current.microphone.start();
-      }
-
-      mediaRecorder.current = new MediaRecorder(stream);
-      mediaRecorder.current.ondataavailable = (event) => audioChunks.current.push(event.data);
-      mediaRecorder.current.onstop = () => {
-        const blob = new Blob(audioChunks.current, { type: 'audio/webm' });
-        setRecordedBlob(blob);
-        setRecordingState('recorded');
-        wavesurfer.current?.microphone?.stop();
-        stream.getTracks().forEach(track => track.stop());
-      };
-      mediaRecorder.current.start();
+        if (waveformRef.current) {
+            wavesurfer.current?.destroy();
+            wavesurfer.current = WaveSurfer.create({
+              container: waveformRef.current,
+              waveColor: waveformColor,
+              progressColor: '#383351',
+              height: 64,
+              barWidth: 2,
+              barGap: 1,
+              barRadius: 2,
+            });
+            wavesurfer.current.microphone.start();
+        }
+  
+        mediaRecorder.current = new MediaRecorder(stream);
+        mediaRecorder.current.ondataavailable = (event) => audioChunks.current.push(event.data);
+        mediaRecorder.current.onstop = () => {
+          const blob = new Blob(audioChunks.current, { type: 'audio/webm' });
+          setRecordedBlob(blob);
+          setRecordingState('recorded');
+          wavesurfer.current?.microphone?.stop();
+          stream.getTracks().forEach(track => track.stop());
+        };
+        mediaRecorder.current.start();
     } catch (err) {
-      console.error('Microphone access denied:', err);
-      toast({
-        variant: 'destructive',
-        title: 'Microphone Access Denied',
-        description: 'Please enable microphone permissions in your browser settings.',
-      });
-      if (onCancel) onCancel();
+        console.error("Microphone access was not granted or failed:", err);
+        // We let the parent component handle displaying the error.
+        if (onCancel) onCancel();
     }
-  }, [toast, waveformColor, onCancel]);
+  }, [waveformColor, onCancel]);
 
   const stopRecording = useCallback(() => {
     if (mediaRecorder.current?.state === 'recording') {

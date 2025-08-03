@@ -2,12 +2,12 @@
 'use client';
 
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { db } from '@/lib/firebase';
+import { db, storage } from '@/lib/firebase';
 import {
     collection, query, onSnapshot, where, orderBy, addDoc, serverTimestamp,
     limit, getDocs, doc, updateDoc, deleteDoc, Timestamp, runTransaction, increment
 } from "firebase/firestore";
-import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -171,6 +171,7 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
   const [banStatus, setBanStatus] = useState<UserBanStatus>({ isBanned: false, message: null });
   const [expandedThreads, setExpandedThreads] = useState<Record<string, boolean>>({});
   const [showVoiceRecorder, setShowVoiceRecorder] = useState(false);
+  const [micPermissionDenied, setMicPermissionDenied] = useState(false);
   
   const [showPollCreator, setShowPollCreator] = useState(false);
   const [pollQuestion, setPollQuestion] = useState("");
@@ -302,7 +303,7 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
   };
 
   const handleFileUpload = async (file: File, type: 'image' | 'audio') => {
-    if (!db || banStatus.isBanned) return;
+    if (!db || banStatus.isBanned || !storage) return;
 
     const sizeLimit = 5 * 1024 * 1024; // 5MB
     if (file.size > sizeLimit) {
@@ -312,7 +313,6 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
 
     setIsUploading(true);
     try {
-      const storage = getStorage();
       const storagePath = type === 'image' ? 'rankTalkImages' : 'rankTalkAudio';
       const storageRef = ref(storage, `${storagePath}/${rank.id}_${Date.now()}_${file.name}`);
       const snapshot = await uploadBytes(storageRef, file);
@@ -461,21 +461,15 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
   const handleRecordButtonClick = async () => {
     try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        // We have permission, so show the recorder UI.
+        stream.getTracks().forEach(track => track.stop()); // We only need to check permission
+        setMicPermissionDenied(false);
         setShowVoiceRecorder(true);
-        // We don't need the stream itself here, just the permission confirmation.
-        // The VoiceNote component will handle the stream.
-        stream.getTracks().forEach(track => track.stop());
     } catch (err) {
-        console.warn("Microphone permission was not granted:", err);
-        toast({
-            variant: "destructive",
-            title: "Microphone Access Denied",
-            description: "To send voice notes, please enable microphone permissions in your browser settings.",
-        });
+        console.error("Microphone access denied:", err);
+        setMicPermissionDenied(true);
+        setShowVoiceRecorder(false);
     }
   };
-
 
   return (
     <div className="h-[70vh] flex flex-col">
@@ -537,6 +531,13 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
                 <UserX className="h-4 w-4" />
                 <AlertTitle>You are Banned</AlertTitle>
                 <AlertDescription>{banStatus.message}</AlertDescription>
+            </Alert>
+        )}
+       {micPermissionDenied && (
+            <Alert variant="destructive" className="mt-4">
+                <AlertCircle className="h-4 w-4" />
+                <AlertTitle>Microphone Access Denied</AlertTitle>
+                <AlertDescription>To send voice notes, please enable microphone permissions in your browser settings.</AlertDescription>
             </Alert>
         )}
       <div className="mt-4 space-y-2">
@@ -681,11 +682,11 @@ const IdentitySetup = ({ onSetupComplete }: { onSetupComplete: (identity: UserId
 
 const RankTalk = () => {
   const [identity, setIdentity] = useState<UserIdentity | null>(null);
-  const [ranks, setRanks] = useState<Rank[]>([]);
+  const [ranks, setRanks] = useState<{ id: string; name: string }[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedRank, setSelectedRank] = useState<Rank | null>(null);
+  const [selectedRank, setSelectedRank] = useState<{ id: string; name: string } | null>(null);
 
   useEffect(() => {
     try {
@@ -703,7 +704,7 @@ const RankTalk = () => {
     
     const q = query(collection(db, "communityFares"));
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
-      const rankMap = new Map<string, Rank>();
+      const rankMap = new Map<string, { id: string; name: string }>();
       querySnapshot.forEach((doc) => {
         const data = doc.data();
         const rankName = (data.notes || data.from || 'Unknown Rank').trim();

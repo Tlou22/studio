@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect, useRef, useMemo } from 'react';
@@ -13,7 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Loader2, Search, ArrowLeft, Send, Users, RefreshCw, MoreVertical, Pencil, Trash2, Smile, Image as ImageIcon, ThumbsUp, ThumbsDown, UserX, MessageSquareReply, X, Mic, AlertCircle } from 'lucide-react';
+import { Loader2, Search, ArrowLeft, Send, Users, RefreshCw, MoreVertical, Pencil, Trash2, Smile, Image as ImageIcon, MessageSquareReply, X, Mic } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -24,7 +23,6 @@ import EmojiPicker, { Theme as EmojiTheme } from 'emoji-picker-react';
 import { useSettings } from '@/context/SettingsContext';
 import Image from 'next/image';
 import VoiceNote from './VoiceNote';
-import { Progress } from '@/components/ui/progress';
 import { formatDistanceToNow } from 'date-fns';
 
 interface Rank {
@@ -40,28 +38,13 @@ interface Message {
   timestamp: Timestamp;
   imageUrl?: string;
   audioUrl?: string;
-  likes?: number;
-  dislikes?: number;
-  voters?: string[];
   parentId?: string | null;
   replyCount?: number;
-  poll?: {
-    question: string;
-    options: {
-      text: string;
-      voters: string[];
-    }[];
-  };
 }
 
 interface UserIdentity {
   username: string;
   avatarColor: string;
-}
-
-interface UserBanStatus {
-    isBanned: boolean;
-    message: string | null;
 }
 
 const animalNames = ["Springbok", "Meerkat", "Hadeda", "Gecko", "Kudu", "Zebra", "Lion", "Elephant", "Leopard", "Rhino", "Buffalo"];
@@ -77,46 +60,9 @@ const generateRandomIdentity = (): UserIdentity => {
   };
 };
 
-const PollItem = ({ msg, onVote, identity }: { msg: Message, onVote: (msgId: string, optionIndex: number) => void, identity: UserIdentity }) => {
-    if (!msg.poll) return null;
-
-    const totalVotes = msg.poll.options.reduce((acc, opt) => acc + opt.voters.length, 0);
-    const hasVoted = msg.poll.options.some(opt => opt.voters.includes(identity.username));
-
-    return (
-        <div className="p-3 rounded-lg bg-card border space-y-3">
-            <p className="font-semibold">{msg.poll.question}</p>
-            <div className="space-y-2">
-                {msg.poll.options.map((option, index) => {
-                    const percentage = totalVotes > 0 ? (option.voters.length / totalVotes) * 100 : 0;
-                    const isVotedFor = option.voters.includes(identity.username);
-
-                    return (
-                        <div key={index} className="space-y-1">
-                            <Button
-                                variant={isVotedFor ? 'secondary' : 'outline'}
-                                className={cn("w-full justify-between h-auto py-2 px-3", hasVoted && !isVotedFor && "opacity-60")}
-                                onClick={() => !hasVoted && onVote(msg.id, index)}
-                                disabled={hasVoted}
-                            >
-                                <span>{option.text}</span>
-                                {hasVoted && <span className="font-bold">{percentage.toFixed(0)}%</span>}
-                            </Button>
-                            {hasVoted && <Progress value={percentage} className="h-2" />}
-                        </div>
-                    );
-                })}
-            </div>
-            <p className="text-xs text-muted-foreground">{totalVotes} vote(s)</p>
-        </div>
-    );
-};
-
-
-const MessageItem = ({ msg, identity, onVote, onEdit, onDelete, onReply, isThreaded }: { msg: Message, identity: UserIdentity, onVote: (msgId: string, authorUsername: string, voteType: 'like' | 'dislike') => void, onEdit: (msg: Message) => void, onDelete: (msgId: string) => void, onReply: (msg: Message) => void, isThreaded?: boolean }) => {
+const MessageItem = ({ msg, identity, onEdit, onDelete, onReply, isThreaded }: { msg: Message, identity: UserIdentity, onEdit: (msg: Message) => void, onDelete: (msgId: string) => void, onReply: (msg: Message) => void, isThreaded?: boolean }) => {
     const isAuthor = msg.username === identity.username;
-    const canAction = isAuthor && (Date.now() - msg.timestamp.toDate().getTime()) < 2 * 60 * 1000;
-    const hasVoted = msg.voters?.includes(identity.username);
+    const canAction = isAuthor && msg.timestamp && (Date.now() - msg.timestamp.toDate().getTime()) < 2 * 60 * 1000;
 
     return (
         <motion.div
@@ -134,7 +80,7 @@ const MessageItem = ({ msg, identity, onVote, onEdit, onDelete, onReply, isThrea
             <div className="flex-grow">
                 <div className="flex items-center gap-2 text-sm">
                     <span className="font-bold" style={{ color: msg.avatarColor }}>@{msg.username}</span>
-                    <span className="text-xs text-muted-foreground">{formatDistanceToNow(msg.timestamp.toDate(), { addSuffix: true })}</span>
+                    <span className="text-xs text-muted-foreground">{msg.timestamp ? formatDistanceToNow(msg.timestamp.toDate(), { addSuffix: true }) : 'sending...'}</span>
                 </div>
                 <div className="prose prose-sm dark:prose-invert max-w-none break-words">
                     {msg.text && <p>{msg.text}</p>}
@@ -142,8 +88,6 @@ const MessageItem = ({ msg, identity, onVote, onEdit, onDelete, onReply, isThrea
                     {msg.audioUrl && <VoiceNote audioUrl={msg.audioUrl} waveformColor={msg.avatarColor} />}
                 </div>
                  <div className="flex items-center gap-1 text-muted-foreground mt-1">
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => !hasVoted && onVote(msg.id, msg.username, 'like')} disabled={hasVoted}><ThumbsUp className="h-4 w-4" /> <span className="text-xs ml-1">{msg.likes || 0}</span></Button>
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => !hasVoted && onVote(msg.id, msg.username, 'dislike')} disabled={hasVoted}><ThumbsDown className="h-4 w-4" /> <span className="text-xs ml-1">{msg.dislikes || 0}</span></Button>
                     <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onReply(msg)}><MessageSquareReply className="h-4 w-4" /></Button>
                     {canAction && (
                         <DropdownMenu>
@@ -169,13 +113,8 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
-  const [banStatus, setBanStatus] = useState<UserBanStatus>({ isBanned: false, message: null });
   const [expandedThreads, setExpandedThreads] = useState<Record<string, boolean>>({});
   const [showVoiceRecorder, setShowVoiceRecorder] = useState(false);
-  const [showPollCreator, setShowPollCreator] = useState(false);
-  const [pollQuestion, setPollQuestion] = useState("");
-  const [pollOptions, setPollOptions] = useState<string[]>(["", ""]);
-
 
   const { toast } = useToast();
   const { theme } = useSettings();
@@ -223,39 +162,12 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string
       setIsLoading(false);
     });
 
-    const checkBanStatus = async () => {
-        if (!db) return;
-        try {
-          const userSnap = await getDocs(query(collection(db, 'rankTalkUsers'), where('__name__', '==', identity.username)));
-          if (!userSnap.empty) {
-              const userData = userSnap.docs[0].data();
-              const banUntil = userData.banUntil?.toDate();
-              if (userData.banLevel === 3) {
-                   setBanStatus({ isBanned: true, message: "You are permanently banned from commenting." });
-              } else if (banUntil && banUntil > new Date()) {
-                  const timeRemaining = formatDistanceToNow(banUntil, { addSuffix: true });
-                  setBanStatus({ isBanned: true, message: `You are banned ${timeRemaining}.` });
-              } else {
-                  setBanStatus({ isBanned: false, message: null });
-              }
-          }
-        } catch (e) {
-          console.error("Error checking ban status:", e);
-        }
-    };
-
-    checkBanStatus();
-    const interval = setInterval(checkBanStatus, 60000); // Re-check ban status every minute
-
-    return () => {
-        unsubscribe();
-        clearInterval(interval);
-    };
+    return () => unsubscribe();
   }, [rank.id, identity.username]);
 
   const handleSendMessage = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if ((!newMessage.trim() && !showPollCreator) || !db || banStatus.isBanned) return;
+    if (!newMessage.trim() || !db) return;
 
     if (editingMessage) {
         const messageRef = doc(db, "rankTalk", rank.id, "messages", editingMessage.id);
@@ -264,45 +176,26 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string
     } else {
         const messagesRef = collection(db, "rankTalk", rank.id, "messages");
         
-        let pollData = null;
-        if(showPollCreator) {
-            if (!pollQuestion.trim() || pollOptions.some(opt => !opt.trim())) {
-                toast({ variant: 'destructive', title: 'Poll is incomplete', description: 'Please provide a question and fill all options.' });
-                return;
-            }
-            pollData = {
-                question: pollQuestion,
-                options: pollOptions.map(opt => ({ text: opt, voters: [] }))
-            }
-        }
-
         await addDoc(messagesRef, {
           text: newMessage,
           username: identity.username,
           avatarColor: identity.avatarColor,
           timestamp: serverTimestamp(),
-          likes: 0,
-          dislikes: 0,
-          voters: [],
           parentId: replyingTo?.id || null,
           replyCount: 0,
-          poll: pollData
         });
 
-        if (replyingTo && !pollData) { // don't increment reply count for poll replies
+        if (replyingTo) {
             const parentRef = doc(db, "rankTalk", rank.id, "messages", replyingTo.id);
             await updateDoc(parentRef, { replyCount: increment(1) });
         }
     }
     setNewMessage("");
     setReplyingTo(null);
-    setShowPollCreator(false);
-    setPollQuestion("");
-    setPollOptions(["",""]);
   };
 
   const handleFileUpload = async (file: File, type: 'image' | 'audio') => {
-    if (!db || !storage || banStatus.isBanned) return;
+    if (!db || !storage) return;
 
     const sizeLimit = 5 * 1024 * 1024; // 5MB
     if (file.size > sizeLimit) {
@@ -323,9 +216,6 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string
         username: identity.username,
         avatarColor: identity.avatarColor,
         timestamp: serverTimestamp(),
-        likes: 0,
-        dislikes: 0,
-        voters: [],
         parentId: replyingTo?.id || null,
         replyCount: 0,
       };
@@ -350,91 +240,7 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string
         setShowVoiceRecorder(false);
     }
   };
-
-  const handleVote = async (messageId: string, authorUsername: string, voteType: 'like' | 'dislike') => {
-    if (!db) return;
-    const messageRef = doc(db, 'rankTalk', rank.id, 'messages', messageId);
-    
-    try {
-        await runTransaction(db, async (transaction) => {
-            const messageSnap = await transaction.get(messageRef);
-            if (!messageSnap.exists()) throw new Error("Message not found");
-
-            const messageData = messageSnap.data();
-            const voters = messageData.voters || [];
-            if (voters.includes(identity.username)) {
-                toast({ title: "Already Voted", description: "You can only vote once per message." });
-                return; // Stop transaction
-            }
-
-            // Update message
-            const updatePayload: any = {
-                voters: [...voters, identity.username],
-            };
-            if (voteType === 'like') {
-                updatePayload.likes = increment(1);
-            } else {
-                updatePayload.dislikes = increment(1);
-            }
-            transaction.update(messageRef, updatePayload);
-
-            // If it's a dislike, update the user's total dislikes
-            if (voteType === 'dislike') {
-                const userRef = doc(db, 'rankTalkUsers', authorUsername);
-                const userSnap = await transaction.get(userRef);
-
-                const userData = userSnap.data() || { totalDislikes: 0, banLevel: 0, banUntil: null };
-                const newTotalDislikes = userData.totalDislikes + 1;
-                
-                let banLevel = userData.banLevel;
-                let banUntil = userData.banUntil;
-
-                if (newTotalDislikes >= 63) {
-                    banLevel = 3; // Permanent ban
-                    banUntil = null;
-                } else if (newTotalDislikes >= 60) {
-                    banLevel = 2; // 1 month ban
-                    banUntil = Timestamp.fromMillis(Date.now() + 30 * 24 * 60 * 60 * 1000);
-                } else if (newTotalDislikes >= 30) {
-                    banLevel = 1; // 1 week ban
-                    banUntil = Timestamp.fromMillis(Date.now() + 7 * 24 * 60 * 60 * 1000);
-                }
-                
-                transaction.set(userRef, { totalDislikes: newTotalDislikes, banLevel, banUntil }, { merge: true });
-            }
-        });
-    } catch (error) {
-        console.error("Error processing vote:", error);
-        toast({ variant: 'destructive', title: 'Vote Error', description: 'Could not process your vote.' });
-    }
-  };
-
-  const handlePollVote = async (messageId: string, optionIndex: number) => {
-    if (!db) return;
-    const messageRef = doc(db, 'rankTalk', rank.id, 'messages', messageId);
-
-    try {
-        await runTransaction(db, async (transaction) => {
-            const messageSnap = await transaction.get(messageRef);
-            if (!messageSnap.exists() || !messageSnap.data().poll) throw "Poll not found.";
-
-            const pollData = messageSnap.data().poll;
-            const hasVoted = pollData.options.some((opt: any) => opt.voters.includes(identity.username));
-
-            if(hasVoted) {
-                toast({ title: "Already Voted", description: "You have already voted in this poll." });
-                return;
-            }
-
-            pollData.options[optionIndex].voters.push(identity.username);
-            transaction.update(messageRef, { poll: pollData });
-        });
-    } catch (e) {
-        console.error("Error voting on poll", e);
-        toast({ variant: 'destructive', title: "Vote Error", description: "Could not record your vote." });
-    }
-  };
-
+  
   const startEdit = (message: Message) => {
       setReplyingTo(null);
       setEditingMessage({ id: message.id, text: message.text });
@@ -472,18 +278,13 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string
           ) : (
             parentMessages.map((msg) => (
                 <div key={msg.id}>
-                    {msg.poll ? (
-                        <PollItem msg={msg} onVote={handlePollVote} identity={identity} />
-                    ) : (
-                        <MessageItem 
-                            msg={msg} 
-                            identity={identity} 
-                            onVote={handleVote}
-                            onEdit={startEdit}
-                            onDelete={handleDelete}
-                            onReply={startReply}
-                        />
-                    )}
+                    <MessageItem 
+                        msg={msg} 
+                        identity={identity} 
+                        onEdit={startEdit}
+                        onDelete={handleDelete}
+                        onReply={startReply}
+                    />
                     {(repliesMap.get(msg.id)?.length || msg.replyCount || 0) > 0 && (
                         <div className="ml-8 pl-4 border-l-2">
                             <Button variant="link" size="sm" onClick={() => toggleThread(msg.id)} className="text-primary p-0 h-auto">
@@ -498,7 +299,6 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string
                                     key={reply.id}
                                     msg={reply}
                                     identity={identity}
-                                    onVote={handleVote}
                                     onEdit={startEdit}
                                     onDelete={handleDelete}
                                     onReply={startReply}
@@ -512,13 +312,6 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string
           )}
         </div>
       </ScrollArea>
-       {banStatus.isBanned && (
-            <Alert variant="destructive" className="mt-4">
-                <UserX className="h-4 w-4" />
-                <AlertTitle>You are Banned</AlertTitle>
-                <AlertDescription>{banStatus.message}</AlertDescription>
-            </Alert>
-        )}
       <div className="mt-4 space-y-2">
         {replyingTo && !editingMessage && (
             <div className="text-sm p-2 bg-muted rounded-md flex justify-between items-center">
@@ -530,26 +323,6 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string
             <div className="text-sm p-2 bg-muted rounded-md flex justify-between items-center">
                 <span>Editing message...</span>
                 <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => { setEditingMessage(null); setNewMessage(""); }}><X className="h-4 w-4"/></Button>
-            </div>
-        )}
-        {showPollCreator && (
-             <div className="p-4 border rounded-lg space-y-3 bg-muted/50">
-                <Input placeholder="Poll Question..." value={pollQuestion} onChange={e => setPollQuestion(e.target.value)} />
-                {pollOptions.map((opt, i) => (
-                    <div key={i} className="flex gap-2">
-                         <Input placeholder={`Option ${i+1}`} value={opt} onChange={e => {
-                             const newOpts = [...pollOptions];
-                             newOpts[i] = e.target.value;
-                             setPollOptions(newOpts);
-                         }} />
-                         {i > 1 && <Button variant="ghost" size="icon" onClick={() => setPollOptions(pollOptions.filter((_, idx) => idx !== i))}><X/></Button>}
-                    </div>
-                ))}
-                <Button variant="outline" size="sm" onClick={() => setPollOptions([...pollOptions, ""])}>Add Option</Button>
-                <div className="flex justify-end gap-2">
-                    <Button variant="ghost" onClick={() => setShowPollCreator(false)}>Cancel</Button>
-                    <Button onClick={() => handleSendMessage()}>Post Poll</Button>
-                </div>
             </div>
         )}
         {showVoiceRecorder ? (
@@ -565,29 +338,28 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string
                 <Input 
                     value={newMessage}
                     onChange={(e) => setNewMessage(e.target.value)}
-                    placeholder={banStatus.isBanned ? "You cannot send messages while banned." : "Type your message..."}
+                    placeholder={"Type your message..."}
                     autoComplete="off"
-                    disabled={banStatus.isBanned || showPollCreator}
                 />
                 <Popover>
                     <PopoverTrigger asChild>
-                        <Button type="button" variant="ghost" size="icon" disabled={banStatus.isBanned}><Smile /></Button>
+                        <Button type="button" variant="ghost" size="icon"><Smile /></Button>
                     </PopoverTrigger>
                     <PopoverContent className="p-0 border-none">
                         <EmojiPicker theme={theme === 'dark' ? EmojiTheme.DARK : EmojiTheme.LIGHT} onEmojiClick={(emojiObject) => setNewMessage(m => m + emojiObject.emoji)} />
                     </PopoverContent>
                 </Popover>
                 
-                <Button type="button" variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()} disabled={isUploading || banStatus.isBanned}>
+                <Button type="button" variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
                     {isUploading ? <Loader2 className="animate-spin" /> : <ImageIcon/>}
                 </Button>
                 <input type="file" ref={fileInputRef} onChange={(e) => e.target.files && handleFileUpload(e.target.files[0], 'image')} className="hidden" accept="image/*" />
                 
-                <Button type="button" variant="ghost" size="icon" onClick={() => setShowVoiceRecorder(true)} disabled={isUploading || banStatus.isBanned}>
+                <Button type="button" variant="ghost" size="icon" onClick={() => setShowVoiceRecorder(true)} disabled={isUploading}>
                     <Mic/>
                 </Button>
 
-                <Button type="submit" disabled={banStatus.isBanned || (!newMessage.trim() && !editingMessage)}>
+                <Button type="submit" disabled={!newMessage.trim() && !editingMessage}>
                     {editingMessage ? 'Save' : <Send className="h-4 w-4"/>}
                 </Button>
             </form>
@@ -763,5 +535,3 @@ const RankTalk = () => {
 };
 
 export default RankTalk;
-
-    

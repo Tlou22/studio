@@ -149,6 +149,8 @@ const VoiceNote = ({
       wavesurfer.current.playPause();
     }
   };
+  
+  const isPlayPauseDisabled = !audioUrl && !recordedBlob;
 
   if (permissionError) {
       return (
@@ -169,12 +171,12 @@ const VoiceNote = ({
         size="icon"
         className="text-primary h-10 w-10 flex-shrink-0"
         onClick={recordingState === 'recording' ? stopRecording : togglePlay}
-        disabled={(isRecording && recordingState === 'idle') || (!audioUrl && !recordedBlob)}
+        disabled={recordingState !== 'recording' && isPlayPauseDisabled}
       >
-        {recordingState === 'recording' && <StopCircle className="text-red-500" />}
-        {recordingState === 'playing' && <Pause />}
-        {(recordingState === 'recorded' || recordingState === 'idle') && (audioUrl || recordedBlob) && <Play />}
-        {(recordingState === 'idle' && !audioUrl && !recordedBlob) && <Loader2 className="animate-spin" />}
+        {recordingState === 'recording' ? <StopCircle className="text-red-500 h-6 w-6" /> : null}
+        {recordingState === 'playing' ? <Pause /> : null}
+        {(recordingState === 'recorded' || recordingState === 'idle') && !isPlayPauseDisabled ? <Play /> : null}
+        {recordingState === 'idle' && isRecording ? <Loader2 className="animate-spin" /> : null}
       </Button>
 
       <div ref={waveformRef} className="flex-grow h-16" />

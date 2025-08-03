@@ -162,7 +162,7 @@ const MessageItem = ({ msg, identity, onVote, onEdit, onDelete, onReply, isThrea
     )
 }
 
-const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; identity: UserIdentity }) => {
+const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string }; onBack: () => void; identity: UserIdentity }) => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [editingMessage, setEditingMessage] = useState<{ id: string, text: string } | null>(null);
@@ -302,7 +302,7 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
   };
 
   const handleFileUpload = async (file: File, type: 'image' | 'audio') => {
-    if (!storage || banStatus.isBanned) return;
+    if (!db || !storage || banStatus.isBanned) return;
 
     const sizeLimit = 5 * 1024 * 1024; // 5MB
     if (file.size > sizeLimit) {
@@ -763,5 +763,3 @@ const RankTalk = () => {
 };
 
 export default RankTalk;
-
-    

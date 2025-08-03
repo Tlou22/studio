@@ -56,7 +56,8 @@ const VoiceNote = ({
               barRadius: 2,
               interact: false,
             });
-            wavesurfer.current.microphone.start();
+            // Do not start the microphone here as it conflicts with MediaRecorder
+            // wavesurfer.current.microphone.start();
         }
   
         mediaRecorder.current = new MediaRecorder(stream);

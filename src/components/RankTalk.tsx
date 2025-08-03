@@ -498,7 +498,7 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
                             onReply={startReply}
                         />
                     )}
-                    {(repliesMap.get(msg.id) || msg.replyCount || 0) > 0 && (
+                    {(repliesMap.get(msg.id)?.length || msg.replyCount || 0) > 0 && (
                         <div className="ml-8 pl-4 border-l-2">
                             <Button variant="link" size="sm" onClick={() => toggleThread(msg.id)} className="text-primary p-0 h-auto">
                                 {expandedThreads[msg.id] ? 'Hide' : `View ${msg.replyCount || repliesMap.get(msg.id)?.length || 0} replies`}

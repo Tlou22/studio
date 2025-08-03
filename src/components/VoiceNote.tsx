@@ -48,6 +48,7 @@ const VoiceNote = ({
               barWidth: 2,
               barGap: 1,
               barRadius: 2,
+              interact: false, // Prevent interaction while recording
             });
             wavesurfer.current.microphone.start();
         }
@@ -130,7 +131,7 @@ const VoiceNote = ({
   }, [audioUrl, waveformColor]);
 
   const togglePlay = () => {
-    if (wavesurfer.current) {
+    if (wavesurfer.current && wavesurfer.current.getMediaElement()) {
       wavesurfer.current.playPause();
     } else if (recordedBlob) {
         // Handle case where we have a blob but wavesurfer isn't ready for playback
@@ -165,7 +166,8 @@ const VoiceNote = ({
       >
         {recordingState === 'recording' && <Mic className="text-red-500 animate-pulse" />}
         {recordingState === 'playing' && <Pause />}
-        {(recordingState === 'recorded' || recordingState === 'idle') && <Play />}
+        {(recordingState === 'recorded' || recordingState === 'idle') && (audioUrl || recordedBlob) && <Play />}
+        {(recordingState === 'idle' && !audioUrl && !recordedBlob) && <Loader2 className="animate-spin" />}
       </Button>
 
       <div ref={waveformRef} className="flex-grow h-16" />

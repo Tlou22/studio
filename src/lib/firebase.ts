@@ -1,4 +1,6 @@
 
+'use client';
+
 import { type FirebaseOptions, initializeApp, getApps, getApp } from "firebase/app";
 import { getFirestore } from "firebase/firestore";
 import { isSupported } from "firebase/messaging";

@@ -8,7 +8,7 @@ import {
     collection, query, onSnapshot, where, orderBy, addDoc, serverTimestamp,
     limit, getDocs, doc, updateDoc, deleteDoc, Timestamp, runTransaction, increment
 } from "firebase/firestore";
-import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

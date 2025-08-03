@@ -5,7 +5,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import WaveSurfer from 'wavesurfer.js';
 import { Button } from './ui/button';
-import { Mic, Play, Pause, Send, Trash2, Loader2 } from 'lucide-react';
+import { Mic, Play, Pause, Send, Trash2, Loader2, StopCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { AlertCircle } from 'lucide-react';
@@ -56,8 +56,6 @@ const VoiceNote = ({
               barRadius: 2,
               interact: false,
             });
-            // Do not start the microphone here as it conflicts with MediaRecorder
-            // wavesurfer.current.microphone.start();
         }
   
         mediaRecorder.current = new MediaRecorder(stream);
@@ -66,7 +64,12 @@ const VoiceNote = ({
           const blob = new Blob(audioChunks.current, { type: 'audio/webm' });
           setRecordedBlob(blob);
           setRecordingState('recorded');
-          wavesurfer.current?.microphone?.stop();
+
+          if (waveformRef.current) {
+              const url = URL.createObjectURL(blob);
+              wavesurfer.current?.load(url);
+          }
+          
           stream.getTracks().forEach(track => track.stop());
         };
         mediaRecorder.current.start();
@@ -95,6 +98,7 @@ const VoiceNote = ({
   const handleCancel = () => {
     setRecordedBlob(null);
     setRecordingState('idle');
+    wavesurfer.current?.empty();
     if (onCancel) onCancel();
   }
 
@@ -141,25 +145,8 @@ const VoiceNote = ({
   }, [audioUrl, waveformColor]);
 
   const togglePlay = () => {
-    if (wavesurfer.current && wavesurfer.current.getMediaElement()) {
+    if (wavesurfer.current) {
       wavesurfer.current.playPause();
-    } else if (recordedBlob) {
-        const url = URL.createObjectURL(recordedBlob);
-        if (waveformRef.current) {
-            wavesurfer.current?.destroy();
-            const ws = WaveSurfer.create({
-                container: waveformRef.current,
-                waveColor: waveformColor,
-                progressColor: '#383351',
-                height: 64, barWidth: 2, barGap: 1, barRadius: 2,
-                url,
-            });
-            ws.on('ready', () => ws.play());
-            ws.on('play', () => setRecordingState('playing'));
-            ws.on('pause', () => setRecordingState('recorded'));
-            ws.on('finish', () => setRecordingState('recorded'));
-            wavesurfer.current = ws;
-        }
     }
   };
 
@@ -182,9 +169,9 @@ const VoiceNote = ({
         size="icon"
         className="text-primary h-10 w-10 flex-shrink-0"
         onClick={recordingState === 'recording' ? stopRecording : togglePlay}
-        disabled={isRecording && recordingState === 'idle'}
+        disabled={(isRecording && recordingState === 'idle') || (!audioUrl && !recordedBlob)}
       >
-        {recordingState === 'recording' && <Mic className="text-red-500 animate-pulse" />}
+        {recordingState === 'recording' && <StopCircle className="text-red-500" />}
         {recordingState === 'playing' && <Pause />}
         {(recordingState === 'recorded' || recordingState === 'idle') && (audioUrl || recordedBlob) && <Play />}
         {(recordingState === 'idle' && !audioUrl && !recordedBlob) && <Loader2 className="animate-spin" />}
@@ -200,9 +187,13 @@ const VoiceNote = ({
               <Button onClick={handleCancel} size="icon" variant="ghost" className="text-destructive h-10 w-10"><Trash2 /></Button>
             </>
           ) : recordingState === 'recording' ? (
-            <span className="text-xs text-red-500 animate-pulse font-mono w-14 text-center">Rec...</span>
+             <div className="flex items-center justify-center w-14">
+                <Mic className="text-red-500 animate-pulse" />
+             </div>
           ) : (
-             <Loader2 className="animate-spin w-14" />
+             <div className="flex items-center justify-center w-14">
+                <Loader2 className="animate-spin" />
+             </div>
           )}
         </div>
       )}

@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
@@ -200,8 +199,8 @@ const VoiceNote = ({
               <Button onClick={handleCancel} size="icon" variant="ghost" className="text-destructive h-10 w-10"><Trash2 /></Button>
             </>
           ) : (
-             <div className="flex items-center justify-center w-14 h-10">
-                {recordingState === 'recording' && <Mic className="text-red-500 animate-pulse" />}
+             <div className="flex items-center justify-center w-24 h-10">
+                {recordingState === 'recording' && <span className="text-red-500 animate-pulse font-mono text-sm">Recording...</span>}
              </div>
           )}
         </div>

@@ -17,29 +17,17 @@ export const firebaseConfig: FirebaseOptions = {
     appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID
 };
 
-// Helper function to get the Firebase app instance, initializing it if needed.
-const getFirebaseApp = () => {
-    // Check if all required config keys are present
-    if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
-        return null;
-    }
-    return getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
-};
+const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
+const db = getFirestore(app);
+const auth = getAuth(app);
+const storage = getStorage(app);
 
-const app = getFirebaseApp();
-const db = app ? getFirestore(app) : null;
-const auth = app ? getAuth(app) : null;
-const storage = app ? getStorage(app) : null;
 
 export async function getFcmToken(): Promise<string | null> {
     if (typeof window === 'undefined') {
         return null;
     }
     
-    // Ensure app is initialized before proceeding
-    const appInstance = getFirebaseApp();
-    if (!appInstance) return null;
-
     const isMessagingSupported = await isSupported();
     if (!isMessagingSupported) {
         console.warn("Firebase Messaging is not supported in this browser.");
@@ -47,7 +35,7 @@ export async function getFcmToken(): Promise<string | null> {
     }
 
     const { getMessaging, getToken } = await import("firebase/messaging");
-    const messaging = getMessaging(appInstance);
+    const messaging = getMessaging(app);
 
     try {
         const permission = await Notification.requestPermission();
@@ -64,4 +52,4 @@ export async function getFcmToken(): Promise<string | null> {
     }
 }
 
-export { db, auth, storage };
+export { db, auth, storage, app };

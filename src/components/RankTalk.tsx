@@ -303,7 +303,7 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
   };
 
   const handleFileUpload = async (file: File, type: 'image' | 'audio') => {
-    if (!db || banStatus.isBanned || !storage) return;
+    if (!db || !storage || banStatus.isBanned) return;
 
     const sizeLimit = 5 * 1024 * 1024; // 5MB
     if (file.size > sizeLimit) {

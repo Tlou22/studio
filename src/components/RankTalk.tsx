@@ -172,7 +172,6 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
   const [banStatus, setBanStatus] = useState<UserBanStatus>({ isBanned: false, message: null });
   const [expandedThreads, setExpandedThreads] = useState<Record<string, boolean>>({});
   const [showVoiceRecorder, setShowVoiceRecorder] = useState(false);
-  const [micPermissionDenied, setMicPermissionDenied] = useState(false);
   const [showPollCreator, setShowPollCreator] = useState(false);
   const [pollQuestion, setPollQuestion] = useState("");
   const [pollOptions, setPollOptions] = useState<string[]>(["", ""]);
@@ -458,19 +457,6 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
       setExpandedThreads(prev => ({ ...prev, [messageId]: !prev[messageId] }));
   };
 
-  const handleRecordButtonClick = async () => {
-    try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        stream.getTracks().forEach(track => track.stop()); // We only need to check permission
-        setMicPermissionDenied(false);
-        setShowVoiceRecorder(true);
-    } catch (err) {
-        console.error("Microphone access denied:", err);
-        setMicPermissionDenied(true);
-        setShowVoiceRecorder(false);
-    }
-  };
-
   return (
     <div className="h-[70vh] flex flex-col">
       <div className="flex items-center gap-4 mb-4">
@@ -533,13 +519,6 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
                 <AlertDescription>{banStatus.message}</AlertDescription>
             </Alert>
         )}
-       {micPermissionDenied && (
-            <Alert variant="destructive" className="mt-4">
-                <AlertCircle className="h-4 w-4" />
-                <AlertTitle>Microphone Access Denied</AlertTitle>
-                <AlertDescription>To send voice notes, please enable microphone permissions in your browser settings.</AlertDescription>
-            </Alert>
-        )}
       <div className="mt-4 space-y-2">
         {replyingTo && !editingMessage && (
             <div className="text-sm p-2 bg-muted rounded-md flex justify-between items-center">
@@ -579,6 +558,7 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
                 onSend={(blob) => handleFileUpload(blob, 'audio')}
                 onCancel={() => setShowVoiceRecorder(false)}
                 waveformColor={identity.avatarColor}
+                onError={(message) => toast({ variant: 'destructive', title: 'Recording Error', description: message })}
             />
         ) : (
             <form onSubmit={handleSendMessage} className="flex items-center gap-2">
@@ -603,7 +583,7 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: Rank; onBack: () => void; 
                 </Button>
                 <input type="file" ref={fileInputRef} onChange={(e) => e.target.files && handleFileUpload(e.target.files[0], 'image')} className="hidden" accept="image/*" />
                 
-                <Button type="button" variant="ghost" size="icon" onClick={handleRecordButtonClick} disabled={isUploading || banStatus.isBanned}>
+                <Button type="button" variant="ghost" size="icon" onClick={() => setShowVoiceRecorder(true)} disabled={isUploading || banStatus.isBanned}>
                     <Mic/>
                 </Button>
 

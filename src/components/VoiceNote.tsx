@@ -7,12 +7,15 @@ import WaveSurfer from 'wavesurfer.js';
 import { Button } from './ui/button';
 import { Mic, Play, Pause, Send, Trash2, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Alert, AlertDescription, AlertTitle } from './ui/alert';
+import { AlertCircle } from 'lucide-react';
 
 interface VoiceNoteProps {
   isRecording?: boolean;
   audioUrl?: string;
   onSend?: (blob: Blob) => void;
   onCancel?: () => void;
+  onError?: (message: string) => void;
   waveformColor?: string;
 }
 
@@ -21,6 +24,7 @@ const VoiceNote = ({
   audioUrl,
   onSend,
   onCancel,
+  onError,
   waveformColor = '#a855f7' // Default to primary purple color
 }: VoiceNoteProps) => {
   const waveformRef = useRef<HTMLDivElement>(null);
@@ -30,9 +34,10 @@ const VoiceNote = ({
 
   const [recordingState, setRecordingState] = useState<'idle' | 'recording' | 'recorded' | 'playing'>('idle');
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
+  const [permissionError, setPermissionError] = useState<string | null>(null);
 
   const startRecording = useCallback(async () => {
-    // This component now assumes permission is already granted by the parent.
+    setPermissionError(null);
     setRecordingState('recording');
     audioChunks.current = [];
     
@@ -49,7 +54,7 @@ const VoiceNote = ({
               barWidth: 2,
               barGap: 1,
               barRadius: 2,
-              interact: false, // Prevent interaction while recording
+              interact: false,
             });
             wavesurfer.current.microphone.start();
         }
@@ -64,12 +69,15 @@ const VoiceNote = ({
           stream.getTracks().forEach(track => track.stop());
         };
         mediaRecorder.current.start();
-    } catch (err) {
+    } catch (err: any) {
         console.error("Microphone access was not granted or failed:", err);
-        // We let the parent component handle displaying the error.
+        const message = "Microphone Access Denied. To send voice notes, please enable microphone permissions in your browser settings.";
+        setPermissionError(message);
+        setRecordingState('idle');
+        if (onError) onError(message);
         if (onCancel) onCancel();
     }
-  }, [waveformColor, onCancel]);
+  }, [waveformColor, onCancel, onError]);
 
   const stopRecording = useCallback(() => {
     if (mediaRecorder.current?.state === 'recording') {
@@ -135,7 +143,6 @@ const VoiceNote = ({
     if (wavesurfer.current && wavesurfer.current.getMediaElement()) {
       wavesurfer.current.playPause();
     } else if (recordedBlob) {
-        // Handle case where we have a blob but wavesurfer isn't ready for playback
         const url = URL.createObjectURL(recordedBlob);
         if (waveformRef.current) {
             wavesurfer.current?.destroy();
@@ -155,6 +162,17 @@ const VoiceNote = ({
     }
   };
 
+  if (permissionError) {
+      return (
+        <Alert variant="destructive" className="mt-4">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Microphone Access Denied</AlertTitle>
+            <AlertDescription>
+                To send voice notes, please enable microphone permissions in your browser settings.
+            </AlertDescription>
+        </Alert>
+      )
+  }
 
   return (
     <div className={cn("flex items-center gap-2 p-2 rounded-lg w-full max-w-sm", isRecording ? "bg-muted" : "bg-card/50")}>

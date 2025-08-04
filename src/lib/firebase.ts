@@ -26,7 +26,7 @@ if (firebaseConfig.projectId) {
     app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
     db = getFirestore(app);
     auth = getAuth(app);
-    storage = getStorage(app); // This line is correct
+    storage = getStorage(app);
 
     if (typeof window !== 'undefined') {
         isSupported().then(supported => {
@@ -65,5 +65,4 @@ export async function getFcmToken(): Promise<string | null> {
     }
 }
 
-// The export was the issue. By exporting storage directly, we ensure it's available.
 export { db, auth, storage, app };

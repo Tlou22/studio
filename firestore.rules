@@ -3,17 +3,11 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-  
-    // Allow public read access to community fares for all users.
-    // Writes are disallowed to prevent tampering. All submissions go through backend functions.
+    // Community Fares: Allow anyone to read and create, but not update or delete.
+    // This prevents malicious users from overwriting or removing data.
     match /communityFares/{fareId} {
-      allow read: if true;
-      allow write: if false; 
-    }
-
-    // Default deny all other collections
-    match /{document=**} {
-      allow read, write: if false;
+      allow read, create: if true;
+      allow update, delete: if false; 
     }
   }
 }

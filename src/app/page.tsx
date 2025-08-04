@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import Header from "@/components/Header";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Mic, Calculator, Projector, Search, Route, Gamepad2, Bot } from "lucide-react";
+import { Mic, Calculator, Projector, Search, Route, Gamepad2 } from "lucide-react";
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 
@@ -51,13 +51,6 @@ export default function Home() {
         title: "Games",
         description: "Play classic games like Tic-Tac-Toe, Dots & Boxes, and more.",
         icon: <Gamepad2 className="w-8 h-8 text-accent-green" />,
-        color: 'green'
-      },
-      {
-        href: "/community-bot",
-        title: "AI Community Bot",
-        description: "Ask questions about ranks, routes, or how the app works.",
-        icon: <Bot className="w-8 h-8 text-accent-green" />,
         color: 'green'
       }
     ];

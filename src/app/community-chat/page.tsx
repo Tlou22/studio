@@ -97,12 +97,10 @@ const CommunityChatLobby = () => {
                         ) : (
                             <div className="p-2 space-y-1">
                                 {filteredRanks.length > 0 ? filteredRanks.map(rank => (
-                                    <Link key={rank.id} href={`/community-chat?rankId=${encodeURIComponent(rank.id)}`} legacyBehavior>
-                                        <a className="block">
-                                            <Button variant="ghost" className="w-full justify-start h-auto py-3">
-                                                {rank.name}
-                                            </Button>
-                                        </a>
+                                    <Link key={rank.id} href={`/community-chat?rankId=${encodeURIComponent(rank.id)}`} passHref>
+                                        <Button as="a" variant="ghost" className="w-full justify-start h-auto py-3">
+                                            {rank.name}
+                                        </Button>
                                     </Link>
                                 )) : (
                                     <p className="text-center text-muted-foreground p-8">No ranks found.</p>

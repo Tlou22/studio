@@ -94,6 +94,7 @@ const VoiceNote = ({
   const stopRecording = useCallback(() => {
     if (mediaRecorder.current?.state === 'recording') {
       mediaRecorder.current.stop();
+      setRecordingState('recorded');
     }
   }, []);
 
@@ -106,7 +107,8 @@ const VoiceNote = ({
   const handleCancel = () => {
     setRecordedBlob(null);
     setRecordingState('idle');
-    wavesurfer.current?.empty();
+    wavesurfer.current?.destroy();
+    wavesurfer.current = null;
     if (onCancel) onCancel();
   }
 
@@ -187,6 +189,7 @@ const VoiceNote = ({
         {recordingState === 'playing' ? <Pause /> : null}
         {recordingState === 'recorded' && !isPlayPauseDisabled ? <Play /> : null}
         {recordingState === 'idle' && isRecording ? <Mic className="h-5 w-5 animate-pulse text-red-500" /> : null}
+        {recordingState === 'idle' && !isRecording && isPlayPauseDisabled ? <Mic /> : null }
       </Button>
 
       <div ref={waveformRef} className="flex-grow h-12" />

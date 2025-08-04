@@ -1,11 +1,11 @@
 
 'use client';
 
-import { type FirebaseOptions, initializeApp, getApps, getApp } from "firebase/app";
-import { getFirestore } from "firebase/firestore";
-import { isSupported } from "firebase/messaging";
-import { getAuth } from "firebase/auth";
-import { getStorage } from "firebase/storage";
+import { type FirebaseOptions, initializeApp, getApps, getApp, FirebaseApp } from "firebase/app";
+import { getFirestore, Firestore } from "firebase/firestore";
+import { isSupported, getMessaging, Messaging } from "firebase/messaging";
+import { getAuth, Auth } from "firebase/auth";
+import { getStorage, FirebaseStorage } from "firebase/storage";
 
 export const firebaseConfig: FirebaseOptions = {
     apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -16,10 +16,28 @@ export const firebaseConfig: FirebaseOptions = {
     appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID
 };
 
-const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
-const db = getFirestore(app);
-const auth = getAuth(app);
-const storage = getStorage(app);
+let app: FirebaseApp;
+let db: Firestore;
+let auth: Auth;
+let storage: FirebaseStorage;
+let messaging: Messaging | null = null;
+
+if (firebaseConfig.projectId) {
+    app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
+    db = getFirestore(app);
+    auth = getAuth(app);
+    storage = getStorage(app);
+
+    if (typeof window !== 'undefined') {
+        isSupported().then(supported => {
+            if (supported) {
+                messaging = getMessaging(app);
+            }
+        });
+    }
+} else {
+    console.warn("Firebase config is incomplete. Firebase features will be disabled.");
+}
 
 
 export async function getFcmToken(): Promise<string | null> {
@@ -27,14 +45,10 @@ export async function getFcmToken(): Promise<string | null> {
         return null;
     }
     
-    const isMessagingSupported = await isSupported();
-    if (!isMessagingSupported) {
+    if (!messaging) {
         console.warn("Firebase Messaging is not supported in this browser.");
         return null;
     }
-
-    const { getMessaging, getToken } = await import("firebase/messaging");
-    const messaging = getMessaging(app);
 
     try {
         const permission = await Notification.requestPermission();

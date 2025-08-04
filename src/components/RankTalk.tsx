@@ -163,6 +163,11 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string
     await deleteDoc(doc(db, "rankTalk", rank.id, "messages", messageId));
   };
 
+  const handleFormSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    handleSendMessage();
+  };
+
   return (
     <div className="h-[70vh] flex flex-col">
       <div className="flex items-center gap-4 mb-4">
@@ -198,10 +203,7 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string
         )}
         
             <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                handleSendMessage();
-              }}
+              onSubmit={handleFormSubmit}
               className="flex items-center gap-2"
             >
                 <Popover>

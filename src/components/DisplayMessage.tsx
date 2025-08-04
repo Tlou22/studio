@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 
 "use client";
 
@@ -278,3 +279,6 @@ export default DisplayMessage;
 =======
     
 >>>>>>> a0b875b (ReferenceError: AlertDialogTrigger is not defined)
+=======
+DELETE
+>>>>>>> a98c1e0 (DisplayMessage rename it to VisualMessenger)

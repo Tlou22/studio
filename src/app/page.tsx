@@ -4,7 +4,11 @@
 import Link from 'next/link';
 import Header from "@/components/Header";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+<<<<<<< HEAD
 import { Mic, Calculator, MessageSquare, Search, Route, Gamepad2, Bot } from "lucide-react";
+=======
+import { Mic, Calculator, Projector, Search, Route, Gamepad2, Bot, MessageCircle } from "lucide-react";
+>>>>>>> a98c1e0 (DisplayMessage rename it to VisualMessenger)
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 
@@ -26,10 +30,10 @@ export default function Home() {
         color: 'green'
       },
       {
-        href: "/message",
-        title: "Display Message",
+        href: "/messenger",
+        title: "Visual Messenger",
         description: "Show large text messages to drivers",
-        icon: <MessageSquare className="w-8 h-8 text-primary" />,
+        icon: <Projector className="w-8 h-8 text-primary" />,
         color: 'purple'
       },
       {

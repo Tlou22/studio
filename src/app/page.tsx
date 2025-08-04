@@ -4,11 +4,7 @@
 import Link from 'next/link';
 import Header from "@/components/Header";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-<<<<<<< HEAD
-import { Mic, Calculator, MessageSquare, Search, Route, Gamepad2, Bot } from "lucide-react";
-=======
-import { Mic, Calculator, Projector, Search, Route, Gamepad2, Bot, MessageCircle } from "lucide-react";
->>>>>>> a98c1e0 (DisplayMessage rename it to VisualMessenger)
+import { Mic, Calculator, Projector, Search, Route, Gamepad2, Bot } from "lucide-react";
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 

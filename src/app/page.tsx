@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import Header from "@/components/Header";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Mic, Calculator, Projector, Search, Route, Gamepad2, Bot, Users } from "lucide-react";
+import { Mic, Calculator, Projector, Search, Route, Gamepad2, Bot } from "lucide-react";
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 
@@ -59,13 +59,6 @@ export default function Home() {
         description: "Ask questions about ranks, routes, or how the app works.",
         icon: <Bot className="w-8 h-8 text-accent-green" />,
         color: 'green'
-      },
-      {
-        href: "/rank-talk",
-        title: "Rank Talk",
-        description: "Chat with other commuters in real-time.",
-        icon: <Users className="w-8 h-8 text-primary" />,
-        color: 'purple'
       }
     ];
 

@@ -44,7 +44,7 @@ const commonPhrases = [
     "How much is it?",
 ];
 
-const commonEmojis = ["👍", "👎", "✅", "❌", "👋", "🙏", "📍", "🗺️", "🚕", "💰", "💳", "🛑", "➡️", "⬅️", "❓", "⏰"];
+const commonEmojis = ["👍", "👎", "✅", "❌", "👋", "🙏", "📍", "🗺️", "🚕", "💰", "🛑", "➡️", "⬅️", "❓", "⏰"];
 
 // A small wrapper to use Suspense for the DisplayMessage component
 function DisplayMessageWrapper() {

@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Send, MessageSquare, Edit, Trash2, Pin, PinOff, PlusCircle, Check, X, GripVertical } from 'lucide-react';
+import { Send, MessageSquare, Edit, Trash2, Pin, PinOff, PlusCircle, Check, X } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import * as idb from '@/lib/idb';

@@ -13,9 +13,38 @@ import {
   ThumbsUp, Hand, Car, Clock, Star, MapPin, AlertTriangle, Coffee, Info, MessageCircle as MessageCircleIcon
 } from "lucide-react";
 import * as idb from '@/lib/idb';
+<<<<<<< HEAD
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import EmojiPicker, { Emoji, EmojiStyle } from 'emoji-picker-react';
+=======
+
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+
+import { Textarea } from './ui/textarea';
+import { Label } from './ui/label';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import EmojiPicker, { Theme as EmojiTheme } from 'emoji-picker-react';
+>>>>>>> a0b875b (ReferenceError: AlertDialogTrigger is not defined)
 import { useSettings } from '@/context/SettingsContext';
 
 const commonPhrases = [
@@ -244,4 +273,8 @@ const DisplayMessage = () => {
     );
 };
 
+<<<<<<< HEAD
 export default DisplayMessage;
+=======
+    
+>>>>>>> a0b875b (ReferenceError: AlertDialogTrigger is not defined)

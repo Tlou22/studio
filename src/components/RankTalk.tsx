@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { db } from '@/lib/firebase';
 import {
     collection, query, onSnapshot, orderBy, addDoc, serverTimestamp,
@@ -134,8 +134,7 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string
     return () => unsubscribe();
   }, [rank.id]);
 
-  const handleSendMessage = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSendMessage = useCallback(async () => {
     if (!newMessage.trim() || !db) return;
 
     if (editingMessage) {
@@ -153,12 +152,11 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string
         });
     }
     setNewMessage("");
-  };
+  }, [newMessage, editingMessage, rank.id, identity]);
   
   const startEdit = (message: Message) => {
       setEditingMessage({ id: message.id, text: message.text });
       setNewMessage(message.text);
-      // Focus the input field when editing
       document.getElementById('message-input')?.focus();
   };
   
@@ -166,6 +164,12 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string
     if (!db) return;
     await deleteDoc(doc(db, "rankTalk", rank.id, "messages", messageId));
   };
+  
+  const handleFormSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    handleSendMessage();
+  };
+
 
   return (
     <div className="h-[70vh] flex flex-col">
@@ -201,7 +205,7 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string
             </div>
         )}
         
-        <form onSubmit={handleSendMessage} className="flex items-center gap-2">
+        <form onSubmit={handleFormSubmit} className="flex items-center gap-2">
             <Popover>
                 <PopoverTrigger asChild>
                     <Button type="button" variant="ghost" size="icon"><Smile /></Button>

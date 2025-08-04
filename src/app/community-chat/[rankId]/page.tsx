@@ -1,0 +1,62 @@
+'use client';
+
+import { Suspense } from 'react';
+import Link from 'next/link';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import Header from "@/components/Header";
+import { Button } from '@/components/ui/button';
+import { ArrowLeft, MessagesSquare } from "lucide-react";
+import RankTalk from '@/components/RankTalk';
+
+// A simple function to convert a slug back to a readable title
+function rankIdToTitle(slug: string) {  
+  return slug
+    .split('-')
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
+function RankTalkPageInner({ rankId }: { rankId: string }) {
+  const rankName = rankIdToTitle(decodeURIComponent(rankId));
+
+  return (
+    <div className="min-h-screen bg-background text-foreground flex flex-col">
+      <Header />
+      <main className="flex-grow p-4 md:p-8 flex flex-col">
+        <div className="max-w-3xl mx-auto w-full flex-grow flex flex-col">
+          <div className="mb-4">
+             <Button asChild variant="ghost" className="-ml-4">
+                <Link href="/community-chat">
+                    <ArrowLeft className="w-4 h-4 mr-2" />
+                    Back to Rank List
+                </Link>
+            </Button>
+          </div>
+          <Card className="flex-grow flex flex-col">
+            <CardHeader>
+                <CardTitle className="text-primary flex items-center">
+                    <MessagesSquare className="w-6 h-6 mr-2" />
+                    {rankName}
+                </CardTitle>
+                <CardDescription>
+                    Live chat for the {rankName}. Share updates, ask questions, or just say hi.
+                </CardDescription>
+            </CardHeader>
+            <CardContent className="flex-grow flex flex-col h-full overflow-hidden">
+                <RankTalk rankId={decodeURIComponent(rankId)} />
+            </CardContent>
+          </Card>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+export default function RankTalkPage({ params }: { params: { rankId: string } }) {
+  // Use Suspense to handle the case where params might not be immediately available.
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <RankTalkPageInner rankId={params.rankId} />
+    </Suspense>
+  )
+}

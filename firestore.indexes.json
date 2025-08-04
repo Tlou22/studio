@@ -1,5 +1,19 @@
-
 {
-  "indexes": [],
+  "indexes": [
+    {
+      "collectionGroup": "rank_chat_messages",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "rankId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        }
+      ]
+    }
+  ],
   "fieldOverrides": []
 }

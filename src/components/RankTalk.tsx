@@ -1,0 +1,183 @@
+'use client';
+
+import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
+import { db } from '@/lib/firebase';
+import { collection, query, where, orderBy, onSnapshot, addDoc, serverTimestamp, doc, updateDoc, deleteDoc, runTransaction } from 'firebase/firestore';
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
+import { Loader2, Send, ThumbsUp, ThumbsDown, Trash2, Edit, X, Save } from 'lucide-react';
+import { ScrollArea } from './ui/scroll-area';
+import { AnimatePresence, motion } from 'framer-motion';
+import { cn } from '@/lib/utils';
+import { Alert, AlertDescription, AlertTitle } from './ui/alert';
+
+interface Message {
+  id: string;
+  text: string;
+  createdAt: any;
+  rankId: string;
+  likes: number;
+  dislikes: number;
+}
+
+const formatTimestamp = (timestamp: any) => {
+    if (!timestamp) return 'Just now';
+    return new Date(timestamp.seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+};
+
+const RankTalk = ({ rankId }: { rankId: string }) => {
+    const [messages, setMessages] = useState<Message[]>([]);
+    const [newMessage, setNewMessage] = useState('');
+    const [isLoading, setIsLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+    const [isSending, setIsSending] = useState(false);
+    const { toast } = useToast();
+    const scrollAreaRef = useRef<HTMLDivElement>(null);
+    
+    const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+    const [editingText, setEditingText] = useState('');
+
+    useEffect(() => {
+        if (!db || !rankId) {
+            setError("The chat could not be loaded. Invalid rank specified.");
+            setIsLoading(false);
+            return;
+        }
+
+        const q = query(
+            collection(db, "rank_chat_messages"), 
+            where("rankId", "==", rankId), 
+            orderBy("createdAt", "asc")
+        );
+
+        const unsubscribe = onSnapshot(q, (querySnapshot) => {
+            const msgs: Message[] = [];
+            querySnapshot.forEach((doc) => {
+                msgs.push({ id: doc.id, ...doc.data() } as Message);
+            });
+            setMessages(msgs);
+            setIsLoading(false);
+        }, (err) => {
+            console.error("Error fetching messages: ", err);
+            setError("Could not load messages. Please ensure you have permission to view this content.");
+            setIsLoading(false);
+        });
+
+        return () => unsubscribe();
+    }, [rankId]);
+
+    const handleSendMessage = async () => {
+        if (newMessage.trim() === '' || !db) return;
+        setIsSending(true);
+        try {
+            await addDoc(collection(db, "rank_chat_messages"), {
+                text: newMessage,
+                rankId: rankId,
+                createdAt: serverTimestamp(),
+                likes: 0,
+                dislikes: 0,
+            });
+            setNewMessage('');
+        } catch (err) {
+            console.error("Error sending message: ", err);
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not send message.' });
+        } finally {
+            setIsSending(false);
+        }
+    };
+    
+    const handleVote = async (messageId: string, voteType: 'likes' | 'dislikes') => {
+        if (!db) return;
+        const messageRef = doc(db, "rank_chat_messages", messageId);
+        try {
+            await runTransaction(db, async (transaction) => {
+                const sfDoc = await transaction.get(messageRef);
+                if (!sfDoc.exists()) {
+                    throw "Document does not exist!";
+                }
+                const newCount = (sfDoc.data()[voteType] || 0) + 1;
+                transaction.update(messageRef, { [voteType]: newCount });
+            });
+        } catch (error) {
+            console.error("Transaction failed: ", error);
+            toast({ variant: "destructive", title: "Vote failed" });
+        }
+    };
+
+    const handleDelete = async (messageId: string) => {
+        if (!db) return;
+        await deleteDoc(doc(db, "rank_chat_messages", messageId));
+    }
+    
+    const handleEdit = async (messageId: string) => {
+        if (!db || !editingText.trim()) return;
+        const messageRef = doc(db, "rank_chat_messages", messageId);
+        await updateDoc(messageRef, { text: editingText });
+        setEditingMessageId(null);
+        setEditingText('');
+    }
+
+    if (isLoading) {
+        return <div className="flex justify-center items-center h-full"><Loader2 className="h-6 w-6 animate-spin" /></div>;
+    }
+
+    if (error) {
+        return <Alert variant="destructive"><AlertTitle>Error</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>;
+    }
+    
+    return (
+        <div className="flex flex-col h-full">
+            <ScrollArea className="flex-grow pr-4 -mr-4">
+                <div className="space-y-4">
+                <AnimatePresence>
+                    {messages.length > 0 ? messages.map(msg => (
+                    <motion.div
+                        key={msg.id}
+                        layout
+                        initial={{ opacity: 0, y: 20, scale: 0.95 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.15 } }}
+                        transition={{ type: 'spring', stiffness: 200, damping: 25 }}
+                        className="flex flex-col rounded-lg bg-card p-3 shadow-sm"
+                    >
+                        {editingMessageId === msg.id ? (
+                            <div className="flex items-center gap-2">
+                                <Input value={editingText} onChange={(e) => setEditingText(e.target.value)} className="h-9"/>
+                                <Button size="icon" variant="ghost" className="h-9 w-9 text-green-500" onClick={() => handleEdit(msg.id)}><Save className="h-4 w-4"/></Button>
+                                <Button size="icon" variant="ghost" className="h-9 w-9 text-destructive" onClick={() => setEditingMessageId(null)}><X className="h-4 w-4"/></Button>
+                            </div>
+                        ) : (
+                        <>
+                        <p className="text-sm text-foreground break-words">{msg.text}</p>
+                        <div className="flex justify-between items-center mt-2">
+                            <span className="text-xs text-muted-foreground">{formatTimestamp(msg.createdAt)}</span>
+                            <div className="flex items-center gap-1">
+                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleVote(msg.id, 'likes')}><ThumbsUp className="h-4 w-4" /><span className="text-xs ml-1">{msg.likes || 0}</span></Button>
+                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleVote(msg.id, 'dislikes')}><ThumbsDown className="h-4 w-4" /><span className="text-xs ml-1">{msg.dislikes || 0}</span></Button>
+                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setEditingMessageId(msg.id); setEditingText(msg.text); }}><Edit className="h-4 w-4"/></Button>
+                                <Button variant="ghost" size="icon" className="h-7 w-7 hover:text-destructive" onClick={() => handleDelete(msg.id)}><Trash2 className="h-4 w-4"/></Button>
+                            </div>
+                        </div>
+                        </>
+                        )}
+                    </motion.div>
+                    )) : <p className="text-center text-sm text-muted-foreground py-8">No messages yet. Be the first to start the conversation!</p>}
+                </AnimatePresence>
+                </div>
+            </ScrollArea>
+            <div className="mt-4 flex items-center gap-2">
+                <Input
+                    placeholder="Type your message..."
+                    value={newMessage}
+                    onChange={(e) => setNewMessage(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
+                    disabled={isSending}
+                />
+                <Button onClick={handleSendMessage} disabled={isSending || newMessage.trim() === ''}>
+                    {isSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                </Button>
+            </div>
+        </div>
+    );
+};

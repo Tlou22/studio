@@ -3,12 +3,12 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, query, onSnapshot, addDoc, serverTimestamp, orderBy, doc, deleteDoc, updateDoc, Timestamp } from 'firebase/firestore';
+import { collection, query, onSnapshot, addDoc, serverTimestamp, orderBy, doc, deleteDoc, updateDoc, Timestamp, runTransaction } from 'firebase/firestore';
 import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Send, Loader2, User, RefreshCw, Pencil, Trash2, Check, X, Smile } from 'lucide-react';
+import { Send, Loader2, User, RefreshCw, Pencil, Trash2, Check, X, Smile, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { cn, getDistance } from '@/lib/utils';
@@ -37,6 +37,9 @@ interface Message {
   user: UserIdentity;
   createdAt: Date | null;
   rankId: string;
+  likes: number;
+  dislikes: number;
+  votedBy: string[];
 }
 
 interface UserIdentity {
@@ -150,6 +153,9 @@ const CommunityChat = () => {
             user: data.user,
             createdAt,
             rankId: data.rankId,
+            likes: data.likes || 0,
+            dislikes: data.dislikes || 0,
+            votedBy: data.votedBy || [],
           };
         });
         setMessages(newMessages);
@@ -178,7 +184,10 @@ const CommunityChat = () => {
             text: newMessage.trim(),
             user: identity,
             createdAt: serverTimestamp(),
-            rankId: rankId
+            rankId: rankId,
+            likes: 0,
+            dislikes: 0,
+            votedBy: [],
         });
         setNewMessage('');
     } catch (error) {
@@ -215,6 +224,41 @@ const CommunityChat = () => {
     }
   };
 
+  const handleVote = async (messageId: string, voteType: 'like' | 'dislike') => {
+    if (!identity || !db) return;
+    const messageRef = doc(db, 'communityChat', messageId);
+
+    try {
+      await runTransaction(db, async (transaction) => {
+        const messageDoc = await transaction.get(messageRef);
+        if (!messageDoc.exists()) {
+          throw new Error("Message does not exist!");
+        }
+
+        const data = messageDoc.data();
+        const votedBy: string[] = data.votedBy || [];
+
+        if (votedBy.includes(identity.id)) {
+          toast({ variant: "destructive", title: "Already Voted", description: "You can only vote once per message." });
+          return;
+        }
+
+        const newLikes = (data.likes || 0) + (voteType === 'like' ? 1 : 0);
+        const newDislikes = (data.dislikes || 0) + (voteType === 'dislike' ? 1 : 0);
+        const newVotedBy = [...votedBy, identity.id];
+
+        transaction.update(messageRef, {
+          likes: newLikes,
+          dislikes: newDislikes,
+          votedBy: newVotedBy
+        });
+      });
+    } catch (error) {
+      console.error("Error processing vote:", error);
+      toast({ variant: "destructive", title: "Vote Failed", description: "Your vote could not be recorded." });
+    }
+  };
+
 
   if (isLoading) {
     return <div className="flex justify-center items-center h-64"><Loader2 className="h-8 w-8 animate-spin" /></div>;
@@ -235,77 +279,90 @@ const CommunityChat = () => {
     <div className="flex flex-col h-[60vh]">
         <div ref={scrollAreaRef} className="flex-grow space-y-4 overflow-y-auto p-4 border rounded-lg bg-muted/50">
             <AnimatePresence>
-                {messages.map(msg => (
-                    <motion.div 
-                        key={msg.id}
-                        layout
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, x: -10 }}
-                        className={cn(
-                            "flex items-end gap-2",
-                            msg.user.id === identity.id ? "justify-end" : "justify-start"
-                        )}
-                    >
-                        {msg.user.id !== identity.id && (
-                            <Avatar className="h-8 w-8">
-                                <AvatarFallback style={{ backgroundColor: msg.user.color }}>
-                                    {msg.user.name.charAt(0)}
-                                </AvatarFallback>
-                            </Avatar>
-                        )}
-                        <div className="group flex flex-col max-w-[80%]">
-                           <div className="flex items-center gap-2" style={{ flexDirection: msg.user.id === identity.id ? 'row-reverse' : 'row' }}>
-                                <div className={cn("rounded-lg px-3 py-2 text-sm relative", msg.user.id === identity.id ? "bg-primary text-primary-foreground" : "bg-card")}>
-                                     {editingMessage?.id === msg.id ? (
-                                        <div className="flex items-center gap-1">
-                                            <Input 
-                                                value={editText} 
-                                                onChange={(e) => setEditText(e.target.value)} 
-                                                className="h-8 bg-background/80 text-foreground"
-                                            />
-                                            <Button size="icon" variant="ghost" className="h-7 w-7 text-green-500" onClick={handleUpdateMessage}><Check className="h-4 w-4"/></Button>
-                                            <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive" onClick={() => setEditingMessage(null)}><X className="h-4 w-4"/></Button>
-                                        </div>
-                                     ) : (
-                                        <p className="whitespace-pre-wrap">{msg.text}</p>
-                                     )}
+                {messages.map(msg => {
+                    const hasVoted = msg.votedBy?.includes(identity.id);
+                    return (
+                        <motion.div 
+                            key={msg.id}
+                            layout
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, x: -10 }}
+                            className={cn(
+                                "flex items-end gap-2",
+                                msg.user.id === identity.id ? "justify-end" : "justify-start"
+                            )}
+                        >
+                            {msg.user.id !== identity.id && (
+                                <Avatar className="h-8 w-8">
+                                    <AvatarFallback style={{ backgroundColor: msg.user.color }}>
+                                        {msg.user.name.charAt(0)}
+                                    </AvatarFallback>
+                                </Avatar>
+                            )}
+                            <div className="group flex flex-col max-w-[80%]">
+                               <div className="flex items-center gap-2" style={{ flexDirection: msg.user.id === identity.id ? 'row-reverse' : 'row' }}>
+                                    <div className={cn("rounded-lg px-3 py-2 text-sm relative", msg.user.id === identity.id ? "bg-primary text-primary-foreground" : "bg-card")}>
+                                         {editingMessage?.id === msg.id ? (
+                                            <div className="flex items-center gap-1">
+                                                <Input 
+                                                    value={editText} 
+                                                    onChange={(e) => setEditText(e.target.value)} 
+                                                    className="h-8 bg-background/80 text-foreground"
+                                                />
+                                                <Button size="icon" variant="ghost" className="h-7 w-7 text-green-500" onClick={handleUpdateMessage}><Check className="h-4 w-4"/></Button>
+                                                <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive" onClick={() => setEditingMessage(null)}><X className="h-4 w-4"/></Button>
+                                            </div>
+                                         ) : (
+                                            <p className="whitespace-pre-wrap">{msg.text}</p>
+                                         )}
+                                    </div>
+                                    {canEditOrDelete(msg) && editingMessage?.id !== msg.id && (
+                                         <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                                <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                    <MoreHorizontal className="h-4 w-4" />
+                                                </Button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent>
+                                                <DropdownMenuItem onClick={() => { setEditingMessage(msg); setEditText(msg.text); }}>
+                                                    <Pencil className="mr-2 h-4 w-4" /> Edit
+                                                </DropdownMenuItem>
+                                                <DropdownMenuItem onClick={() => handleDeleteMessage(msg.id)} className="text-destructive">
+                                                    <Trash2 className="mr-2 h-4 w-4" /> Delete
+                                                </DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    )}
+                               </div>
+                                <div className={cn("text-xs text-muted-foreground mt-1 px-1", msg.user.id === identity.id ? "text-right" : "text-left")}>
+                                   <span style={{ color: msg.user.id === identity.id ? undefined : msg.user.color, fontWeight: '500' }}>
+                                     {msg.user.id === identity.id ? "You" : msg.user.name}
+                                   </span>
+                                   {' · '}
+                                   {msg.createdAt ? formatDistanceToNow(msg.createdAt, { addSuffix: true }) : 'just now'}
                                 </div>
-                                {canEditOrDelete(msg) && editingMessage?.id !== msg.id && (
-                                     <DropdownMenu>
-                                        <DropdownMenuTrigger asChild>
-                                            <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                <MoreHorizontal className="h-4 w-4" />
-                                            </Button>
-                                        </DropdownMenuTrigger>
-                                        <DropdownMenuContent>
-                                            <DropdownMenuItem onClick={() => { setEditingMessage(msg); setEditText(msg.text); }}>
-                                                <Pencil className="mr-2 h-4 w-4" /> Edit
-                                            </DropdownMenuItem>
-                                            <DropdownMenuItem onClick={() => handleDeleteMessage(msg.id)} className="text-destructive">
-                                                <Trash2 className="mr-2 h-4 w-4" /> Delete
-                                            </DropdownMenuItem>
-                                        </DropdownMenuContent>
-                                    </DropdownMenu>
-                                )}
-                           </div>
-                            <span className={cn("text-xs text-muted-foreground mt-1 px-1", msg.user.id === identity.id ? "text-right" : "text-left")}>
-                               <span style={{ color: msg.user.id === identity.id ? undefined : msg.user.color, fontWeight: '500' }}>
-                                 {msg.user.id === identity.id ? "You" : msg.user.name}
-                               </span>
-                               {' · '}
-                               {msg.createdAt ? formatDistanceToNow(msg.createdAt, { addSuffix: true }) : 'just now'}
-                            </span>
-                        </div>
-                        {msg.user.id === identity.id && (
-                            <Avatar className="h-8 w-8">
-                                <AvatarFallback style={{ backgroundColor: identity.color }}>
-                                    {identity.name.charAt(0)}
-                                </AvatarFallback>
-                            </Avatar>
-                        )}
-                    </motion.div>
-                ))}
+                                <div className={cn("flex items-center gap-2 mt-1", msg.user.id === identity.id ? 'justify-end' : 'justify-start')}>
+                                  <Button size="xs" variant="ghost" className="h-6 px-1.5" disabled={hasVoted} onClick={() => handleVote(msg.id, 'like')}>
+                                    <ThumbsUp className={cn("h-4 w-4", msg.likes > 0 ? 'text-green-500' : 'text-muted-foreground')} />
+                                    <span className="text-xs ml-1">{msg.likes > 0 && msg.likes}</span>
+                                  </Button>
+                                  <Button size="xs" variant="ghost" className="h-6 px-1.5" disabled={hasVoted} onClick={() => handleVote(msg.id, 'dislike')}>
+                                    <ThumbsDown className={cn("h-4 w-4", msg.dislikes > 0 ? 'text-red-500' : 'text-muted-foreground')} />
+                                     <span className="text-xs ml-1">{msg.dislikes > 0 && msg.dislikes}</span>
+                                  </Button>
+                                </div>
+                            </div>
+                            {msg.user.id === identity.id && (
+                                <Avatar className="h-8 w-8">
+                                    <AvatarFallback style={{ backgroundColor: identity.color }}>
+                                        {identity.name.charAt(0)}
+                                    </AvatarFallback>
+                                </Avatar>
+                            )}
+                        </motion.div>
+                    )
+                })}
             </AnimatePresence>
         </div>
         <form onSubmit={handleSendMessage} className="flex items-center gap-2 pt-4">
@@ -337,3 +394,5 @@ const CommunityChat = () => {
 };
 
 export default CommunityChat;
+
+    

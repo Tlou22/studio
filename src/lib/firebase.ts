@@ -1,9 +1,10 @@
 
+
 'use client';
 
 import { type FirebaseOptions, initializeApp, getApps, getApp, FirebaseApp } from "firebase/app";
 import { getFirestore, Firestore } from "firebase/firestore";
-import { isSupported, getMessaging, Messaging } from "firebase/messaging";
+import { isSupported, getMessaging, Messaging, getToken } from "firebase/messaging";
 import { getAuth, Auth } from "firebase/auth";
 import { getStorage, FirebaseStorage } from "firebase/storage";
 
@@ -17,9 +18,9 @@ export const firebaseConfig: FirebaseOptions = {
 };
 
 let app: FirebaseApp;
-let db: Firestore;
-let auth: Auth;
-let storage: FirebaseStorage;
+let db: Firestore | null = null;
+let auth: Auth | null = null;
+let storage: FirebaseStorage | null = null;
 let messaging: Messaging | null = null;
 
 if (firebaseConfig.projectId) {

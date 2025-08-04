@@ -10,7 +10,7 @@ import Header from "@/components/Header";
 import { ArrowLeft, Settings as SettingsIcon, Moon, Sun, Shield } from "lucide-react";
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
-import { version } from '../../../package.json';
+import pkg from '../../../package.json';
 
 export default function SettingsPage() {
   const { currency, setCurrency, currencySymbol, theme, toggleTheme } = useSettings();
@@ -138,7 +138,7 @@ export default function SettingsPage() {
             </CardContent>
             <CardFooter>
                 <p className="w-full text-center text-xs text-muted-foreground">
-                    App Version: {version}
+                    App Version: {pkg.version}
                 </p>
             </CardFooter>
           </Card>

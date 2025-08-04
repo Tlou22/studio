@@ -6,6 +6,10 @@
       "queryScope": "COLLECTION",
       "fields": [
         {
+          "fieldPath": "rankId",
+          "order": "ASCENDING"
+        },
+        {
           "fieldPath": "createdAt",
           "order": "ASCENDING"
         }

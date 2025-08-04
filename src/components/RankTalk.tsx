@@ -166,7 +166,17 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string
   };
 
   const handleFileUpload = async (file: File, type: 'image' | 'audio') => {
-    if (!db || !storage) return;
+    console.log('handleFileUpload triggered for type:', type);
+    console.log('File details:', { name: file.name, size: file.size, type: file.type });
+    if (!db) {
+        console.error('Firestore (db) is not available!');
+        return;
+    }
+    if (!storage) {
+        console.error('Firebase Storage is not available!');
+        toast({ variant: 'destructive', title: 'Upload Error', description: 'Storage service is not configured.' });
+        return;
+    }
 
     const sizeLimit = 5 * 1024 * 1024; // 5MB
     if (file.size > sizeLimit) {
@@ -178,8 +188,13 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string
     try {
       const storagePath = type === 'image' ? 'rankTalkImages' : 'rankTalkAudio';
       const fileRef = ref(storage, `${storagePath}/${rank.id}_${Date.now()}_${file.name}`);
+      
+      console.log('Attempting to upload to:', fileRef.fullPath);
       const snapshot = await uploadBytes(fileRef, file);
+      console.log('Upload successful, snapshot:', snapshot);
+
       const downloadURL = await getDownloadURL(snapshot.ref);
+      console.log('Got download URL:', downloadURL);
 
       const messagesRef = collection(db, "rankTalk", rank.id, "messages");
       const messageData: any = {
@@ -193,10 +208,11 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string
       if (type === 'audio') messageData.audioUrl = downloadURL;
       
       await addDoc(messagesRef, messageData);
+      console.log('Message document written to Firestore.');
 
     } catch (error) {
         console.error(`Error uploading ${type}:`, error);
-        toast({ variant: 'destructive', title: 'Upload Failed', description: `Could not upload the ${type}. Please try again.` });
+        toast({ variant: 'destructive', title: 'Upload Failed', description: `Could not upload the ${type}. See console for details.` });
     } finally {
         setIsUploading(false);
         if (fileInputRef.current) fileInputRef.current.value = "";
@@ -459,3 +475,5 @@ const RankTalk = () => {
 };
 
 export default RankTalk;
+
+    

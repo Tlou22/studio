@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import Header from "@/components/Header";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Mic, Calculator, Projector, Search, Route, Gamepad2, Bot } from "lucide-react";
+import { Mic, Calculator, Projector, Search, Route, Gamepad2, Bot, MessagesSquare } from "lucide-react";
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 
@@ -44,6 +44,13 @@ export default function Home() {
         title: "Route Planner",
         description: "Plan a multi-hop taxi journey using community data.",
         icon: <Route className="w-8 h-8 text-primary" />,
+        color: 'purple'
+      },
+      {
+        href: "/community-chat",
+        title: "Community Chat",
+        description: "Real-time, anonymous chat for taxi ranks.",
+        icon: <MessagesSquare className="w-8 h-8 text-primary" />,
         color: 'purple'
       },
        {

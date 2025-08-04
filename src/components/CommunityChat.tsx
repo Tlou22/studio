@@ -8,7 +8,7 @@ import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Send, Loader2, User, RefreshCw, Pencil, Trash2, Check, X, Smile, ThumbsDown, ThumbsUp, MessageSquareReply, CornerDownRight } from 'lucide-react';
+import { Send, Loader2, User, RefreshCw, Pencil, Trash2, Check, X, Smile, ThumbsDown, ThumbsUp, MessageSquareReply, CornerDownRight, MessagesSquare } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { cn, getDistance } from '@/lib/utils';
@@ -468,5 +468,7 @@ const CommunityChat = () => {
 };
 
 export default CommunityChat;
+
+    
 
     

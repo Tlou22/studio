@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import Header from "@/components/Header";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Mic, Calculator, MessageSquare, Search, Route, Gamepad2, Bot, MessageCircle } from "lucide-react";
+import { Mic, Calculator, MessageSquare, Search, Route, Gamepad2, Bot } from "lucide-react";
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 
@@ -52,13 +52,6 @@ export default function Home() {
         description: "Play classic games like Tic-Tac-Toe, Dots & Boxes, and more.",
         icon: <Gamepad2 className="w-8 h-8 text-accent-green" />,
         color: 'green'
-      },
-      {
-        href: "/rank-talk",
-        title: "Rank Talk",
-        description: "Live chat with commuters at your taxi rank.",
-        icon: <MessageCircle className="w-8 h-8 text-primary" />,
-        color: 'purple'
       },
       {
         href: "/community-bot",

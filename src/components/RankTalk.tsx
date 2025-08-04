@@ -59,7 +59,7 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
             });
             setMessages(msgs);
             setIsLoading(false);
-        }, (err) => {
+        }, (err: any) => {
             console.error("Error fetching messages: ", err);
             setError("Could not load messages. Please ensure you have permission to view this content.");
             setIsLoading(false);

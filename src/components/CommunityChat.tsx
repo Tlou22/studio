@@ -142,6 +142,8 @@ const CommunityChat = () => {
 
   useEffect(() => {
     if (!identity || !db || !rankId) return;
+    
+    setIsLoading(true);
 
     const q = query(
         collection(db, 'communityChat'), 
@@ -186,9 +188,11 @@ const CommunityChat = () => {
         });
 
         setMessages(enrichedMessages);
+        setIsLoading(false);
     }, (error) => {
         console.error("Error fetching messages:", error);
         toast({ variant: "destructive", title: "Could not load chat.", description: "Please try again later."});
+        setIsLoading(false);
     });
 
     return () => unsubscribe();
@@ -288,16 +292,11 @@ const CommunityChat = () => {
     }
   };
 
-  if (isLoading) {
-    return <div className="flex justify-center items-center h-64"><Loader2 className="h-8 w-8 animate-spin" /></div>;
-  }
-
   if (!identity) {
     return <IdentitySetup onIdentitySet={setIdentity} />;
   }
   
   const canEditOrDelete = (message: Message) => {
-    // A user can always edit or delete their own message.
     return message.user.id === identity.id;
   }
   
@@ -319,104 +318,117 @@ const CommunityChat = () => {
   return (
     <div className="flex flex-col h-[60vh]">
         <div ref={scrollAreaRef} className="flex-grow space-y-4 overflow-y-auto p-4 border rounded-lg bg-muted/50">
-            <AnimatePresence>
-                {messages.map(msg => {
-                    const hasVoted = msg.votedBy?.includes(identity.id);
-                    return (
-                        <motion.div 
-                            key={msg.id}
-                            layout
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, x: -10 }}
-                            className={cn(
-                                "flex items-end gap-2",
-                                msg.user.id === identity.id ? "justify-end" : "justify-start",
-                                msg.replyTo && (msg.user.id === identity.id ? "ml-8" : "ml-8")
-                            )}
-                        >
-                            {msg.user.id !== identity.id && (
-                                <Avatar className="h-8 w-8">
-                                    <AvatarFallback style={{ backgroundColor: msg.user.color }}>
-                                        {msg.user.name.charAt(0)}
-                                    </AvatarFallback>
-                                </Avatar>
-                            )}
-                            <div className="group flex flex-col max-w-[80%]">
-                               {msg.parentMessage && (
-                                   <div className="text-xs text-muted-foreground bg-black/10 dark:bg-white/10 px-2 py-1 rounded-t-md truncate flex items-center gap-1">
-                                       <CornerDownRight className="h-3 w-3 flex-shrink-0" />
-                                       <span className="font-semibold" style={{ color: msg.user.id === identity.id ? undefined : msg.user.color }}>{msg.parentMessage.user}</span>: {msg.parentMessage.text}
-                                   </div>
-                               )}
-                               <div className="flex items-center gap-2" style={{ flexDirection: msg.user.id === identity.id ? 'row-reverse' : 'row' }}>
-                                    <div className={cn("px-3 py-2 text-sm relative", msg.user.id === identity.id ? "bg-primary text-primary-foreground rounded-lg" : "bg-card rounded-lg", msg.parentMessage && "rounded-t-none")}>
-                                         {editingMessage?.id === msg.id ? (
-                                            <div className="flex items-center gap-1">
-                                                <Input 
-                                                    value={editText} 
-                                                    onChange={(e) => setEditText(e.target.value)} 
-                                                    className="h-8 bg-background/80 text-foreground"
-                                                />
-                                                <Button size="icon" variant="ghost" className="h-7 w-7 text-green-500" onClick={handleUpdateMessage}><Check className="h-4 w-4"/></Button>
-                                                <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive" onClick={() => setEditingMessage(null)}><X className="h-4 w-4"/></Button>
+            {isLoading ? (
+                <div className="flex justify-center items-center h-full">
+                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                </div>
+            ) : (
+                <AnimatePresence>
+                    {messages.length === 0 ? (
+                        <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground">
+                            <MessagesSquare className="h-10 w-10 mb-4" />
+                            <p className="text-lg font-medium">Be the first to chat!</p>
+                            <p>Send a message to start the conversation.</p>
+                        </div>
+                    ) : (
+                        messages.map(msg => {
+                            const hasVoted = msg.votedBy?.includes(identity.id);
+                            return (
+                                <motion.div 
+                                    key={msg.id}
+                                    layout
+                                    initial={{ opacity: 0, y: 10 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    exit={{ opacity: 0, x: -10 }}
+                                    className={cn(
+                                        "flex items-end gap-2",
+                                        msg.user.id === identity.id ? "justify-end" : "justify-start",
+                                    )}
+                                >
+                                    {msg.user.id !== identity.id && (
+                                        <Avatar className="h-8 w-8">
+                                            <AvatarFallback style={{ backgroundColor: msg.user.color }}>
+                                                {msg.user.name.charAt(0)}
+                                            </AvatarFallback>
+                                        </Avatar>
+                                    )}
+                                    <div className="group flex flex-col max-w-[80%]">
+                                    {msg.parentMessage && (
+                                        <div className={cn("text-xs text-muted-foreground bg-black/10 dark:bg-white/10 px-2 py-1 rounded-t-md truncate flex items-center gap-1", msg.user.id === identity.id ? "ml-auto" : "")}>
+                                            <CornerDownRight className="h-3 w-3 flex-shrink-0" />
+                                            <span>Replying to <span className="font-semibold">{msg.parentMessage.user}</span></span>
+                                        </div>
+                                    )}
+                                    <div className="flex items-center gap-2" style={{ flexDirection: msg.user.id === identity.id ? 'row-reverse' : 'row' }}>
+                                            <div className={cn("px-3 py-2 text-sm relative", msg.user.id === identity.id ? "bg-primary text-primary-foreground rounded-lg" : "bg-card rounded-lg", msg.parentMessage && "rounded-t-none")}>
+                                                {editingMessage?.id === msg.id ? (
+                                                    <div className="flex items-center gap-1">
+                                                        <Input 
+                                                            value={editText} 
+                                                            onChange={(e) => setEditText(e.target.value)} 
+                                                            className="h-8 bg-background/80 text-foreground"
+                                                        />
+                                                        <Button size="icon" variant="ghost" className="h-7 w-7 text-green-500" onClick={handleUpdateMessage}><Check className="h-4 w-4"/></Button>
+                                                        <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive" onClick={() => setEditingMessage(null)}><X className="h-4 w-4"/></Button>
+                                                    </div>
+                                                ) : (
+                                                    <p className="whitespace-pre-wrap">{msg.text}</p>
+                                                )}
                                             </div>
-                                         ) : (
-                                            <p className="whitespace-pre-wrap">{msg.text}</p>
-                                         )}
+                                            <div className="flex flex-col self-start opacity-0 group-hover:opacity-100 transition-opacity">
+                                                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setReplyingTo(msg)}>
+                                                    <MessageSquareReply className="h-4 w-4" />
+                                                </Button>
+                                                {canEditOrDelete(msg) && editingMessage?.id !== msg.id && (
+                                                    <DropdownMenu>
+                                                        <DropdownMenuTrigger asChild>
+                                                            <Button variant="ghost" size="icon" className="h-6 w-6">
+                                                                <MoreHorizontal className="h-4 w-4" />
+                                                            </Button>
+                                                        </DropdownMenuTrigger>
+                                                        <DropdownMenuContent>
+                                                            <DropdownMenuItem onClick={() => { setEditingMessage(msg); setEditText(msg.text); }}>
+                                                                <Pencil className="mr-2 h-4 w-4" /> Edit
+                                                            </DropdownMenuItem>
+                                                            <DropdownMenuItem onClick={() => handleDeleteMessage(msg.id)} className="text-destructive">
+                                                                <Trash2 className="mr-2 h-4 w-4" /> Delete
+                                                            </DropdownMenuItem>
+                                                        </DropdownMenuContent>
+                                                    </DropdownMenu>
+                                                )}
+                                            </div>
                                     </div>
-                                    <div className="flex flex-col self-start opacity-0 group-hover:opacity-100 transition-opacity">
-                                         <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setReplyingTo(msg)}>
-                                            <MessageSquareReply className="h-4 w-4" />
+                                        <div className={cn("text-xs text-muted-foreground mt-1 px-1", msg.user.id === identity.id ? "text-right" : "text-left")}>
+                                        <span style={{ color: msg.user.id === identity.id ? undefined : msg.user.color, fontWeight: '500' }}>
+                                            {msg.user.id === identity.id ? "You" : msg.user.name}
+                                        </span>
+                                        {' · '}
+                                        {msg.createdAt ? formatDistanceToNow(msg.createdAt, { addSuffix: true }) : 'just now'}
+                                        </div>
+                                        <div className={cn("flex items-center gap-2 mt-1", msg.user.id === identity.id ? 'justify-end' : 'justify-start')}>
+                                        <Button size="xs" variant="ghost" className="h-6 px-1.5" disabled={hasVoted} onClick={() => handleVote(msg.id, 'like')}>
+                                            <ThumbsUp className={cn("h-4 w-4", msg.likes > 0 ? 'text-green-500' : 'text-muted-foreground')} />
+                                            <span className="text-xs ml-1">{msg.likes > 0 && msg.likes}</span>
                                         </Button>
-                                        {canEditOrDelete(msg) && editingMessage?.id !== msg.id && (
-                                             <DropdownMenu>
-                                                <DropdownMenuTrigger asChild>
-                                                    <Button variant="ghost" size="icon" className="h-6 w-6">
-                                                        <MoreHorizontal className="h-4 w-4" />
-                                                    </Button>
-                                                </DropdownMenuTrigger>
-                                                <DropdownMenuContent>
-                                                    <DropdownMenuItem onClick={() => { setEditingMessage(msg); setEditText(msg.text); }}>
-                                                        <Pencil className="mr-2 h-4 w-4" /> Edit
-                                                    </DropdownMenuItem>
-                                                    <DropdownMenuItem onClick={() => handleDeleteMessage(msg.id)} className="text-destructive">
-                                                        <Trash2 className="mr-2 h-4 w-4" /> Delete
-                                                    </DropdownMenuItem>
-                                                </DropdownMenuContent>
-                                            </DropdownMenu>
-                                        )}
+                                        <Button size="xs" variant="ghost" className="h-6 px-1.5" disabled={hasVoted} onClick={() => handleVote(msg.id, 'dislike')}>
+                                            <ThumbsDown className={cn("h-4 w-4", msg.dislikes > 0 ? 'text-red-500' : 'text-muted-foreground')} />
+                                            <span className="text-xs ml-1">{msg.dislikes > 0 && msg.dislikes}</span>
+                                        </Button>
+                                        </div>
                                     </div>
-                               </div>
-                                <div className={cn("text-xs text-muted-foreground mt-1 px-1", msg.user.id === identity.id ? "text-right" : "text-left")}>
-                                   <span style={{ color: msg.user.id === identity.id ? undefined : msg.user.color, fontWeight: '500' }}>
-                                     {msg.user.id === identity.id ? "You" : msg.user.name}
-                                   </span>
-                                   {' · '}
-                                   {msg.createdAt ? formatDistanceToNow(msg.createdAt, { addSuffix: true }) : 'just now'}
-                                </div>
-                                <div className={cn("flex items-center gap-2 mt-1", msg.user.id === identity.id ? 'justify-end' : 'justify-start')}>
-                                  <Button size="xs" variant="ghost" className="h-6 px-1.5" disabled={hasVoted} onClick={() => handleVote(msg.id, 'like')}>
-                                    <ThumbsUp className={cn("h-4 w-4", msg.likes > 0 ? 'text-green-500' : 'text-muted-foreground')} />
-                                    <span className="text-xs ml-1">{msg.likes > 0 && msg.likes}</span>
-                                  </Button>
-                                  <Button size="xs" variant="ghost" className="h-6 px-1.5" disabled={hasVoted} onClick={() => handleVote(msg.id, 'dislike')}>
-                                    <ThumbsDown className={cn("h-4 w-4", msg.dislikes > 0 ? 'text-red-500' : 'text-muted-foreground')} />
-                                     <span className="text-xs ml-1">{msg.dislikes > 0 && msg.dislikes}</span>
-                                  </Button>
-                                </div>
-                            </div>
-                            {msg.user.id === identity.id && (
-                                <Avatar className="h-8 w-8">
-                                    <AvatarFallback style={{ backgroundColor: identity.color }}>
-                                        {identity.name.charAt(0)}
-                                    </AvatarFallback>
-                                </Avatar>
-                            )}
-                        </motion.div>
-                    )
-                })}
-            </AnimatePresence>
+                                    {msg.user.id === identity.id && (
+                                        <Avatar className="h-8 w-8">
+                                            <AvatarFallback style={{ backgroundColor: identity.color }}>
+                                                {identity.name.charAt(0)}
+                                            </AvatarFallback>
+                                        </Avatar>
+                                    )}
+                                </motion.div>
+                            )
+                        })
+                    )}
+                </AnimatePresence>
+            )}
         </div>
         <div className="pt-4">
             <AnimatePresence>
@@ -456,3 +468,5 @@ const CommunityChat = () => {
 };
 
 export default CommunityChat;
+
+    

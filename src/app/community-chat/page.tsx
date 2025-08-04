@@ -13,6 +13,7 @@ import { db } from '@/lib/firebase';
 import { collection, query, getDocs } from 'firebase/firestore';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Alert, AlertDescription, AlertTitle as UIAlertTitle } from '@/components/ui/alert';
 
 interface Rank {
     id: string;
@@ -23,10 +24,15 @@ const CommunityChatLobby = () => {
     const [ranks, setRanks] = useState<Rank[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
+    const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
         const fetchRanks = async () => {
-            if (!db) return;
+            if (!db) {
+                setError("This feature is unavailable. Please configure Firebase.");
+                setIsLoading(false);
+                return;
+            }
             setIsLoading(true);
             try {
                 const q = query(collection(db, "communityFares"));
@@ -35,13 +41,14 @@ const CommunityChatLobby = () => {
                 querySnapshot.forEach((doc) => {
                     const data = doc.data();
                     const rankName = (data.notes || data.from || 'Unknown Rank').trim();
-                    if (!rankSet.has(rankName.toLowerCase())) {
+                    if (rankName && !rankSet.has(rankName.toLowerCase())) {
                        rankSet.set(rankName.toLowerCase(), { id: rankName, name: rankName });
                     }
                 });
                 setRanks(Array.from(rankSet.values()).sort((a, b) => a.name.localeCompare(b.name)));
             } catch (error) {
                 console.error("Error fetching ranks:", error);
+                setError("Could not load the list of ranks. The database may be configured to require sign-in to view this content.");
             } finally {
                 setIsLoading(false);
             }
@@ -67,6 +74,12 @@ const CommunityChatLobby = () => {
                     <CardDescription>Select a taxi rank to join the conversation.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
+                    {error && (
+                        <Alert variant="destructive">
+                            <UIAlertTitle>Error</UIAlertTitle>
+                            <AlertDescription>{error}</AlertDescription>
+                        </Alert>
+                    )}
                     <div className="relative">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                         <Input 
@@ -84,10 +97,12 @@ const CommunityChatLobby = () => {
                         ) : (
                             <div className="p-2 space-y-1">
                                 {filteredRanks.length > 0 ? filteredRanks.map(rank => (
-                                    <Link key={rank.id} href={`/community-chat?rankId=${encodeURIComponent(rank.id)}`}>
-                                        <Button variant="ghost" className="w-full justify-start h-auto py-3">
-                                            {rank.name}
-                                        </Button>
+                                    <Link key={rank.id} href={`/community-chat?rankId=${encodeURIComponent(rank.id)}`} legacyBehavior>
+                                        <a className="block">
+                                            <Button variant="ghost" className="w-full justify-start h-auto py-3">
+                                                {rank.name}
+                                            </Button>
+                                        </a>
                                     </Link>
                                 )) : (
                                     <p className="text-center text-muted-foreground p-8">No ranks found.</p>
@@ -144,3 +159,5 @@ export default function CommunityChatPage() {
       </div>
     )
 }
+
+    

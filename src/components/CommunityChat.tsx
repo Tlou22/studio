@@ -8,7 +8,7 @@ import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Send, Loader2, User, RefreshCw, Pencil, Trash2, Check, X, Smile, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { Send, Loader2, User, RefreshCw, Pencil, Trash2, Check, X, Smile, ThumbsDown, ThumbsUp, MessageSquareReply, CornerDownRight } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { cn, getDistance } from '@/lib/utils';
@@ -40,6 +40,11 @@ interface Message {
   likes: number;
   dislikes: number;
   votedBy: string[];
+  replyTo?: string | null;
+  parentMessage?: {
+      text: string;
+      user: string;
+  } | null;
 }
 
 interface UserIdentity {
@@ -120,6 +125,7 @@ const CommunityChat = () => {
   
   const [editingMessage, setEditingMessage] = useState<Message | null>(null);
   const [editText, setEditText] = useState("");
+  const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   
   const rankId = searchParams.get('rankId') || 'general'; // Default to a 'general' channel
   const scrollAreaRef = useRef<HTMLDivElement>(null);
@@ -144,21 +150,42 @@ const CommunityChat = () => {
     );
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
-        const newMessages: Message[] = snapshot.docs.map(doc => {
-          const data = doc.data();
-          const createdAt = data.createdAt instanceof Timestamp ? data.createdAt.toDate() : null;
-          return {
-            id: doc.id,
-            text: data.text,
-            user: data.user,
-            createdAt,
-            rankId: data.rankId,
-            likes: data.likes || 0,
-            dislikes: data.dislikes || 0,
-            votedBy: data.votedBy || [],
-          };
+        const messageMap = new Map<string, Message>();
+        const rawMessages: Message[] = [];
+
+        snapshot.forEach(doc => {
+            const data = doc.data();
+            const createdAt = data.createdAt instanceof Timestamp ? data.createdAt.toDate() : new Date();
+            const msg: Message = {
+                id: doc.id,
+                text: data.text,
+                user: data.user,
+                createdAt,
+                rankId: data.rankId,
+                likes: data.likes || 0,
+                dislikes: data.dislikes || 0,
+                votedBy: data.votedBy || [],
+                replyTo: data.replyTo || null,
+            };
+            messageMap.set(doc.id, msg);
+            rawMessages.push(msg);
         });
-        setMessages(newMessages);
+
+        // Enrich messages with parent info
+        const enrichedMessages = rawMessages.map(msg => {
+            if (msg.replyTo) {
+                const parent = messageMap.get(msg.replyTo);
+                if (parent) {
+                    msg.parentMessage = {
+                        text: parent.text,
+                        user: parent.user.name,
+                    };
+                }
+            }
+            return msg;
+        });
+
+        setMessages(enrichedMessages);
     }, (error) => {
         console.error("Error fetching messages:", error);
         toast({ variant: "destructive", title: "Could not load chat.", description: "Please try again later."});
@@ -188,8 +215,10 @@ const CommunityChat = () => {
             likes: 0,
             dislikes: 0,
             votedBy: [],
+            replyTo: replyingTo ? replyingTo.id : null,
         });
         setNewMessage('');
+        setReplyingTo(null);
     } catch (error) {
         console.error("Error sending message:", error);
         toast({ variant: "destructive", title: "Message failed to send." });
@@ -259,7 +288,6 @@ const CommunityChat = () => {
     }
   };
 
-
   if (isLoading) {
     return <div className="flex justify-center items-center h-64"><Loader2 className="h-8 w-8 animate-spin" /></div>;
   }
@@ -270,10 +298,25 @@ const CommunityChat = () => {
   
   const canEditOrDelete = (message: Message) => {
     if (message.user.id !== identity.id) return false;
-    // Allow actions within a 24-hour window
+    // Allow actions within a 5-minute window
     if (!message.createdAt) return true; // Optimistic for new messages
-    return (Date.now() - message.createdAt.getTime()) < 24 * 60 * 60 * 1000;
+    return (Date.now() - message.createdAt.getTime()) < 5 * 60 * 1000;
   }
+  
+  const ReplyPreview = ({ message }: { message: Message | null }) => {
+    if (!message) return null;
+    return (
+        <div className="p-2 text-sm bg-muted/70 border-l-4 border-primary rounded-r-md mb-2 flex justify-between items-center">
+            <div className="truncate">
+                Replying to <span className="font-semibold" style={{ color: message.user.color }}>{message.user.name}</span>: 
+                <span className="italic text-muted-foreground ml-2">"{message.text}"</span>
+            </div>
+            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setReplyingTo(null)}>
+                <X className="h-4 w-4" />
+            </Button>
+        </div>
+    );
+  };
 
   return (
     <div className="flex flex-col h-[60vh]">
@@ -290,7 +333,8 @@ const CommunityChat = () => {
                             exit={{ opacity: 0, x: -10 }}
                             className={cn(
                                 "flex items-end gap-2",
-                                msg.user.id === identity.id ? "justify-end" : "justify-start"
+                                msg.user.id === identity.id ? "justify-end" : "justify-start",
+                                msg.replyTo && (msg.user.id === identity.id ? "ml-8" : "ml-8")
                             )}
                         >
                             {msg.user.id !== identity.id && (
@@ -301,8 +345,14 @@ const CommunityChat = () => {
                                 </Avatar>
                             )}
                             <div className="group flex flex-col max-w-[80%]">
+                               {msg.parentMessage && (
+                                   <div className="text-xs text-muted-foreground bg-black/10 dark:bg-white/10 px-2 py-1 rounded-t-md truncate flex items-center gap-1">
+                                       <CornerDownRight className="h-3 w-3 flex-shrink-0" />
+                                       <span className="font-semibold" style={{ color: msg.user.id === identity.id ? undefined : msg.user.color }}>{msg.parentMessage.user}</span>: {msg.parentMessage.text}
+                                   </div>
+                               )}
                                <div className="flex items-center gap-2" style={{ flexDirection: msg.user.id === identity.id ? 'row-reverse' : 'row' }}>
-                                    <div className={cn("rounded-lg px-3 py-2 text-sm relative", msg.user.id === identity.id ? "bg-primary text-primary-foreground" : "bg-card")}>
+                                    <div className={cn("px-3 py-2 text-sm relative", msg.user.id === identity.id ? "bg-primary text-primary-foreground rounded-lg" : "bg-card rounded-lg", msg.parentMessage && "rounded-t-none")}>
                                          {editingMessage?.id === msg.id ? (
                                             <div className="flex items-center gap-1">
                                                 <Input 
@@ -317,23 +367,28 @@ const CommunityChat = () => {
                                             <p className="whitespace-pre-wrap">{msg.text}</p>
                                          )}
                                     </div>
-                                    {canEditOrDelete(msg) && editingMessage?.id !== msg.id && (
-                                         <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                                <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                    <MoreHorizontal className="h-4 w-4" />
-                                                </Button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent>
-                                                <DropdownMenuItem onClick={() => { setEditingMessage(msg); setEditText(msg.text); }}>
-                                                    <Pencil className="mr-2 h-4 w-4" /> Edit
-                                                </DropdownMenuItem>
-                                                <DropdownMenuItem onClick={() => handleDeleteMessage(msg.id)} className="text-destructive">
-                                                    <Trash2 className="mr-2 h-4 w-4" /> Delete
-                                                </DropdownMenuItem>
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
-                                    )}
+                                    <div className="flex flex-col self-start opacity-0 group-hover:opacity-100 transition-opacity">
+                                         <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setReplyingTo(msg)}>
+                                            <MessageSquareReply className="h-4 w-4" />
+                                        </Button>
+                                        {canEditOrDelete(msg) && editingMessage?.id !== msg.id && (
+                                             <DropdownMenu>
+                                                <DropdownMenuTrigger asChild>
+                                                    <Button variant="ghost" size="icon" className="h-6 w-6">
+                                                        <MoreHorizontal className="h-4 w-4" />
+                                                    </Button>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent>
+                                                    <DropdownMenuItem onClick={() => { setEditingMessage(msg); setEditText(msg.text); }}>
+                                                        <Pencil className="mr-2 h-4 w-4" /> Edit
+                                                    </DropdownMenuItem>
+                                                    <DropdownMenuItem onClick={() => handleDeleteMessage(msg.id)} className="text-destructive">
+                                                        <Trash2 className="mr-2 h-4 w-4" /> Delete
+                                                    </DropdownMenuItem>
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
+                                        )}
+                                    </div>
                                </div>
                                 <div className={cn("text-xs text-muted-foreground mt-1 px-1", msg.user.id === identity.id ? "text-right" : "text-left")}>
                                    <span style={{ color: msg.user.id === identity.id ? undefined : msg.user.color, fontWeight: '500' }}>
@@ -365,34 +420,41 @@ const CommunityChat = () => {
                 })}
             </AnimatePresence>
         </div>
-        <form onSubmit={handleSendMessage} className="flex items-center gap-2 pt-4">
-            <Input 
-                value={newMessage} 
-                onChange={(e) => setNewMessage(e.target.value)} 
-                placeholder="Type a message..."
-                disabled={isSending}
-            />
-            <Popover>
-                <PopoverTrigger asChild>
-                    <Button variant="outline" size="icon" type="button">
-                        <Smile className="h-4 w-4" />
-                    </Button>
-                </PopoverTrigger>
-                <PopoverContent className="p-0 border-none w-auto">
-                    <EmojiPicker 
-                        theme={theme === 'dark' ? EmojiTheme.DARK : EmojiTheme.LIGHT} 
-                        onEmojiClick={(emojiObject) => setNewMessage(m => m + emojiObject.emoji)} 
-                    />
-                </PopoverContent>
-            </Popover>
-            <Button type="submit" disabled={isSending || !newMessage.trim()}>
-                {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-            </Button>
-        </form>
+        <div className="pt-4">
+            <AnimatePresence>
+                {replyingTo && (
+                    <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
+                       <ReplyPreview message={replyingTo} />
+                    </motion.div>
+                )}
+            </AnimatePresence>
+            <form onSubmit={handleSendMessage} className="flex items-center gap-2">
+                <Input 
+                    value={newMessage} 
+                    onChange={(e) => setNewMessage(e.target.value)} 
+                    placeholder="Type a message..."
+                    disabled={isSending}
+                />
+                <Popover>
+                    <PopoverTrigger asChild>
+                        <Button variant="outline" size="icon" type="button">
+                            <Smile className="h-4 w-4" />
+                        </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="p-0 border-none w-auto">
+                        <EmojiPicker 
+                            theme={theme === 'dark' ? EmojiTheme.DARK : EmojiTheme.LIGHT} 
+                            onEmojiClick={(emojiObject) => setNewMessage(m => m + emojiObject.emoji)} 
+                        />
+                    </PopoverContent>
+                </Popover>
+                <Button type="submit" disabled={isSending || !newMessage.trim()}>
+                    {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                </Button>
+            </form>
+        </div>
     </div>
   );
 };
 
 export default CommunityChat;
-
-    

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
@@ -181,3 +182,5 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
         </div>
     );
 };
+
+export default RankTalk;

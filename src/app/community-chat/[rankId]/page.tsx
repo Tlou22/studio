@@ -8,6 +8,7 @@ import Header from "@/components/Header";
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, MessagesSquare } from "lucide-react";
 import RankTalk from '@/components/RankTalk';
+import { useParams } from 'next/navigation';
 
 // A simple function to convert a slug back to a readable title
 function rankIdToTitle(slug: string) {  
@@ -53,11 +54,14 @@ function RankTalkPageInner({ rankId }: { rankId: string }) {
   );
 }
 
-export default function RankTalkPage({ params }: { params: { rankId: string } }) {
+export default function RankTalkPage() {
+  const params = useParams();
+  const rankId = Array.isArray(params.rankId) ? params.rankId[0] : params.rankId;
+
   // Use Suspense to handle the case where params might not be immediately available.
   return (
     <Suspense fallback={<div>Loading...</div>}>
-      <RankTalkPageInner rankId={params.rankId} />
+      {rankId ? <RankTalkPageInner rankId={rankId} /> : <div>Loading rank...</div>}
     </Suspense>
   )
 }

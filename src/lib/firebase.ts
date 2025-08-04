@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { type FirebaseOptions, initializeApp, getApps, getApp, FirebaseApp } from "firebase/app";

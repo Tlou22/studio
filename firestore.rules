@@ -3,21 +3,21 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Allow public read/write access to community fares.
-    // In a production app, you would likely want to add rules to validate
-    // the data being written (e.g., ensure fare is a number, from/to are strings).
+
+    // Community Fares: Allow anyone to read and create, but not update or delete.
+    // This prevents malicious users from altering historical fare data.
     match /communityFares/{fareId} {
-      allow read, write: if true;
+      allow read, create: if true;
+      allow update, delete: if false; // More secure, prevents edits
     }
 
-    // Allow public read/write access to community chat messages.
-    // This is for anonymous chat. In a real-world app, you might add
-    // rate limiting or other security measures.
+    // Community Chat: Open access for this anonymous chat feature.
+    // Anyone can read, write, update, and delete messages.
     match /communityChat/{messageId} {
-      allow read, write: if true;
+        allow read, write: if true;
     }
 
-    // Disallow all other reads/writes by default for security.
+    // Default deny all other collections
     match /{document=**} {
       allow read, write: if false;
     }

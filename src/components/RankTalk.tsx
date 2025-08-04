@@ -56,6 +56,7 @@ const generateRandomIdentity = (): UserIdentity => {
 
 const MessageItem = ({ msg, identity, onEdit, onDelete }: { msg: Message, identity: UserIdentity, onEdit: (msg: Message) => void, onDelete: (msgId: string) => void }) => {
     const isAuthor = msg.username === identity.username;
+    // Allow actions for 24 hours
     const canAction = isAuthor && msg.timestamp && (Date.now() - msg.timestamp.toDate().getTime()) < 24 * 60 * 60 * 1000;
 
     return (
@@ -157,6 +158,8 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string
   const startEdit = (message: Message) => {
       setEditingMessage({ id: message.id, text: message.text });
       setNewMessage(message.text);
+      // Focus the input field when editing
+      document.getElementById('message-input')?.focus();
   };
   
   const handleDelete = async (messageId: string) => {
@@ -198,32 +201,27 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string
             </div>
         )}
         
-            <form
-              onSubmit={handleSendMessage}
-              className="flex items-center gap-2"
-            >
-                <Popover>
-                    <PopoverTrigger asChild>
-                        <Button type="button" variant="ghost" size="icon"><Smile /></Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="p-0 border-none">
-                        <EmojiPicker theme={theme === 'dark' ? EmojiTheme.DARK : EmojiTheme.LIGHT} onEmojiClick={(emojiObject) => setNewMessage(m => m + emojiObject.emoji)} />
-                    </PopoverContent>
-                </Popover>
-                <Input
-                    id="message-input"
-                    name="message"
-                    value={newMessage}
-                    onChange={(e) => setNewMessage(e.target.value)}
-                    placeholder={"Type your message..."}
-                    autoComplete="off"
-                    className="flex-grow"
-                />
-
-                <Button type="submit" disabled={!newMessage.trim() && !editingMessage}>
-                    {editingMessage ? 'Save' : <Send className="h-4 w-4"/>}
-                </Button>
-            </form>
+        <form onSubmit={handleSendMessage} className="flex items-center gap-2">
+            <Popover>
+                <PopoverTrigger asChild>
+                    <Button type="button" variant="ghost" size="icon"><Smile /></Button>
+                </PopoverTrigger>
+                <PopoverContent className="p-0 border-none">
+                    <EmojiPicker theme={theme === 'dark' ? EmojiTheme.DARK : EmojiTheme.LIGHT} onEmojiClick={(emojiObject) => setNewMessage(m => m + emojiObject.emoji)} />
+                </PopoverContent>
+            </Popover>
+            <Input
+                id="message-input"
+                value={newMessage}
+                onChange={(e) => setNewMessage(e.target.value)}
+                placeholder={"Type your message..."}
+                autoComplete="off"
+                className="flex-grow"
+            />
+            <Button type="submit" disabled={!newMessage.trim()}>
+                {editingMessage ? 'Save' : <Send className="h-4 w-4"/>}
+            </Button>
+        </form>
       </div>
     </div>
   );
@@ -252,15 +250,13 @@ const IdentitySetup = ({ onSetupComplete }: { onSetupComplete: (identity: UserId
         <div className="space-y-4">
           <div className="flex items-center gap-4">
             <div 
-              className="w-16 h-16 rounded-full flex items-center justify-center text-white font-bold text-3xl"
+              className="w-16 h-16 rounded-full flex items-center justify-center text-white font-bold text-3xl flex-shrink-0"
               style={{ backgroundColor: identity.avatarColor }}
             >
               {identity.username.charAt(0)}
             </div>
             <div className="flex-grow space-y-2">
               <Input
-                id="username-input"
-                name="username"
                 value={identity.username}
                 onChange={(e) => setIdentity(i => ({...i, username: e.target.value}))}
                 placeholder="Choose a username"
@@ -274,7 +270,7 @@ const IdentitySetup = ({ onSetupComplete }: { onSetupComplete: (identity: UserId
               </Button>
             </div>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap">
             {avatarColors.map(color => (
               <button 
                 key={color} 
@@ -292,7 +288,6 @@ const IdentitySetup = ({ onSetupComplete }: { onSetupComplete: (identity: UserId
     </Dialog>
   );
 };
-
 
 const RankTalk = () => {
   const [identity, setIdentity] = useState<UserIdentity | null>(null);
@@ -360,8 +355,6 @@ const RankTalk = () => {
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              id="search-rank-input"
-              name="search-rank"
               placeholder="Search for a taxi rank..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -399,3 +392,5 @@ const RankTalk = () => {
 };
 
 export default RankTalk;
+
+    

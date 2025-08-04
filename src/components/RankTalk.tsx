@@ -282,7 +282,9 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string
                         <EmojiPicker theme={theme === 'dark' ? EmojiTheme.DARK : EmojiTheme.LIGHT} onEmojiClick={(emojiObject) => setNewMessage(m => m + emojiObject.emoji)} />
                     </PopoverContent>
                 </Popover>
-                <Input 
+                <Input
+                    id="message-input"
+                    name="message"
                     value={newMessage}
                     onChange={(e) => setNewMessage(e.target.value)}
                     placeholder={"Type your message..."}
@@ -293,7 +295,7 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string
                 <Button type="button" variant="ghost" size="icon" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
                     {isUploading ? <Loader2 className="animate-spin" /> : <ImageIcon/>}
                 </Button>
-                <input type="file" ref={fileInputRef} onChange={(e) => e.target.files && handleFileUpload(e.target.files[0], 'image')} className="hidden" accept="image/*" />
+                <input id="image-upload" name="image-upload" type="file" ref={fileInputRef} onChange={(e) => e.target.files && handleFileUpload(e.target.files[0], 'image')} className="hidden" accept="image/*" />
                 
                 <Button type="button" variant="ghost" size="icon" onClick={() => setShowVoiceRecorder(true)} disabled={isUploading}>
                     <Mic/>
@@ -338,7 +340,9 @@ const IdentitySetup = ({ onSetupComplete }: { onSetupComplete: (identity: UserId
               {identity.username.charAt(0)}
             </div>
             <div className="flex-grow space-y-2">
-              <Input 
+              <Input
+                id="username-input"
+                name="username"
                 value={identity.username}
                 onChange={(e) => setIdentity(i => ({...i, username: e.target.value}))}
                 placeholder="Choose a username"
@@ -437,7 +441,9 @@ const RankTalk = () => {
         <>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input 
+            <Input
+              id="search-rank-input"
+              name="search-rank"
               placeholder="Search for a taxi rank..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}

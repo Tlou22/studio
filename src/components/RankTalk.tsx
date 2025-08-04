@@ -134,7 +134,8 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string
     return () => unsubscribe();
   }, [rank.id]);
 
-  const handleSendMessage = useCallback(async () => {
+  const handleSendMessage = useCallback(async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!newMessage.trim() || !db) return;
 
     if (editingMessage) {
@@ -164,12 +165,6 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string
     if (!db) return;
     await deleteDoc(doc(db, "rankTalk", rank.id, "messages", messageId));
   };
-  
-  const handleFormSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    handleSendMessage();
-  };
-
 
   return (
     <div className="h-[70vh] flex flex-col">
@@ -205,7 +200,7 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string
             </div>
         )}
         
-        <form onSubmit={handleFormSubmit} className="flex items-center gap-2">
+        <form onSubmit={handleSendMessage} className="flex items-center gap-2">
             <Popover>
                 <PopoverTrigger asChild>
                     <Button type="button" variant="ghost" size="icon"><Smile /></Button>
@@ -396,5 +391,3 @@ const RankTalk = () => {
 };
 
 export default RankTalk;
-
-    

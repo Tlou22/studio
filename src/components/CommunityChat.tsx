@@ -8,7 +8,7 @@ import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Send, Loader2, User, RefreshCw, Pencil, Trash2, Check, X } from 'lucide-react';
+import { Send, Loader2, User, RefreshCw, Pencil, Trash2, Check, X, Smile } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { cn, getDistance } from '@/lib/utils';
@@ -21,6 +21,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { MoreHorizontal } from "lucide-react"
+import EmojiPicker, { Theme as EmojiTheme } from 'emoji-picker-react';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import { useSettings } from '@/context/SettingsContext';
 
 const adjectives = ["Clever", "Brave", "Friendly", "Swift", "Wise", "Happy", "Lucky", "Eager", "Calm", "Bold"];
 const animals = ["Meerkat", "Springbok", "Hadeda", "Lion", "Zebra", "Gecko", "Eagle", "Rhino", "Hippo", "Kudu"];
@@ -104,6 +107,7 @@ const IdentitySetup = ({ onIdentitySet }: { onIdentitySet: (id: UserIdentity) =>
 const CommunityChat = () => {
   const searchParams = useSearchParams();
   const { toast } = useToast();
+  const { theme } = useSettings();
 
   const [identity, setIdentity] = useState<UserIdentity | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -311,6 +315,19 @@ const CommunityChat = () => {
                 placeholder="Type a message..."
                 disabled={isSending}
             />
+            <Popover>
+                <PopoverTrigger asChild>
+                    <Button variant="outline" size="icon" type="button">
+                        <Smile className="h-4 w-4" />
+                    </Button>
+                </PopoverTrigger>
+                <PopoverContent className="p-0 border-none w-auto">
+                    <EmojiPicker 
+                        theme={theme === 'dark' ? EmojiTheme.DARK : EmojiTheme.LIGHT} 
+                        onEmojiClick={(emojiObject) => setNewMessage(m => m + emojiObject.emoji)} 
+                    />
+                </PopoverContent>
+            </Popover>
             <Button type="submit" disabled={isSending || !newMessage.trim()}>
                 {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             </Button>

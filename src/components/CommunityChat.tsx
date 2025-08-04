@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, query, onSnapshot, addDoc, serverTimestamp, orderBy, doc, deleteDoc, updateDoc } from 'firebase/firestore';
+import { collection, query, onSnapshot, addDoc, serverTimestamp, orderBy, doc, deleteDoc, updateDoc, Timestamp } from 'firebase/firestore';
 import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,7 +32,7 @@ interface Message {
   id: string;
   text: string;
   user: UserIdentity;
-  createdAt: any;
+  createdAt: Date | null;
   rankId: string;
 }
 
@@ -137,9 +137,16 @@ const CommunityChat = () => {
     );
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
-        const newMessages: Message[] = [];
-        snapshot.forEach(doc => {
-            newMessages.push({ id: doc.id, ...doc.data() } as Message);
+        const newMessages: Message[] = snapshot.docs.map(doc => {
+          const data = doc.data();
+          const createdAt = data.createdAt instanceof Timestamp ? data.createdAt.toDate() : null;
+          return {
+            id: doc.id,
+            text: data.text,
+            user: data.user,
+            createdAt,
+            rankId: data.rankId,
+          };
         });
         setMessages(newMessages);
     }, (error) => {
@@ -213,13 +220,11 @@ const CommunityChat = () => {
     return <IdentitySetup onIdentitySet={setIdentity} />;
   }
   
-  const canEditOrDelete = (messageUser: UserIdentity) => {
-    if (messageUser.id !== identity.id) return false;
+  const canEditOrDelete = (message: Message) => {
+    if (message.user.id !== identity.id) return false;
     // Allow actions within a 24-hour window
-    // const messageTime = message.createdAt?.toDate();
-    // if (!messageTime) return true; // Optimistic for new messages
-    // return (Date.now() - messageTime.getTime()) < 24 * 60 * 60 * 1000;
-    return true; // Simplified for now
+    if (!message.createdAt) return true; // Optimistic for new messages
+    return (Date.now() - message.createdAt.getTime()) < 24 * 60 * 60 * 1000;
   }
 
   return (
@@ -262,7 +267,7 @@ const CommunityChat = () => {
                                         <p className="whitespace-pre-wrap">{msg.text}</p>
                                      )}
                                 </div>
-                                {canEditOrDelete(msg.user) && editingMessage?.id !== msg.id && (
+                                {canEditOrDelete(msg) && editingMessage?.id !== msg.id && (
                                      <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
                                             <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -285,7 +290,7 @@ const CommunityChat = () => {
                                  {msg.user.id === identity.id ? "You" : msg.user.name}
                                </span>
                                {' · '}
-                               {msg.createdAt?.toDate ? formatDistanceToNow(msg.createdAt.toDate(), { addSuffix: true }) : 'just now'}
+                               {msg.createdAt ? formatDistanceToNow(msg.createdAt, { addSuffix: true }) : 'just now'}
                             </span>
                         </div>
                         {msg.user.id === identity.id && (

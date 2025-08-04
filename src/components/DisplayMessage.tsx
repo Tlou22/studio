@@ -235,6 +235,8 @@ const DisplayMessage = () => {
                 <CardContent>
                     <form onSubmit={handleDisplayImmediateText} className="flex items-center gap-2">
                         <Input
+                            id="quick-message-input"
+                            name="quick-message"
                             placeholder="Type a message to show..."
                             value={immediateText}
                             onChange={(e) => setImmediateText(e.target.value)}
@@ -414,7 +416,3 @@ const DisplayMessage = () => {
 };
 
 export default DisplayMessageWrapper;
-
-    
-
-    

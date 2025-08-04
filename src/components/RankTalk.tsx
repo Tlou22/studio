@@ -133,8 +133,7 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string
     return () => unsubscribe();
   }, [rank.id]);
 
-  const handleSendMessage = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSendMessage = async () => {
     if (!newMessage.trim() || !db) return;
 
     if (editingMessage) {
@@ -199,7 +198,10 @@ const ChatRoom = ({ rank, onBack, identity }: { rank: { id: string, name: string
         )}
         
             <form
-              onSubmit={handleSendMessage}
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleSendMessage();
+              }}
               className="flex items-center gap-2"
             >
                 <Popover>

@@ -1,21 +1,13 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Community Fares: Publicly readable, but writes are restricted.
-    // This allows anyone to view the fare data that powers the app.
-    match /communityFares/{fareId} {
-      allow read: if true;
-      // Allow anyone to create new fares, but not to update or delete old ones
-      // This is a simple security rule; a production app might add more validation.
-      allow write: if true;
-    }
-
-    // Rank Chat Messages: Publicly readable and writable for a community chat.
-    match /rank_chat_messages/{messageId} {
+    // Allow public read/write access to all collections.
+    // This is for demonstration purposes and should be secured
+    // with more specific rules in a production environment.
+    match /{document=**} {
       allow read, write: if true;
     }
-
   }
 }

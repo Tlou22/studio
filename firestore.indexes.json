@@ -1,0 +1,16 @@
+
+{
+  "indexes": [
+    {
+      "collectionGroup": "communityChat",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

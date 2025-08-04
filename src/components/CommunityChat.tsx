@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, query, onSnapshot, addDoc, serverTimestamp, orderBy, doc, deleteDoc, updateDoc, Timestamp, runTransaction } from 'firebase/firestore';
+import { collection, query, onSnapshot, addDoc, serverTimestamp, orderBy, doc, deleteDoc, updateDoc, Timestamp, runTransaction, where } from 'firebase/firestore';
 import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -127,7 +127,7 @@ const CommunityChat = () => {
   const [editText, setEditText] = useState("");
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   
-  const rankId = searchParams.get('rankId') || 'general'; // Default to a 'general' channel
+  const rankId = searchParams.get('rankId');
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -141,12 +141,12 @@ const CommunityChat = () => {
   }, []);
 
   useEffect(() => {
-    if (!identity || !db) return;
+    if (!identity || !db || !rankId) return;
 
     const q = query(
         collection(db, 'communityChat'), 
+        where('rankId', '==', rankId),
         orderBy('createdAt', 'asc')
-        // where('rankId', '==', rankId) // Uncomment when you have multiple ranks
     );
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
@@ -203,7 +203,7 @@ const CommunityChat = () => {
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newMessage.trim() || !identity || !db) return;
+    if (!newMessage.trim() || !identity || !db || !rankId) return;
     setIsSending(true);
 
     try {
@@ -297,10 +297,8 @@ const CommunityChat = () => {
   }
   
   const canEditOrDelete = (message: Message) => {
-    if (message.user.id !== identity.id) return false;
-    // Allow actions within a 5-minute window
-    if (!message.createdAt) return true; // Optimistic for new messages
-    return (Date.now() - message.createdAt.getTime()) < 5 * 60 * 1000;
+    // A user can always edit or delete their own message.
+    return message.user.id === identity.id;
   }
   
   const ReplyPreview = ({ message }: { message: Message | null }) => {

@@ -17,7 +17,7 @@
     },
     {
       "collectionGroup": "rank_chat_messages",
-      "queryScope": "COLLECTION",
+      "queryScope": "COLLECTION_GROUP",
       "fields": [
         {
           "fieldPath": "rankId",

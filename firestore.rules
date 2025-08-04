@@ -3,18 +3,12 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Community Fares: Allow anyone to read and create, but not update or delete.
-    // This prevents malicious users from altering historical fare data.
+  
+    // Allow public read access to community fares for all users.
+    // Writes are disallowed to prevent tampering. All submissions go through backend functions.
     match /communityFares/{fareId} {
-      allow read, create: if true;
-      allow update, delete: if false; // More secure, prevents edits
-    }
-
-    // Community Chat: Open access for this anonymous chat feature.
-    // Anyone can read, write, update, and delete messages.
-    match /communityChat/{messageId} {
-        allow read, write: if true;
+      allow read: if true;
+      allow write: if false; 
     }
 
     // Default deny all other collections

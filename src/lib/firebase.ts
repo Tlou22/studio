@@ -27,7 +27,7 @@ if (firebaseConfig.projectId) {
     app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
     db = getFirestore(app);
     auth = getAuth(app);
-    storage = getStorage(app);
+    storage = getStorage(app); // Correctly initialize storage here
 
     if (typeof window !== 'undefined') {
         isSupported().then(supported => {

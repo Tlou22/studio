@@ -1,8 +1,8 @@
+
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { askCommunityBot } from '@/ai/flows/community-bot-flow';
 import { Loader2, Sparkles, Send } from 'lucide-react';
@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { useAuth } from '@/context/AuthContext';
 import { Card, CardContent, CardFooter, CardHeader } from './ui/card';
+import { Textarea } from './ui/textarea';
 
 interface Message {
   role: 'user' | 'bot';
@@ -22,6 +23,7 @@ const CommunityBot = () => {
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { user } = useAuth();
 
   const scrollToBottom = () => {
@@ -41,6 +43,14 @@ const CommunityBot = () => {
     // Initial welcome message from the bot
     setMessages([{ role: 'bot', text: "Hi there! I'm the community bot. Ask me anything about the app's features or how to find a taxi rank." }]);
   }, []);
+
+  // Auto-resize textarea
+  useEffect(() => {
+      if (textareaRef.current) {
+          textareaRef.current.style.height = 'auto';
+          textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
+      }
+  }, [input]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -128,13 +138,22 @@ const CommunityBot = () => {
             </ScrollArea>
         </CardContent>
         <CardFooter className="p-4 border-t">
-            <form onSubmit={handleSubmit} className="flex w-full items-center gap-2">
-                <Input
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask about fares, routes, features..."
-                disabled={isLoading}
-                autoComplete="off"
+            <form onSubmit={handleSubmit} className="flex w-full items-end gap-2">
+                <Textarea
+                    ref={textareaRef}
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    placeholder="Ask about fares, routes, features..."
+                    disabled={isLoading}
+                    autoComplete="off"
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            handleSubmit(e);
+                        }
+                    }}
+                    rows={1}
+                    className="max-h-32 resize-none"
                 />
                 <Button type="submit" disabled={isLoading || !input.trim()}>
                     <Send className="w-4 h-4" />

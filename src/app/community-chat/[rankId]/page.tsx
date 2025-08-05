@@ -24,15 +24,15 @@ function RankTalkPageInner({ rankId }: { rankId: string }) {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <Header />
-      <main className="flex-grow p-4 md:p-8">
-        <div className="max-w-3xl mx-auto">
-            <Button asChild variant="ghost" className="mb-4 -ml-4">
+      <main className="flex-grow flex flex-col p-4 md:p-8">
+        <div className="max-w-3xl mx-auto flex-grow w-full flex flex-col">
+            <Button asChild variant="ghost" className="mb-4 -ml-4 flex-shrink-0">
             <Link href="/community-chat">
                 <ArrowLeft className="w-4 h-4 mr-2" />
                 Back to Rank List
             </Link>
             </Button>
-            <Card className="h-[70vh] flex flex-col">
+            <Card className="flex-grow flex flex-col">
                 <CardHeader>
                     <CardTitle className="text-primary flex items-center">
                         <MessagesSquare className="w-6 h-6 mr-2" />
@@ -48,6 +48,9 @@ function RankTalkPageInner({ rankId }: { rankId: string }) {
             </Card>
         </div>
       </main>
+      <div className="flex-shrink-0 w-full h-[50px] bg-muted flex items-center justify-center text-muted-foreground text-sm border-t">
+          Ad Banner
+      </div>
     </div>
   );
 }

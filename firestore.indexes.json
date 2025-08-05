@@ -3,7 +3,7 @@
   "indexes": [
     {
       "collectionGroup": "rank_chat_messages",
-      "queryScope": "COLLECTION_GROUP",
+      "queryScope": "COLLECTION",
       "fields": [
         {
           "fieldPath": "rankId",

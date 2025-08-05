@@ -49,8 +49,6 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
         const q = query(
             collection(db, "rank_chat_messages"), 
             where("rankId", "==", rankId)
-            // Removed orderBy to simplify the query and avoid index issues.
-            // Sorting will now be handled on the client.
         );
 
         const unsubscribe = onSnapshot(q, (querySnapshot) => {
@@ -160,10 +158,16 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
                         <p className="text-sm text-foreground break-words">{msg.text}</p>
                         <div className="flex justify-between items-center mt-2">
                             <span className="text-xs text-muted-foreground">{formatTimestamp(msg.createdAt)}</span>
-                            <div className="flex items-center gap-1">
-                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleVote(msg.id, 'likes')}><ThumbsUp className="h-4 w-4" /><span className="text-xs ml-1">{msg.likes || 0}</span></Button>
-                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleVote(msg.id, 'dislikes')}><ThumbsDown className="h-4 w-4" /><span className="text-xs ml-1">{msg.dislikes || 0}</span></Button>
-                                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setEditingMessageId(msg.id); setEditingText(msg.text); }}><Edit className="h-4 w-4"/></Button>
+                            <div className="flex items-center">
+                                <div className="flex items-center">
+                                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleVote(msg.id, 'likes')}><ThumbsUp className="h-4 w-4" /></Button>
+                                    <span className="text-xs w-4 text-center">{msg.likes || 0}</span>
+                                </div>
+                                <div className="flex items-center ml-2">
+                                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleVote(msg.id, 'dislikes')}><ThumbsDown className="h-4 w-4" /></Button>
+                                     <span className="text-xs w-4 text-center">{msg.dislikes || 0}</span>
+                                </div>
+                                <Button variant="ghost" size="icon" className="h-7 w-7 ml-4" onClick={() => { setEditingMessageId(msg.id); setEditingText(msg.text); }}><Edit className="h-4 w-4"/></Button>
                                 <Button variant="ghost" size="icon" className="h-7 w-7 hover:text-destructive" onClick={() => handleDelete(msg.id)}><Trash2 className="h-4 w-4"/></Button>
                             </div>
                         </div>

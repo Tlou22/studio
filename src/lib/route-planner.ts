@@ -37,6 +37,8 @@ export interface AlgorithmicPlan {
         from: string;
         to: string;
         fare: number | null;
+        lat: number | null;
+        lng: number | null;
     }[];
 }
 
@@ -150,7 +152,8 @@ export function findRoute(input: PlannerInput): AlgorithmicPlan {
             for (let i = 0; i < path.length - 1; i++) {
                 const from = path[i];
                 const to = path[i + 1];
-                const route = graph[from]?.routes.find(r => r.to === to);
+                const fromRank = graph[from];
+                const route = fromRank?.routes.find(r => r.to === to);
                 
                 planSteps.push({
                     step: i + 1,
@@ -158,18 +161,39 @@ export function findRoute(input: PlannerInput): AlgorithmicPlan {
                     to: to,
                     instruction: `Go to ${from} and take a taxi to ${to}.`,
                     fare: route?.fare || null,
+                    lat: fromRank?.lat || null,
+                    lng: fromRank?.lng || null,
                 });
             }
              // Add the initial step
+            const firstRank = graph[startRankName];
             planSteps.unshift({
                 step: 0,
                 from: "Your Location",
                 to: startRankName,
                 instruction: `Walk to the nearest rank: ${startRankName}.`,
-                fare: null
+                fare: null,
+                lat: firstRank?.lat || null,
+                lng: firstRank?.lng || null
             });
             // Renumber steps
             planSteps.forEach((step, index) => step.step = index + 1);
+            
+            // Add lat/lng for the final destination
+            const finalStep = planSteps[planSteps.length-1];
+            const finalRank = graph[finalStep.to];
+            if (finalRank) {
+                 planSteps.push({
+                    step: planSteps.length + 1,
+                    from: finalStep.to,
+                    to: "Final Destination",
+                    instruction: `You have arrived at ${finalStep.to}.`,
+                    fare: null,
+                    lat: finalRank.lat,
+                    lng: finalRank.lng
+                });
+            }
+
 
             return { isPossible: true, reason: null, plan: planSteps };
         }

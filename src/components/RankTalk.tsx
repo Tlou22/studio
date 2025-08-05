@@ -61,7 +61,7 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
             setIsLoading(false);
         }, (err: any) => {
             console.error("Error fetching messages: ", err);
-            setError("Could not load messages. Please ensure you have permission to view this content.");
+            setError(`Could not load messages. Please ensure you have permission to view this content. Debug: ${err.message}`);
             setIsLoading(false);
         });
 

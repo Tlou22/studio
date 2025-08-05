@@ -3,7 +3,7 @@
 
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import Header from "@/components/Header";
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, MessagesSquare } from "lucide-react";
@@ -22,32 +22,32 @@ function RankTalkPageInner({ rankId }: { rankId: string }) {
   const rankName = rankIdToTitle(decodeURIComponent(rankId));
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
+    <div className="min-h-screen bg-background text-foreground flex flex-col h-screen">
       <Header />
-      <main className="flex-grow p-4 md:p-8 flex flex-col">
-        <div className="max-w-3xl mx-auto w-full flex-grow flex flex-col">
-          <div className="mb-4">
-             <Button asChild variant="ghost" className="-ml-4">
-                <Link href="/community-chat">
-                    <ArrowLeft className="w-4 h-4 mr-2" />
-                    Back to Rank List
-                </Link>
+      <main className="flex-grow p-4 md:p-8 flex flex-col max-w-3xl mx-auto w-full min-h-0">
+        <div className="mb-4">
+            <Button asChild variant="ghost" className="-ml-4">
+            <Link href="/community-chat">
+                <ArrowLeft className="w-4 h-4 mr-2" />
+                Back to Rank List
+            </Link>
             </Button>
-          </div>
-          <Card className="flex-grow flex flex-col">
-            <CardHeader>
-                <CardTitle className="text-primary flex items-center">
-                    <MessagesSquare className="w-6 h-6 mr-2" />
-                    {rankName}
-                </CardTitle>
-                <CardDescription>
-                    Live chat for the {rankName}. Share updates, ask questions, or just say hi.
-                </CardDescription>
-            </CardHeader>
-            <CardContent className="flex-grow flex flex-col h-full overflow-hidden">
-                <RankTalk rankId={decodeURIComponent(rankId)} />
-            </CardContent>
-          </Card>
+        </div>
+        
+        {/* The CardHeader is now separate from the chat body for better layout control */}
+        <CardHeader className="p-0 mb-4">
+            <CardTitle className="text-primary flex items-center">
+                <MessagesSquare className="w-6 h-6 mr-2" />
+                {rankName}
+            </CardTitle>
+            <CardDescription>
+                Live chat for the {rankName}. Share updates, ask questions, or just say hi.
+            </CardDescription>
+        </CardHeader>
+        
+        {/* The RankTalk component now controls its own scrolling and input positioning */}
+        <div className="flex-grow flex flex-col h-full overflow-hidden min-h-0">
+            <RankTalk rankId={decodeURIComponent(rankId)} />
         </div>
       </main>
     </div>

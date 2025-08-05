@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, query, where, onSnapshot, addDoc, serverTimestamp, doc, updateDoc, deleteDoc, runTransaction } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, addDoc, serverTimestamp, doc, updateDoc, deleteDoc, runTransaction, orderBy } from 'firebase/firestore';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -44,6 +44,11 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
     const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
     const [editingText, setEditingText] = useState('');
     const { theme } = useSettings();
+    const bottomRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+      bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }, [messages]);
 
     useEffect(() => {
         if (!db || !rankId) {
@@ -148,8 +153,8 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
     }
     
     return (
-        <div className="flex flex-col h-full">
-            <ScrollArea className="flex-grow pr-4 -mr-4">
+        <div className="flex flex-col h-full bg-card rounded-lg shadow-sm">
+            <ScrollArea className="flex-grow p-4">
                 <div className="space-y-4">
                 <AnimatePresence>
                     {messages.length > 0 ? messages.map(msg => (
@@ -160,7 +165,7 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.15 } }}
                         transition={{ type: 'spring', stiffness: 200, damping: 25 }}
-                        className="flex flex-col rounded-lg bg-card p-3 shadow-sm"
+                        className="flex flex-col rounded-lg bg-background p-3 shadow-sm border"
                     >
                         {editingMessageId === msg.id ? (
                             <div className="flex items-center gap-2">
@@ -178,11 +183,11 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
                                     <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleVote(msg.id, 'likes')}><ThumbsUp className="h-4 w-4" /></Button>
                                     <span className="text-xs w-4 text-center">{msg.likes || 0}</span>
                                 </div>
-                                <div className="flex items-center ml-2">
+                                <div className="flex items-center ml-1">
                                     <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleVote(msg.id, 'dislikes')}><ThumbsDown className="h-4 w-4" /></Button>
                                      <span className="text-xs w-4 text-center">{msg.dislikes || 0}</span>
                                 </div>
-                                <Button variant="ghost" size="icon" className="h-7 w-7 ml-4" onClick={() => { setEditingMessageId(msg.id); setEditingText(msg.text); }}><Edit className="h-4 w-4"/></Button>
+                                <Button variant="ghost" size="icon" className="h-7 w-7 ml-2" onClick={() => { setEditingMessageId(msg.id); setEditingText(msg.text); }}><Edit className="h-4 w-4"/></Button>
                                 <Button variant="ghost" size="icon" className="h-7 w-7 hover:text-destructive" onClick={() => handleDelete(msg.id)}><Trash2 className="h-4 w-4"/></Button>
                             </div>
                         </div>
@@ -191,9 +196,10 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
                     </motion.div>
                     )) : <p className="text-center text-sm text-muted-foreground py-8">No messages yet. Be the first to start the conversation!</p>}
                 </AnimatePresence>
+                <div ref={bottomRef} />
                 </div>
             </ScrollArea>
-            <div className="mt-4 flex items-end gap-2">
+            <div className="p-4 border-t flex items-end gap-2 bg-background rounded-b-lg">
                 <Textarea
                     ref={textareaRef}
                     placeholder="Type your message..."

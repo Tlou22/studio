@@ -15,6 +15,7 @@ import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import EmojiPicker, { Theme as EmojiTheme } from 'emoji-picker-react';
 import { useSettings } from '@/context/SettingsContext';
+import { Textarea } from './ui/textarea';
 
 interface Message {
   id: string;
@@ -38,6 +39,7 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
     const [isSending, setIsSending] = useState(false);
     const { toast } = useToast();
     const scrollAreaRef = useRef<HTMLDivElement>(null);
+    const textareaRef = useRef<HTMLTextAreaElement>(null);
     
     const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
     const [editingText, setEditingText] = useState('');
@@ -127,6 +129,15 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
         setEditingMessageId(null);
         setEditingText('');
     }
+    
+    // Auto-resize textarea
+    useEffect(() => {
+        if (textareaRef.current) {
+            textareaRef.current.style.height = 'auto';
+            textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
+        }
+    }, [newMessage]);
+
 
     if (isLoading) {
         return <div className="flex justify-center items-center h-full"><Loader2 className="h-6 w-6 animate-spin" /></div>;
@@ -182,17 +193,25 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
                 </AnimatePresence>
                 </div>
             </ScrollArea>
-            <div className="mt-4 flex items-center gap-2">
-                <Input
+            <div className="mt-4 flex items-end gap-2">
+                <Textarea
+                    ref={textareaRef}
                     placeholder="Type your message..."
                     value={newMessage}
                     onChange={(e) => setNewMessage(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            handleSendMessage();
+                        }
+                    }}
                     disabled={isSending}
+                    rows={1}
+                    className="max-h-32 resize-none"
                 />
                  <Popover>
                     <PopoverTrigger asChild>
-                        <Button variant="outline" size="icon" disabled={isSending}>
+                        <Button variant="outline" size="icon" disabled={isSending} className="flex-shrink-0">
                             <Smile className="h-4 w-4" />
                         </Button>
                     </PopoverTrigger>
@@ -203,7 +222,7 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
                         />
                     </PopoverContent>
                 </Popover>
-                <Button onClick={handleSendMessage} disabled={isSending || newMessage.trim() === ''}>
+                <Button onClick={handleSendMessage} disabled={isSending || newMessage.trim() === ''} className="flex-shrink-0">
                     {isSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                 </Button>
             </div>

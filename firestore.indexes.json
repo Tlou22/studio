@@ -2,20 +2,6 @@
 {
   "indexes": [
     {
-      "collectionGroup": "communityFares",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "from",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "to",
-          "order": "ASCENDING"
-        }
-      ]
-    },
-    {
       "collectionGroup": "rank_chat_messages",
       "queryScope": "COLLECTION_GROUP",
       "fields": [

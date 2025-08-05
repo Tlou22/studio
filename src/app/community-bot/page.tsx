@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -10,7 +11,7 @@ export default function CommunityBotPage() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <Header />
-      <main className="flex-grow p-4 md:p-8 flex flex-col">
+      <main className="flex-grow p-4 md:p-8 flex flex-col pb-24">
         <div className="w-full flex-grow flex flex-col items-center">
              <div className="w-full max-w-2xl mb-4">
                 <Button asChild variant="ghost" className="-ml-4">

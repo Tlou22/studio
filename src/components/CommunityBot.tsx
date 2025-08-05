@@ -48,7 +48,8 @@ const CommunityBot = () => {
   useEffect(() => {
       if (textareaRef.current) {
           textareaRef.current.style.height = 'auto';
-          textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
+          const scrollHeight = textareaRef.current.scrollHeight;
+          textareaRef.current.style.height = `${scrollHeight}px`;
       }
   }, [input]);
 
@@ -107,7 +108,7 @@ const CommunityBot = () => {
   };
 
   return (
-    <Card className="w-full max-w-2xl mx-auto flex flex-col shadow-lg flex-grow">
+    <Card className="w-full h-full mx-auto flex flex-col shadow-lg flex-grow">
         <CardHeader className="flex flex-row items-center gap-3">
              <Sparkles className="w-6 h-6 text-primary" />
              <h3 className="text-lg font-semibold">Community Bot</h3>

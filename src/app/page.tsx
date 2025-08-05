@@ -127,6 +127,10 @@ export default function Home() {
           </motion.div>
         </div>
       </main>
+      {/* Ad Banner Placeholder */}
+      <div className="flex-shrink-0 w-full h-[50px] bg-muted flex items-center justify-center text-muted-foreground text-sm border-t">
+          Ad Banner
+      </div>
     </div>
   );
 }

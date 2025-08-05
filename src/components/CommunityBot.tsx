@@ -107,7 +107,7 @@ const CommunityBot = () => {
   };
 
   return (
-    <Card className="h-[70vh] w-full max-w-2xl mx-auto flex flex-col shadow-lg">
+    <Card className="w-full max-w-2xl mx-auto flex flex-col shadow-lg flex-grow">
         <CardHeader className="flex flex-row items-center gap-3">
              <Sparkles className="w-6 h-6 text-primary" />
              <h3 className="text-lg font-semibold">Community Bot</h3>

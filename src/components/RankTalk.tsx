@@ -1,9 +1,9 @@
 
 'use client';
 
-import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, query, where, onSnapshot, addDoc, serverTimestamp, doc, updateDoc, deleteDoc, runTransaction, orderBy } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, addDoc, serverTimestamp, doc, updateDoc, deleteDoc, runTransaction } from 'firebase/firestore';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -15,7 +15,6 @@ import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import EmojiPicker, { Theme as EmojiTheme } from 'emoji-picker-react';
 import { useSettings } from '@/context/SettingsContext';
-import { Textarea } from './ui/textarea';
 
 interface Message {
   id: string;
@@ -39,16 +38,20 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
     const [isSending, setIsSending] = useState(false);
     const { toast } = useToast();
     const scrollAreaRef = useRef<HTMLDivElement>(null);
-    const textareaRef = useRef<HTMLTextAreaElement>(null);
-    
     const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
     const [editingText, setEditingText] = useState('');
     const { theme } = useSettings();
-    const bottomRef = useRef<HTMLDivElement>(null);
 
-    useEffect(() => {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }, [messages]);
+    const scrollToBottom = () => {
+        if (scrollAreaRef.current) {
+            setTimeout(() => {
+                 const viewport = scrollAreaRef.current.querySelector('[data-radix-scroll-area-viewport]');
+                 if(viewport) {
+                    viewport.scrollTop = viewport.scrollHeight;
+                 }
+            }, 100);
+        }
+    };
 
     useEffect(() => {
         if (!db || !rankId) {
@@ -83,6 +86,10 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
 
         return () => unsubscribe();
     }, [rankId]);
+
+    useEffect(() => {
+        scrollToBottom();
+    }, [messages]);
 
     const handleSendMessage = async () => {
         if (newMessage.trim() === '' || !db) return;
@@ -134,15 +141,6 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
         setEditingMessageId(null);
         setEditingText('');
     }
-    
-    // Auto-resize textarea
-    useEffect(() => {
-        if (textareaRef.current) {
-            textareaRef.current.style.height = 'auto';
-            textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
-        }
-    }, [newMessage]);
-
 
     if (isLoading) {
         return <div className="flex justify-center items-center h-full"><Loader2 className="h-6 w-6 animate-spin" /></div>;
@@ -153,8 +151,8 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
     }
     
     return (
-        <div className="flex flex-col h-full bg-card rounded-lg shadow-sm">
-            <ScrollArea className="flex-grow p-4">
+        <div className="flex flex-col h-full">
+            <ScrollArea ref={scrollAreaRef} className="flex-grow pr-4 -mr-4">
                 <div className="space-y-4">
                 <AnimatePresence>
                     {messages.length > 0 ? messages.map(msg => (
@@ -165,7 +163,7 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.15 } }}
                         transition={{ type: 'spring', stiffness: 200, damping: 25 }}
-                        className="flex flex-col rounded-lg bg-background p-3 shadow-sm border"
+                        className="flex flex-col rounded-lg bg-muted p-3 shadow-sm"
                     >
                         {editingMessageId === msg.id ? (
                             <div className="flex items-center gap-2">
@@ -185,7 +183,7 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
                                 </div>
                                 <div className="flex items-center ml-1">
                                     <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleVote(msg.id, 'dislikes')}><ThumbsDown className="h-4 w-4" /></Button>
-                                     <span className="text-xs w-4 text-center">{msg.dislikes || 0}</span>
+                                    <span className="text-xs w-4 text-center">{msg.dislikes || 0}</span>
                                 </div>
                                 <Button variant="ghost" size="icon" className="h-7 w-7 ml-2" onClick={() => { setEditingMessageId(msg.id); setEditingText(msg.text); }}><Edit className="h-4 w-4"/></Button>
                                 <Button variant="ghost" size="icon" className="h-7 w-7 hover:text-destructive" onClick={() => handleDelete(msg.id)}><Trash2 className="h-4 w-4"/></Button>
@@ -194,30 +192,21 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
                         </>
                         )}
                     </motion.div>
-                    )) : <p className="text-center text-sm text-muted-foreground py-8">No messages yet. Be the first to start the conversation!</p>}
+                    )) : <p className="text-center text-sm text-muted-foreground pt-8">No messages yet. Be the first to start the conversation!</p>}
                 </AnimatePresence>
-                <div ref={bottomRef} />
                 </div>
             </ScrollArea>
-            <div className="p-4 border-t flex items-end gap-2 bg-background rounded-b-lg">
-                <Textarea
-                    ref={textareaRef}
+            <div className="mt-4 pt-4 border-t flex items-center gap-2">
+                <Input
                     placeholder="Type your message..."
                     value={newMessage}
                     onChange={(e) => setNewMessage(e.target.value)}
-                    onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.shiftKey) {
-                            e.preventDefault();
-                            handleSendMessage();
-                        }
-                    }}
+                    onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
                     disabled={isSending}
-                    rows={1}
-                    className="max-h-32 resize-none"
                 />
                  <Popover>
                     <PopoverTrigger asChild>
-                        <Button variant="outline" size="icon" disabled={isSending} className="flex-shrink-0">
+                        <Button variant="outline" size="icon" disabled={isSending}>
                             <Smile className="h-4 w-4" />
                         </Button>
                     </PopoverTrigger>
@@ -228,7 +217,7 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
                         />
                     </PopoverContent>
                 </Popover>
-                <Button onClick={handleSendMessage} disabled={isSending || newMessage.trim() === ''} className="flex-shrink-0">
+                <Button onClick={handleSendMessage} disabled={isSending || newMessage.trim() === ''}>
                     {isSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                 </Button>
             </div>

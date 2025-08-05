@@ -23,7 +23,7 @@ interface Message {
 }
 
 const formatTimestamp = (timestamp: any) => {
-    if (!timestamp) return 'Just now';
+    if (!timestamp?.seconds) return 'Just now';
     return new Date(timestamp.seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 };
 
@@ -48,14 +48,21 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
 
         const q = query(
             collection(db, "rank_chat_messages"), 
-            where("rankId", "==", rankId), 
-            orderBy("createdAt", "asc")
+            where("rankId", "==", rankId)
+            // Removed orderBy to simplify the query and avoid index issues.
+            // Sorting will now be handled on the client.
         );
 
         const unsubscribe = onSnapshot(q, (querySnapshot) => {
             const msgs: Message[] = [];
             querySnapshot.forEach((doc) => {
                 msgs.push({ id: doc.id, ...doc.data() } as Message);
+            });
+            // Sort messages on the client-side
+            msgs.sort((a, b) => {
+                if (!a.createdAt) return 1;
+                if (!b.createdAt) return -1;
+                return a.createdAt.seconds - b.createdAt.seconds;
             });
             setMessages(msgs);
             setIsLoading(false);
@@ -80,9 +87,9 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
                 dislikes: 0,
             });
             setNewMessage('');
-        } catch (err) {
+        } catch (err: any) {
             console.error("Error sending message: ", err);
-            toast({ variant: 'destructive', title: 'Error', description: 'Could not send message.' });
+            toast({ variant: 'destructive', title: 'Error', description: `Could not send message. ${err.message}` });
         } finally {
             setIsSending(false);
         }

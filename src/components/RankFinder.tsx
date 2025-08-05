@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, MapPin, Send, AlertTriangle, ArrowRight, LocateFixed, Map as MapIcon, List, Search, Route, ThumbsUp, ThumbsDown, Trash2, Check, PlusCircle, MinusCircle, Wand2, ChevronsRight } from 'lucide-react';
+import { Loader2, MapPin, Send, AlertTriangle, ArrowRight, LocateFixed, Map as MapIcon, List, Search, Route, ThumbsUp, ThumbsDown, Trash2, Check, PlusCircle, MinusCircle, Wand2 } from 'lucide-react';
 import { useSettings } from '@/context/SettingsContext';
 import { Alert, AlertDescription, AlertTitle as UIAlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -30,7 +30,7 @@ import Link from 'next/link';
 
 const GoogleDropOffMapPicker = dynamic(() => import('@/components/GoogleDropOffMapPicker'), {
     ssr: false,
-    loading: () => <div className="h-full w-full flex items-center justify-center bg-muted rounded-md"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /> <p className="ml-2">Loading Map...</p></div>
+    loading: () => <div className="h-full w-full flex items-center justify-center bg-muted rounded-md"><Loader2 className="h-8 w-8 animate-spin" /> <p className="ml-2">Loading Map...</p></div>
 });
 
 const MY_FARES_KEY = 'my_community_fares';
@@ -388,63 +388,128 @@ const RankFinder = () => {
     if (loadError || !isMapsEnabled) return <Alert variant="destructive"><UIAlertTitle>Map Feature Disabled</UIAlertTitle><AlertDescription>This feature is unavailable. Please configure your Google Maps API key.</AlertDescription></Alert>;
     if (!isMounted) return <div className="flex justify-center items-center h-[65vh]"><Loader2 className="h-8 w-8 animate-spin" /></div>;
 
-    const renderListView = () => (
-        <div className="space-y-4">
-             <Card className="bg-primary/10 border-primary/30">
-                <CardHeader>
-                  <CardTitle>Submit New Fares</CardTitle>
-                  <CardDescription>Help the community by adding fares. Add multiple destinations for the same origin rank.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                      <fieldset className="space-y-4" disabled={isSubmitting}>
-                        <FormField control={form.control} name="from" render={({ field }) => (<FormItem><FormLabel>Origin (Rank Location)</FormLabel><FormControl><Input placeholder="e.g., Rosebank" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                        <FormField control={form.control} name="notes" render={({ field }) => (<FormItem><FormLabel>Rank Name (Optional)</FormLabel><FormControl><Input placeholder="e.g., Bree St Taxi Rank" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                        
-                        <div className="space-y-2">
-                          <FormLabel>Routes from this Rank</FormLabel>
-                          {fields.map((field, index) => (
-                            <div key={field.id} className="flex items-end gap-2 p-4 border rounded-md relative bg-background/50">
-                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-grow">
-                                    <FormField control={form.control} name={`routes.${index}.to`} render={({ field }) => (<FormItem><FormLabel>Destination</FormLabel><FormControl><Input placeholder="e.g., Sandton" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                    <FormField control={form.control} name={`routes.${index}.fare`} render={({ field }) => (<FormItem><FormLabel>Fare Price ({currencySymbol})</FormLabel><FormControl><Input type="number" step="0.01" placeholder="e.g., 52.00" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>)} />
-                               </div>
-                                {fields.length > 1 && (<Button type="button" variant="ghost" size="icon" className="text-destructive" onClick={() => remove(index)}><MinusCircle className="h-5 w-5" /><span className="sr-only">Remove route</span></Button>)}
+    const renderListView = () => {
+        const FareCard = ({ fare }: { fare: Fare }) => {
+            const isOwner = myFareIds.includes(fare.id);
+            const canDelete = isOwner && fare.createdAt?.toDate && (Date.now() - fare.createdAt.toDate().getTime()) < 5 * 60 * 1000;
+
+            return (
+                 <Card>
+                    <CardContent className="p-4 space-y-3">
+                        <div className="flex justify-between items-start">
+                            <div>
+                                <p className="font-semibold text-sm text-muted-foreground">ROUTE</p>
+                                <p className="font-bold text-lg">{fare.from} <ArrowRight className="inline h-4 w-4 text-primary"/> {fare.to}</p>
+                                {fare.notes && <p className="text-sm text-muted-foreground">Rank: {fare.notes}</p>}
                             </div>
-                          ))}
-                          <Button type="button" variant="outline" size="sm" onClick={() => append({ to: '', fare: undefined })}><PlusCircle className="mr-2 h-4 w-4" /> Add Another Destination</Button>
-                          <FormMessage>{form.formState.errors.routes?.message}</FormMessage>
+                            <div className="text-right">
+                                <p className="font-semibold text-sm text-muted-foreground">FARE</p>
+                                <p className="font-bold text-lg font-mono">{currencySymbol}{Number(fare.fare || 0).toFixed(2)}</p>
+                            </div>
                         </div>
-                        <div className="flex items-center space-x-4">
-                          <Dialog open={isSubmitMapOpen} onOpenChange={setIsSubmitMapOpen}>
-                            <DialogTrigger asChild><Button type="button" variant="outline" disabled={!isMapsEnabled}><MapPin className="mr-2 h-4 w-4" />{pinnedLocation ? "Location Pinned!" : "Pin Location on Map"}</Button></DialogTrigger>
-                            <DialogContent className="max-w-4xl h-[80vh] p-0 flex flex-col"><div className="flex-grow min-h-0"><GoogleDropOffMapPicker onLocationSelect={(loc) => { setPinnedLocation({ lat: loc.lat, lng: loc.lng }); setIsSubmitMapOpen(false); toast({ variant: "success", title: "Location Pinned!", description: loc.name }); }} /></div></DialogContent>
-                          </Dialog>
-                          {pinnedLocation && <p className="text-sm text-muted-foreground">Pinned at: {pinnedLocation.lat.toFixed(4)}, {pinnedLocation.lng.toFixed(4)}</p>}
+
+                         <div className="flex justify-between items-center text-sm">
+                            <div className="flex items-center gap-1">
+                                <p className={cn("font-bold", fare.score > 0 && "text-green-600", fare.score < 0 && "text-red-600")}>{fare.score}</p>
+                                <p className="text-muted-foreground">Votes</p>
+                            </div>
+                             {fare.distance !== undefined && listSearchTerm && (
+                                <div className="text-xs text-muted-foreground">
+                                    {fare.distance < 1000
+                                        ? `${fare.distance.toFixed(0)} m`
+                                        : `${(fare.distance / 1000).toFixed(1)} km`
+                                    } away
+                                </div>
+                            )}
                         </div>
-                        <Button type="submit" disabled={isSubmitting} className="bg-accent-green/80 hover:bg-accent-green/90 text-white">{isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />} Submit Fare(s)</Button>
-                      </fieldset>
-                    </form>
-                  </Form>
-                </CardContent>
-            </Card>
-            
-            <Card className="bg-accent-green/10 border-accent-green/30">
-                <CardHeader>
-                    <CardTitle>Community Fare List</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    <div className="relative w-full sm:max-w-xs">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input placeholder="Search fares..." value={listSearchTerm} onChange={(e) => setListSearchTerm(e.target.value)} className="pl-10"/>
-                    </div>
-                    <div className="md:hidden text-sm text-muted-foreground flex items-center justify-center bg-muted p-2 rounded-md">
-                        <ChevronsRight className="h-4 w-4 mr-2 animate-pulse" />
-                        <span>Swipe table to see more</span>
-                    </div>
-                    <div className="group relative">
-                        <div className="rounded-lg border bg-background overflow-hidden">
+
+                        <Separator />
+
+                        <div className="flex justify-between items-center">
+                            <div className="flex gap-1">
+                                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleVote(fare.id, 'up')}><ThumbsUp className="h-4 w-4 text-green-500"/></Button>
+                                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleVote(fare.id, 'down')}><ThumbsDown className="h-4 w-4 text-red-500"/></Button>
+                            </div>
+                             <div className="flex gap-1">
+                                {canDelete && <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDeleteFare(fare.id)}><Trash2 className="h-4 w-4"/></Button>}
+                                {fare.lat && fare.lng && (
+                                    <Button asChild variant="outline" size="sm">
+                                        <Link href={`https://maps.google.com/?q=${fare.lat},${fare.lng}`} target="_blank" rel="noopener noreferrer">
+                                            <Route className="mr-2 h-4 w-4" />
+                                            Directions
+                                        </Link>
+                                    </Button>
+                                )}
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
+            );
+        }
+
+        return (
+            <div className="space-y-4">
+                 <Card className="bg-primary/10 border-primary/30">
+                    <CardHeader>
+                    <CardTitle>Submit New Fares</CardTitle>
+                    <CardDescription>Help the community by adding fares. Add multiple destinations for the same origin rank.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                    <Form {...form}>
+                        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                        <fieldset className="space-y-4" disabled={isSubmitting}>
+                            <FormField control={form.control} name="from" render={({ field }) => (<FormItem><FormLabel>Origin (Rank Location)</FormLabel><FormControl><Input placeholder="e.g., Rosebank" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                            <FormField control={form.control} name="notes" render={({ field }) => (<FormItem><FormLabel>Rank Name (Optional)</FormLabel><FormControl><Input placeholder="e.g., Bree St Taxi Rank" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                            
+                            <div className="space-y-2">
+                            <FormLabel>Routes from this Rank</FormLabel>
+                            {fields.map((field, index) => (
+                                <div key={field.id} className="flex items-end gap-2 p-4 border rounded-md relative bg-background/50">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-grow">
+                                        <FormField control={form.control} name={`routes.${index}.to`} render={({ field }) => (<FormItem><FormLabel>Destination</FormLabel><FormControl><Input placeholder="e.g., Sandton" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                        <FormField control={form.control} name={`routes.${index}.fare`} render={({ field }) => (<FormItem><FormLabel>Fare Price ({currencySymbol})</FormLabel><FormControl><Input type="number" step="0.01" placeholder="e.g., 52.00" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>)} />
+                                </div>
+                                {fields.length > 1 && (<Button type="button" variant="ghost" size="icon" className="text-destructive" onClick={() => remove(index)}><MinusCircle className="h-5 w-5" /><span className="sr-only">Remove route</span></Button>)}
+                                </div>
+                            ))}
+                            <Button type="button" variant="outline" size="sm" onClick={() => append({ to: '', fare: undefined })}><PlusCircle className="mr-2 h-4 w-4" /> Add Another Destination</Button>
+                            <FormMessage>{form.formState.errors.routes?.message}</FormMessage>
+                            </div>
+                            <div className="flex items-center space-x-4">
+                            <Dialog open={isSubmitMapOpen} onOpenChange={setIsSubmitMapOpen}>
+                                <DialogTrigger asChild><Button type="button" variant="outline" disabled={!isMapsEnabled}><MapPin className="mr-2 h-4 w-4" />{pinnedLocation ? "Location Pinned!" : "Pin Location on Map"}</Button></DialogTrigger>
+                                <DialogContent className="max-w-4xl h-[80vh] p-0 flex flex-col"><div className="flex-grow min-h-0"><GoogleDropOffMapPicker onLocationSelect={(loc) => { setPinnedLocation({ lat: loc.lat, lng: loc.lng }); setIsSubmitMapOpen(false); toast({ variant: "success", title: "Location Pinned!", description: loc.name }); }} /></div></DialogContent>
+                            </Dialog>
+                            {pinnedLocation && <p className="text-sm text-muted-foreground">Pinned at: {pinnedLocation.lat.toFixed(4)}, {pinnedLocation.lng.toFixed(4)}</p>}
+                            </div>
+                            <Button type="submit" disabled={isSubmitting} className="bg-accent-green/80 hover:bg-accent-green/90 text-white">{isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />} Submit Fare(s)</Button>
+                        </fieldset>
+                        </form>
+                    </Form>
+                    </CardContent>
+                </Card>
+                
+                <Card className="bg-accent-green/10 border-accent-green/30">
+                    <CardHeader>
+                        <CardTitle>Community Fare List</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="relative w-full sm:max-w-xs">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Input placeholder="Search fares..." value={listSearchTerm} onChange={(e) => setListSearchTerm(e.target.value)} className="pl-10"/>
+                        </div>
+                        
+                        {/* Mobile View: Cards */}
+                        <div className="md:hidden space-y-3">
+                            {filteredFares.length > 0 ? filteredFares.map(fare => (
+                                <FareCard key={fare.id} fare={fare} />
+                            )) : (
+                                <div className="text-center text-muted-foreground py-8">No fares found.</div>
+                            )}
+                        </div>
+
+                        {/* Desktop View: Table */}
+                        <div className="hidden md:block rounded-lg border bg-background overflow-hidden">
                             <div className="overflow-x-auto">
                                 <Table>
                                     <TableHeader><TableRow><TableHead>Route</TableHead><TableHead>Rank Name</TableHead><TableHead className="text-right">Fare</TableHead><TableHead className="text-center">Votes</TableHead><TableHead>Directions</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
@@ -455,28 +520,28 @@ const RankFinder = () => {
                                             return (
                                             <TableRow key={fare.id}>
                                                 <TableCell>
-                                                  <div className="font-medium">{fare.from} <ArrowRight className="inline h-4 w-4 text-primary"/> {fare.to}</div>
-                                                  {fare.distance !== undefined && listSearchTerm && (
-                                                      <div className="text-xs text-muted-foreground">
-                                                          {fare.distance < 1000
-                                                              ? `${fare.distance.toFixed(0)} m`
-                                                              : `${(fare.distance / 1000).toFixed(1)} km`
-                                                          } away
-                                                      </div>
-                                                  )}
+                                                <div className="font-medium">{fare.from} <ArrowRight className="inline h-4 w-4 text-primary"/> {fare.to}</div>
+                                                {fare.distance !== undefined && listSearchTerm && (
+                                                    <div className="text-xs text-muted-foreground">
+                                                        {fare.distance < 1000
+                                                            ? `${fare.distance.toFixed(0)} m`
+                                                            : `${(fare.distance / 1000).toFixed(1)} km`
+                                                        } away
+                                                    </div>
+                                                )}
                                                 </TableCell>
                                                 <TableCell className="text-muted-foreground">{fare.notes || '–'}</TableCell>
                                                 <TableCell className="text-right font-mono">{currencySymbol}{Number(fare.fare || 0).toFixed(2)}</TableCell>
                                                 <TableCell className={cn("text-center font-bold", fare.score > 0 && "text-green-600", fare.score < 0 && "text-red-600")}>{fare.score}</TableCell>
                                                 <TableCell>
-                                                  {fare.lat && fare.lng && (
-                                                      <Button asChild variant="outline" size="sm">
-                                                          <Link href={`https://maps.google.com/?q=${fare.lat},${fare.lng}`} target="_blank" rel="noopener noreferrer">
-                                                              <Route className="mr-2 h-4 w-4" />
-                                                              View
-                                                          </Link>
-                                                      </Button>
-                                                  )}
+                                                {fare.lat && fare.lng && (
+                                                    <Button asChild variant="outline" size="sm">
+                                                        <Link href={`https://maps.google.com/?q=${fare.lat},${fare.lng}`} target="_blank" rel="noopener noreferrer">
+                                                            <Route className="mr-2 h-4 w-4" />
+                                                            View
+                                                        </Link>
+                                                    </Button>
+                                                )}
                                                 </TableCell>
                                                 <TableCell className="text-right flex gap-1 justify-end">
                                                     {canDelete && <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDeleteFare(fare.id)}><Trash2 className="h-4 w-4"/></Button>}
@@ -490,12 +555,12 @@ const RankFinder = () => {
                                 </Table>
                             </div>
                         </div>
-                         <div className="absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background to-transparent pointer-events-none md:hidden group-hover:hidden" />
-                    </div>
-                </CardContent>
-            </Card>
-        </div>
-    );
+
+                    </CardContent>
+                </Card>
+            </div>
+        );
+    }
     
     const renderMapView = () => (
          <div className="relative h-[80vh] w-full rounded-lg overflow-hidden border">

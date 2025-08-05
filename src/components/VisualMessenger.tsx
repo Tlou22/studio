@@ -3,7 +3,6 @@
 
 import React, { useState, useEffect, Suspense, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Send, MessageSquare, Edit, Trash2, Pin, PinOff, PlusCircle, Check, X } from 'lucide-react';
@@ -163,12 +162,19 @@ const VisualMessengerContent = () => {
             {/* Quick Message Input */}
             <Card>
                 <CardContent className="p-4 space-y-4">
-                     <div className="flex items-center gap-2">
-                        <Input
+                     <div className="flex items-start gap-2">
+                        <Textarea
                             placeholder="Type a quick message..."
                             value={message}
                             onChange={(e) => setMessage(e.target.value)}
-                            onKeyDown={(e) => e.key === 'Enter' && handleDisplayMessage()}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter' && !e.shiftKey) {
+                                    e.preventDefault();
+                                    handleDisplayMessage();
+                                }
+                            }}
+                            rows={1}
+                            className="resize-none"
                         />
                          <Popover>
                             <PopoverTrigger asChild>
@@ -315,3 +321,5 @@ export default function VisualMessenger() {
         </Suspense>
     );
 };
+
+    

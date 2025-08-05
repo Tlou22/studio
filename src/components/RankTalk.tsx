@@ -3,15 +3,18 @@
 
 import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, query, where, orderBy, onSnapshot, addDoc, serverTimestamp, doc, updateDoc, deleteDoc, runTransaction } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, addDoc, serverTimestamp, doc, updateDoc, deleteDoc, runTransaction } from 'firebase/firestore';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Send, ThumbsUp, ThumbsDown, Trash2, Edit, X, Save } from 'lucide-react';
+import { Loader2, Send, ThumbsUp, ThumbsDown, Trash2, Edit, X, Save, Smile } from 'lucide-react';
 import { ScrollArea } from './ui/scroll-area';
 import { AnimatePresence, motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import EmojiPicker, { Theme as EmojiTheme } from 'emoji-picker-react';
+import { useSettings } from '@/context/SettingsContext';
 
 interface Message {
   id: string;
@@ -38,6 +41,7 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
     
     const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
     const [editingText, setEditingText] = useState('');
+    const { theme } = useSettings();
 
     useEffect(() => {
         if (!db || !rankId) {
@@ -186,6 +190,19 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
                     onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
                     disabled={isSending}
                 />
+                 <Popover>
+                    <PopoverTrigger asChild>
+                        <Button variant="outline" size="icon" disabled={isSending}>
+                            <Smile className="h-4 w-4" />
+                        </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="p-0 border-none w-auto">
+                        <EmojiPicker 
+                            theme={theme === 'dark' ? EmojiTheme.DARK : EmojiTheme.LIGHT} 
+                            onEmojiClick={(emojiObject) => setNewMessage(m => m + emojiObject.emoji)} 
+                        />
+                    </PopoverContent>
+                </Popover>
                 <Button onClick={handleSendMessage} disabled={isSending || newMessage.trim() === ''}>
                     {isSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                 </Button>

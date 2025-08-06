@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useRef } from 'react';
@@ -204,7 +205,7 @@ const FareCalculator = () => {
                     Calculate Fare
                 </Button>
             ) : (
-                <div className="space-y-4">
+                <div className="flex flex-col gap-4">
                     <Button onClick={handleNextCalculation} size="lg" className="w-full bg-primary hover:bg-primary/90">
                         <RefreshCcw className="mr-2 h-4 w-4" />
                         Next Calculation
@@ -257,10 +258,10 @@ const FareCalculator = () => {
                 </div>
             )}
         </div>
-
       </div>
     </div>
   );
 };
 
 export default FareCalculator;
+

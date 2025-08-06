@@ -219,9 +219,9 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
                 <span className="absolute flex items-center justify-center w-8 h-8 bg-primary rounded-full -left-4 ring-4 ring-background text-primary-foreground">
                   {step.step}
                 </span>
-                <div className="ml-4">
+                <div className="pl-4 pt-1.5 flex flex-col gap-3">
                   <h3 className="font-semibold">{step.instruction}</h3>
-                  <div className="flex flex-col gap-2 mt-2">
+                  <div className="space-y-2">
                     <div className="text-sm text-muted-foreground flex flex-col gap-1">
                         {step.to !== 'Final Destination' && 
                           <div className="flex items-center gap-1">

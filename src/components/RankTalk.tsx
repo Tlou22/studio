@@ -4,7 +4,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { db } from '@/lib/firebase';
 import { collection, query, where, onSnapshot, addDoc, serverTimestamp, doc, updateDoc, deleteDoc, runTransaction } from 'firebase/firestore';
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Send, ThumbsUp, ThumbsDown, Trash2, Edit, X, Save, Smile } from 'lucide-react';
@@ -15,6 +14,9 @@ import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import EmojiPicker, { Theme as EmojiTheme } from 'emoji-picker-react';
 import { useSettings } from '@/context/SettingsContext';
+import { Textarea } from './ui/textarea';
+import { Input } from './ui/input';
+
 
 interface Message {
   id: string;
@@ -41,6 +43,7 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
     const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
     const [editingText, setEditingText] = useState('');
     const { theme } = useSettings();
+    const textareaRef = useRef<HTMLTextAreaElement>(null);
 
     const scrollToBottom = () => {
         if (scrollAreaRef.current) {
@@ -90,8 +93,19 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
     useEffect(() => {
         scrollToBottom();
     }, [messages]);
+    
+      // Auto-resize textarea
+    useEffect(() => {
+        if (textareaRef.current) {
+            textareaRef.current.style.height = 'auto';
+            const scrollHeight = textareaRef.current.scrollHeight;
+            textareaRef.current.style.height = `${scrollHeight}px`;
+        }
+    }, [newMessage]);
 
-    const handleSendMessage = async () => {
+
+    const handleSendMessage = async (e?: React.FormEvent) => {
+        if (e) e.preventDefault();
         if (newMessage.trim() === '' || !db) return;
         setIsSending(true);
         try {
@@ -196,17 +210,25 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
                 </AnimatePresence>
                 </div>
             </ScrollArea>
-            <div className="mt-4 pt-4 border-t flex items-center gap-2">
-                <Input
+             <form onSubmit={handleSendMessage} className="mt-4 pt-4 border-t flex items-end gap-2">
+                <Textarea
+                    ref={textareaRef}
                     placeholder="Type your message..."
                     value={newMessage}
                     onChange={(e) => setNewMessage(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            handleSendMessage();
+                        }
+                    }}
                     disabled={isSending}
+                    rows={1}
+                    className="max-h-32 resize-none"
                 />
                  <Popover>
                     <PopoverTrigger asChild>
-                        <Button variant="outline" size="icon" disabled={isSending}>
+                        <Button type="button" variant="outline" size="icon" disabled={isSending}>
                             <Smile className="h-4 w-4" />
                         </Button>
                     </PopoverTrigger>
@@ -217,10 +239,10 @@ const RankTalk = ({ rankId }: { rankId: string }) => {
                         />
                     </PopoverContent>
                 </Popover>
-                <Button onClick={handleSendMessage} disabled={isSending || newMessage.trim() === ''}>
+                <Button type="submit" disabled={isSending || newMessage.trim() === ''}>
                     {isSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                 </Button>
-            </div>
+            </form>
         </div>
     );
 };

@@ -204,59 +204,58 @@ const FareCalculator = () => {
                     Calculate Fare
                 </Button>
             ) : (
-                <Button onClick={handleNextCalculation} size="lg" className="w-full bg-primary hover:bg-primary/90">
-                    <RefreshCcw className="mr-2 h-4 w-4" />
-                    Next Calculation
-                </Button>
+                <div className="space-y-4">
+                    <Button onClick={handleNextCalculation} size="lg" className="w-full bg-primary hover:bg-primary/90">
+                        <RefreshCcw className="mr-2 h-4 w-4" />
+                        Next Calculation
+                    </Button>
+                     <AnimatePresence>
+                        <motion.div
+                          initial={{ opacity: 0, y: -10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: 10 }}
+                          transition={{ duration: 0.3 }}
+                          className="flex-grow space-y-3"
+                        >
+                          <Card className="bg-primary/10 border-primary/20 h-full">
+                            <CardContent className="p-4 space-y-3">
+                              <div className="flex justify-between items-center text-lg">
+                                <span className="font-medium text-muted-foreground">Total Fare:</span>
+                                <motion.span className="font-bold text-xl text-primary tabular-nums">
+                                    {displayTotal}
+                                </motion.span>
+                              </div>
+                              
+                              {change !== null && (
+                                <div className="flex justify-between items-center text-lg border-t border-border pt-3">
+                                  <span className="font-medium text-muted-foreground">Change Owed:</span>
+                                   <motion.span className="font-bold text-xl text-accent-green tabular-nums">
+                                    {displayChange}
+                                   </motion.span>
+                                </div>
+                              )}
+                            </CardContent>
+                          </Card>
+                           <div className="flex flex-col gap-2">
+                                {totalFare !== null && (
+                                    <Button asChild variant="outline">
+                                        <Link href={`/messenger?text=${encodeURIComponent(`Total Fare: ${currencySymbol}${totalFare.toFixed(2)}`)}`}>
+                                            <MessageSquare className="mr-2 h-4 w-4" /> Display Total Fare
+                                        </Link>
+                                    </Button>
+                                )}
+                                {change !== null && (
+                                     <Button asChild variant="outline">
+                                        <Link href={`/messenger?text=${encodeURIComponent(`Change Owed: ${currencySymbol}${change.toFixed(2)}`)}`}>
+                                           <MessageSquare className="mr-2 h-4 w-4" /> Display Change
+                                        </Link>
+                                    </Button>
+                                )}
+                            </div>
+                        </motion.div>
+                    </AnimatePresence>
+                </div>
             )}
-
-            <AnimatePresence>
-              {(isCalculated || (totalFare !== null && change === null)) && (
-                <motion.div
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 10 }}
-                  transition={{ duration: 0.3 }}
-                  className="flex-grow space-y-3"
-                >
-                  <Card className="bg-primary/10 border-primary/20 h-full">
-                    <CardContent className="p-4 space-y-3">
-                      <div className="flex justify-between items-center text-lg">
-                        <span className="font-medium text-muted-foreground">Total Fare:</span>
-                        <motion.span className="font-bold text-xl text-primary tabular-nums">
-                            {displayTotal}
-                        </motion.span>
-                      </div>
-                      
-                      {change !== null && (
-                        <div className="flex justify-between items-center text-lg border-t border-border pt-3">
-                          <span className="font-medium text-muted-foreground">Change Owed:</span>
-                           <motion.span className="font-bold text-xl text-accent-green tabular-nums">
-                            {displayChange}
-                           </motion.span>
-                        </div>
-                      )}
-                    </CardContent>
-                  </Card>
-                   <div className="flex flex-col gap-2">
-                        {totalFare !== null && (
-                            <Button asChild variant="outline">
-                                <Link href={`/message?text=${encodeURIComponent(`Total Fare: ${currencySymbol}${totalFare.toFixed(2)}`)}`}>
-                                    <MessageSquare className="mr-2 h-4 w-4" /> Display Total Fare
-                                </Link>
-                            </Button>
-                        )}
-                        {change !== null && (
-                             <Button asChild variant="outline">
-                                <Link href={`/message?text=${encodeURIComponent(`Change Owed: ${currencySymbol}${change.toFixed(2)}`)}`}>
-                                   <MessageSquare className="mr-2 h-4 w-4" /> Display Change
-                                </Link>
-                            </Button>
-                        )}
-                    </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
         </div>
 
       </div>

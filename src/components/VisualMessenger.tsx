@@ -150,7 +150,7 @@ const VisualMessengerContent = () => {
                 onClick={() => setFullScreenMessage(null)}
             >
                 <p className="absolute top-4 text-muted-foreground text-sm">Tap anywhere to close</p>
-                <h1 className="font-bold break-words" style={{ fontSize: 'clamp(2rem, 12vw, 6rem)' }}>
+                <h1 className="w-full font-bold break-words break-all" style={{ fontSize: 'clamp(2rem, 12vw, 6rem)' }}>
                     {fullScreenMessage}
                 </h1>
             </div>

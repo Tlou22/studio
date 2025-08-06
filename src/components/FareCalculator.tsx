@@ -206,7 +206,7 @@ const FareCalculator = () => {
                 </Button>
             ) : (
                 <div className="flex flex-col gap-4">
-                    <Button onClick={handleNextCalculation} size="lg" className="w-full bg-primary hover:bg-primary/90">
+                    <Button onClick={handleNextCalculation} size="lg" className="w-full bg-accent-green hover:bg-accent-green/90 text-primary-foreground">
                         <RefreshCcw className="mr-2 h-4 w-4" />
                         Next Calculation
                     </Button>
@@ -264,4 +264,3 @@ const FareCalculator = () => {
 };
 
 export default FareCalculator;
-

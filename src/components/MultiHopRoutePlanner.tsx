@@ -221,33 +221,35 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
                 </span>
                 <div className="ml-4">
                   <h3 className="font-semibold">{step.instruction}</h3>
-                  <div className="text-sm text-muted-foreground mt-1 flex items-center flex-wrap gap-x-4 gap-y-1">
-                      {step.to !== 'Final Destination' && 
-                        <div className="flex items-center gap-1">
-                            <Footprints className="h-4 w-4" />
-                            <span>From: {step.from}</span>
-                        </div>
-                      }
-                       {step.to !== 'Final Destination' && 
-                        <div className="flex items-center gap-1">
-                         <Route className="h-4 w-4" />
-                            <span>To: {step.to}</span>
-                        </div>
-                       }
-                      {step.fare && (
-                        <div className="flex items-center gap-1 font-mono">
-                            <span>Fare: {currencySymbol}{step.fare.toFixed(2)}</span>
-                        </div>
-                      )}
+                  <div className="flex flex-col gap-2 mt-2">
+                    <div className="text-sm text-muted-foreground flex flex-col gap-1">
+                        {step.to !== 'Final Destination' && 
+                          <div className="flex items-center gap-1">
+                              <Footprints className="h-4 w-4" />
+                              <span>From: {step.from}</span>
+                          </div>
+                        }
+                        {step.to !== 'Final Destination' && 
+                          <div className="flex items-center gap-1">
+                          <Route className="h-4 w-4" />
+                              <span>To: {step.to}</span>
+                          </div>
+                        }
+                        {step.fare && (
+                          <div className="flex items-center gap-1 font-mono">
+                              <span>Fare: {currencySymbol}{step.fare.toFixed(2)}</span>
+                          </div>
+                        )}
+                    </div>
+                    {step.lat && step.lng && (
+                      <Button asChild size="sm" variant="outline" className="w-fit">
+                          <Link href={`https://maps.google.com/?q=${step.lat},${step.lng}`} target="_blank" rel="noopener noreferrer">
+                            <Route className="mr-2 h-4 w-4" />
+                            Directions to {step.to === 'Final Destination' ? 'Destination' : step.to}
+                          </Link>
+                      </Button>
+                    )}
                   </div>
-                   {step.lat && step.lng && (
-                    <Button asChild size="sm" variant="outline" className="mt-2">
-                        <Link href={`https://maps.google.com/?q=${step.lat},${step.lng}`} target="_blank" rel="noopener noreferrer">
-                          <Route className="mr-2 h-4 w-4" />
-                          Directions to {step.to === 'Final Destination' ? 'Destination' : step.to}
-                        </Link>
-                    </Button>
-                  )}
                 </div>
               </li>
             ))}

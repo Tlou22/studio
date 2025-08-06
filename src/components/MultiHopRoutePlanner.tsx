@@ -220,7 +220,7 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
                   {step.step}
                 </span>
                 <div className="pl-4 pt-1.5 flex flex-col gap-3">
-                  <h3 className="font-semibold">{step.instruction}</h3>
+                  <h3 className="font-semibold break-words">{step.instruction}</h3>
                   <div className="space-y-2">
                     <div className="text-sm text-muted-foreground flex flex-col gap-1">
                         {step.to !== 'Final Destination' && 
@@ -242,10 +242,10 @@ const MultiHopRoutePlanner = ({ availableDestinations, allFares }: MultiHopRoute
                         )}
                     </div>
                     {step.lat && step.lng && (
-                      <Button asChild size="sm" variant="outline" className="w-fit">
+                      <Button asChild size="sm" variant="outline" className="w-fit h-auto whitespace-normal text-left">
                           <Link href={`https://maps.google.com/?q=${step.lat},${step.lng}`} target="_blank" rel="noopener noreferrer">
-                            <Route className="mr-2 h-4 w-4" />
-                            Directions to {step.to === 'Final Destination' ? 'Destination' : step.to}
+                            <Route className="mr-2 h-4 w-4 flex-shrink-0" />
+                            <span>Directions to {step.to === 'Final Destination' ? 'Destination' : step.to}</span>
                           </Link>
                       </Button>
                     )}

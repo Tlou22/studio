@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { RotateCw, User, Cpu, Award } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
+import useSound from 'use-sound';
 
 type Player = 'User' | 'AI';
 type LineState = { owner: Player | null };
@@ -35,6 +36,7 @@ const DotsAndBoxes = () => {
 
     // This state will track if the AI's last move scored, to grant another turn.
     const [aiJustScored, setAiJustScored] = useState(false);
+    const [playGameOver] = useSound('/audio/gameover.wav');
 
     useEffect(() => {
         try {
@@ -42,6 +44,13 @@ const DotsAndBoxes = () => {
             setTotalWins(wins ? parseInt(wins, 10) : 0);
         } catch (e) { console.error(e); }
     }, []);
+    
+    useEffect(() => {
+        if (winner === 'AI') {
+            playGameOver();
+        }
+    }, [winner, playGameOver]);
+
 
     const initializeBoard = useCallback((size: number) => {
         const hLines = Array(size + 1).fill(null).map(() => Array(size).fill({ owner: null }));

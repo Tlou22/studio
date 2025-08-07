@@ -56,6 +56,11 @@ export default function PrivacyPolicyPage() {
                 <li>Send you notifications about fare updates for routes you subscribe to.</li>
               </ul>
 
+              <h2 className="text-xl font-semibold">Data Deletion Request</h2>
+              <p>
+                You can request the deletion of your user data. Please note that since the app does not have user accounts, data deletion requests apply to publicly submitted content you may have contributed (such as community fares or chat messages). To request data deletion, please email us at <a href="mailto:privacy@taxiwav.co.za" className="text-primary hover:underline">privacy@taxiwav.co.za</a> with specific details of the content you would like removed. Local data (like custom voice recordings) can be deleted directly within the app by you.
+              </p>
+
               <h2 className="text-xl font-semibold">Data Security</h2>
               <p>
                 We use administrative, technical, and physical security measures to help protect your personal information. While we have taken reasonable steps to secure the personal information you provide to us, please be aware that despite our efforts, no security measures are perfect or impenetrable, and no method of data transmission can be guaranteed against any interception or other type of misuse.

@@ -3,7 +3,7 @@
 
 import Link from 'next/link';
 import Header from "@/components/Header";
-import CommunityBot from "@/components/CommunityBot";
+import CommunityAiBot from "@/components/CommunityAiBot";
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from "lucide-react";
 
@@ -20,7 +20,7 @@ export default function CommunityBotPage() {
                 </Link>
             </Button>
         </div>
-        <CommunityBot />
+        <CommunityAiBot />
       </main>
       {/* Ad Banner Placeholder */}
       <div className="flex-shrink-0 w-full h-[50px] bg-muted flex items-center justify-center text-muted-foreground text-sm sticky bottom-0 z-10 border-t">

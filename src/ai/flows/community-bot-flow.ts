@@ -3,7 +3,7 @@
 /**
  * @fileOverview An AI chatbot to help users with the TaxiWav app.
  *
- * - askCommunityBot - A function that handles answering user questions.
+ * - askCommunityAiBot - A function that handles answering user questions.
  */
 
 import { ai, isApiKeyConfigured } from '@/ai/genkit';
@@ -11,14 +11,14 @@ import { z } from 'zod';
 import { googleAI } from '@genkit-ai/googleai';
 import { searchRanksTool } from '../tools/search-ranks-tool';
 
-const communityBotInputSchema = z.object({ question: z.string() });
-export type CommunityBotInput = z.infer<typeof communityBotInputSchema>;
+const communityAiBotInputSchema = z.object({ question: z.string() });
+export type CommunityAiBotInput = z.infer<typeof communityAiBotInputSchema>;
 
 // Define the prompt for the community bot at the top level
-const communityBotPrompt = ai.definePrompt({
-    name: 'communityBotPrompt',
+const communityAiBotPrompt = ai.definePrompt({
+    name: 'communityAiBotPrompt',
     model: googleAI.model('gemini-1.5-flash-latest'),
-    input: { schema: communityBotInputSchema },
+    input: { schema: communityAiBotInputSchema },
     tools: [searchRanksTool],
     system: `You are an expert AI assistant for an app called TaxiWav. Your role is to be a friendly and helpful guide for the community. You are multilingual and must respond in the same language as the user's question. You are an expert in South African languages including isiZulu, isiXhosa, Afrikaans, etc.
 
@@ -56,10 +56,10 @@ Your knowledge base includes:
 
 
 // Define the flow that uses the prompt
-const communityBotFlow = ai.defineFlow(
+const communityAiBotFlow = ai.defineFlow(
   {
-    name: 'communityBotFlow',
-    inputSchema: communityBotInputSchema,
+    name: 'communityAiBotFlow',
+    inputSchema: communityAiBotInputSchema,
     outputSchema: z.string(),
   },
   async (input) => {
@@ -67,7 +67,7 @@ const communityBotFlow = ai.defineFlow(
         throw new Error("The AI features are not configured. Please set the GEMINI_API_KEY in your environment.");
     }
 
-    const response = await communityBotPrompt(input);
+    const response = await communityAiBotPrompt(input);
     const output = response.text;
 
     if (output === null || output === undefined) {
@@ -79,6 +79,6 @@ const communityBotFlow = ai.defineFlow(
 );
 
 // Export a wrapper function for the client to call
-export async function askCommunityBot(input: CommunityBotInput): Promise<string> {
-    return await communityBotFlow(input);
+export async function askCommunityAiBot(input: CommunityAiBotInput): Promise<string> {
+    return await communityAiBotFlow(input);
 }

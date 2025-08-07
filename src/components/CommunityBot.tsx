@@ -4,7 +4,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { askCommunityBot } from '@/ai/flows/community-bot-flow';
+import { askCommunityAiBot } from '@/ai/flows/community-ai-bot-flow';
 import { Loader2, Sparkles, Send } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -18,7 +18,7 @@ interface Message {
   text: string;
 }
 
-const CommunityBot = () => {
+const CommunityAiBot = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -41,7 +41,7 @@ const CommunityBot = () => {
   
   useEffect(() => {
     // Initial welcome message from the bot
-    setMessages([{ role: 'bot', text: "Hi there! I'm the community bot. Ask me anything about the app's features or how to find a taxi rank." }]);
+    setMessages([{ role: 'bot', text: "Hi there! I'm the community AI bot. Ask me anything about the app's features or how to find a taxi rank." }]);
   }, []);
 
   // Auto-resize textarea
@@ -63,7 +63,7 @@ const CommunityBot = () => {
     setIsLoading(true);
 
     try {
-      const botResponse = await askCommunityBot({ question: input });
+      const botResponse = await askCommunityAiBot({ question: input });
       const botMessage: Message = { role: 'bot', text: botResponse };
       setMessages((prev) => [...prev, botMessage]);
     } catch (error) {
@@ -111,7 +111,7 @@ const CommunityBot = () => {
     <Card className="w-full h-full mx-auto flex flex-col shadow-lg flex-grow">
         <CardHeader className="flex flex-row items-center gap-3">
              <Sparkles className="w-6 h-6 text-primary" />
-             <h3 className="text-lg font-semibold">Community Bot</h3>
+             <h3 className="text-lg font-semibold">Community AI Bot</h3>
         </CardHeader>
         <CardContent className="flex-grow overflow-hidden p-0">
             <ScrollArea ref={scrollAreaRef} className="h-full">
@@ -165,4 +165,4 @@ const CommunityBot = () => {
   );
 };
 
-export default CommunityBot;
+export default CommunityAiBot;

@@ -62,7 +62,7 @@ export default function Home() {
       },
       {
         href: "/community-bot",
-        title: "Community Bot",
+        title: "Community AI Bot",
         description: "Ask our AI assistant for help with routes or app features.",
         icon: <Sparkles className="w-8 h-8 text-accent-green" />,
         color: 'green'

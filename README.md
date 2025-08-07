@@ -115,7 +115,7 @@ This is one of the most complex components, combining a map view, a list view, a
     4.  **User Feedback**: It plays a cash register sound effect (`/public/audio/cash.mp3`) and uses `navigator.vibrate` for haptic feedback.
 - **Animations & Effects**: The results card and numbers are animated using `framer-motion` for a smooth, dynamic appearance.
 
-### AI Community Bot (`CommunityBot.tsx`)
+### AI Community Bot (`CommunityAiBot.tsx`)
 - **Functionality**: A conversational chatbot that answers user questions about the app's features or taxi routes.
 - **Multilingual Support**: The AI is instructed to detect the language of the user's question and respond in the same language. It is an expert in South African languages.
 - **Tool Use**: The bot uses the `searchRanks` Genkit tool to provide real-time information about taxi ranks and routes from the community database.

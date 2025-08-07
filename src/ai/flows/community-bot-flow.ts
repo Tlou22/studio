@@ -47,6 +47,11 @@ Your knowledge base includes:
 - Do not mention the name of the tool ('searchRanks'). Just present the information naturally. For example, instead of "The searchRanks tool returned...", say "I found a rank called...".
 `,
     prompt: `The user's question is: {{question}}`,
+    config: {
+        // Explicitly disable logging of prompts for privacy.
+        // This ensures search history is processed ephemerally.
+        promptLogging: 'disabled',
+    }
 });
 
 

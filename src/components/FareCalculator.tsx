@@ -8,8 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { motion, AnimatePresence, useMotionValue, useTransform, animate } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
-import { Minus, Plus, RefreshCcw, MessageSquare } from "lucide-react";
-import Link from 'next/link';
+import { Minus, Plus, RefreshCcw } from "lucide-react";
 import { cn } from '@/lib/utils';
 
 const FareCalculator = () => {
@@ -237,23 +236,8 @@ const FareCalculator = () => {
                             )}
                         </CardContent>
                         </Card>
-                        <div className="flex flex-col gap-2">
-                            {totalFare !== null && (
-                                <Button asChild variant="outline">
-                                    <Link href={`/messenger?text=${encodeURIComponent(`Total Fare: ${currencySymbol}${totalFare.toFixed(2)}`)}`}>
-                                        <MessageSquare className="mr-2 h-4 w-4" /> Display Total Fare
-                                    </Link>
-                                </Button>
-                            )}
-                            {change !== null && (
-                                <Button asChild variant="outline">
-                                    <Link href={`/messenger?text=${encodeURIComponent(`Change Owed: ${currencySymbol}${change.toFixed(2)}`)}`}>
-                                    <MessageSquare className="mr-2 h-4 w-4" /> Display Change
-                                    </Link>
-                                </Button>
-                            )}
-                        </div>
-                        <Button onClick={handleNextCalculation} size="lg" className="w-full">
+
+                        <Button onClick={handleNextCalculation} size="lg" className="w-full bg-accent-green hover:bg-accent-green/90 text-primary-foreground">
                             <RefreshCcw className="mr-2 h-4 w-4" />
                             Next Calculation
                         </Button>

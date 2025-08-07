@@ -208,7 +208,7 @@ const FareCalculator = () => {
                 <div className="flex flex-col gap-4">
                     <Button onClick={handleNextCalculation} size="lg" className="w-full bg-accent-green hover:bg-accent-green/90 text-primary-foreground">
                         <RefreshCcw className="mr-2 h-4 w-4" />
-                        vvvvv
+                        Next Calculation
                     </Button>
                      <AnimatePresence>
                         <motion.div

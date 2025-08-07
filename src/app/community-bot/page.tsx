@@ -7,7 +7,7 @@ import CommunityAiBot from "@/components/CommunityAiBot";
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from "lucide-react";
 
-export default function CommunityBotPage() {
+export default function CommunityAiBotPage() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <Header />

@@ -34,7 +34,6 @@ const DotsAndBoxes = () => {
     
     const [totalWins, setTotalWins] = useState(0);
 
-    // This state will track if the AI's last move scored, to grant another turn.
     const [aiJustScored, setAiJustScored] = useState(false);
     const [playGameOver] = useSound('/audio/gameover.wav');
 
@@ -156,74 +155,86 @@ const DotsAndBoxes = () => {
 
         setIsAiThinking(true);
         setTimeout(() => {
-            // AI LOGIC START
-            let bestMove: { r: number, c: number, type: 'horizontal' | 'vertical' } | null = null;
-            let maxBoxes = -1;
+            // --- ADAPTIVE AI LOGIC ---
+            let moveStrategy: 'smart' | 'random' = 'smart';
+            const randomChance = Math.random();
+            let mistakeProbability = 0;
 
-            const tempH = horizontalLines;
-            const tempV = verticalLines;
-            
-            // Check for winning moves
-            for (let r = 0; r <= gridSize; r++) {
-                for (let c = 0; c <= gridSize; c++) {
-                    if (c < gridSize && !tempH[r][c].owner) {
-                        const simH = tempH.map((row, i) => i === r ? row.map((cell, j) => j === c ? { owner: 'AI' } : cell) : row);
-                        const { boxesCompleted } = checkForCompletedBox(r, c, 'horizontal', 'AI', simH, tempV, boxes);
-                        if (boxesCompleted > maxBoxes) {
-                            maxBoxes = boxesCompleted;
-                            bestMove = { r, c, type: 'horizontal' };
-                        }
-                    }
-                    if (r < gridSize && !tempV[r][c].owner) {
-                         const simV = tempV.map((row, i) => i === r ? row.map((cell, j) => j === c ? { owner: 'AI' } : cell) : row);
-                        const { boxesCompleted } = checkForCompletedBox(r, c, 'vertical', 'AI', tempH, simV, boxes);
-                        if (boxesCompleted > maxBoxes) {
-                            maxBoxes = boxesCompleted;
-                            bestMove = { r, c, type: 'vertical' };
-                        }
-                    }
-                }
+            // Base mistake probability on difficulty
+            if (difficulty === 'easy') mistakeProbability = 0.5;
+            if (difficulty === 'medium') mistakeProbability = 0.25;
+            if (difficulty === 'hard') mistakeProbability = 0.05;
+
+            // Reduce mistake probability based on player wins (it gets harder)
+            // For every 2 wins, reduce mistake chance by 10% of its current value
+            mistakeProbability *= Math.pow(0.9, Math.floor(totalWins / 2));
+
+            if (randomChance < mistakeProbability) {
+                moveStrategy = 'random';
             }
 
-            // If no winning move, find a safe move
-            if (maxBoxes <= 0) {
-                const availableMoves: { r: number, c: number, type: 'horizontal' | 'vertical' }[] = [];
-                for (let r = 0; r <= gridSize; r++) for (let c = 0; c < gridSize; c++) if (!tempH[r][c].owner) availableMoves.push({ r, c, type: 'horizontal' });
-                for (let r = 0; r < gridSize; r++) for (let c = 0; c <= gridSize; c++) if (!tempV[r][c].owner) availableMoves.push({ r, c, type: 'vertical' });
+            const availableMoves: { r: number, c: number, type: 'horizontal' | 'vertical' }[] = [];
+            for (let r = 0; r <= gridSize; r++) for (let c = 0; c < gridSize; c++) if (!horizontalLines[r][c].owner) availableMoves.push({ r, c, type: 'horizontal' });
+            for (let r = 0; r < gridSize; r++) for (let c = 0; c <= gridSize; c++) if (!verticalLines[r][c].owner) availableMoves.push({ r, c, type: 'vertical' });
 
-                const safeMoves = availableMoves.filter(move => {
-                    const tempHCopy = tempH.map(row => [...row]);
-                    const tempVCopy = tempV.map(row => [...row]);
-                    if (move.type === 'horizontal') tempHCopy[move.r][move.c] = { owner: 'AI' };
-                    else tempVCopy[move.r][move.c] = { owner: 'AI' };
+            if (availableMoves.length === 0) {
+                setIsAiThinking(false);
+                checkGameOver(scores);
+                return;
+            }
 
-                    const countLinesAroundBox = (r: number, c: number) => {
-                        let count = 0;
-                        if (tempHCopy[r]?.[c]?.owner) count++;
-                        if (tempHCopy[r + 1]?.[c]?.owner) count++;
-                        if (tempVCopy[r]?.[c]?.owner) count++;
-                        if (tempVCopy[r]?.[c + 1]?.owner) count++;
-                        return count;
-                    };
+            let bestMove: { r: number, c: number, type: 'horizontal' | 'vertical' } | null = null;
+            
+            if (moveStrategy === 'random') {
+                bestMove = availableMoves[Math.floor(Math.random() * availableMoves.length)];
+            } else {
+                // --- SMART AI LOGIC ---
+                let maxBoxes = -1;
 
-                    let givesOpponentBox = false;
-                    if (move.type === 'horizontal') {
-                        if (move.r > 0 && countLinesAroundBox(move.r - 1, move.c) === 3) givesOpponentBox = true;
-                        if (move.r < gridSize && countLinesAroundBox(move.r, move.c) === 3) givesOpponentBox = true;
-                    } else { // vertical
-                        if (move.c > 0 && countLinesAroundBox(move.r, move.c - 1) === 3) givesOpponentBox = true;
-                        if (move.c < gridSize && countLinesAroundBox(move.r, move.c) === 3) givesOpponentBox = true;
+                // 1. Find a move that completes a box
+                for (const move of availableMoves) {
+                    const tempH = move.type === 'horizontal' ? horizontalLines.map((row, i) => i === move.r ? row.map((cell, j) => j === move.c ? { owner: 'AI' } : cell) : row) : horizontalLines;
+                    const tempV = move.type === 'vertical' ? verticalLines.map((row, i) => i === move.r ? row.map((cell, j) => j === move.c ? { owner: 'AI' } : cell) : row) : verticalLines;
+                    const { boxesCompleted } = checkForCompletedBox(move.r, move.c, move.type, 'AI', tempH, tempV, boxes);
+                    if (boxesCompleted > maxBoxes) {
+                        maxBoxes = boxesCompleted;
+                        bestMove = move;
                     }
-                    return !givesOpponentBox;
-                });
+                }
+                
+                // 2. If no box can be completed, find a "safe" move
+                if (maxBoxes <= 0) {
+                    const safeMoves = availableMoves.filter(move => {
+                        const tempHCopy = horizontalLines.map(row => [...row]);
+                        const tempVCopy = verticalLines.map(row => [...row]);
+                        if (move.type === 'horizontal') tempHCopy[move.r][move.c] = { owner: 'AI' };
+                        else tempVCopy[move.r][move.c] = { owner: 'AI' };
 
-                const movePool = safeMoves.length > 0 ? safeMoves : availableMoves;
-                if (movePool.length > 0) {
+                        const countLinesAroundBox = (r: number, c: number) => {
+                            let count = 0;
+                            if (tempHCopy[r]?.[c]?.owner) count++;
+                            if (tempHCopy[r + 1]?.[c]?.owner) count++;
+                            if (tempVCopy[r]?.[c]?.owner) count++;
+                            if (tempVCopy[r]?.[c + 1]?.owner) count++;
+                            return count;
+                        };
+
+                        let givesOpponentBox = false;
+                        if (move.type === 'horizontal') {
+                            if (move.r > 0 && countLinesAroundBox(move.r - 1, move.c) === 3) givesOpponentBox = true;
+                            if (move.r < gridSize && countLinesAroundBox(move.r, move.c) === 3) givesOpponentBox = true;
+                        } else { // vertical
+                            if (move.c > 0 && countLinesAroundBox(move.r, move.c - 1) === 3) givesOpponentBox = true;
+                            if (move.c < gridSize && countLinesAroundBox(move.r, move.c) === 3) givesOpponentBox = true;
+                        }
+                        return !givesOpponentBox;
+                    });
+                    
+                    const movePool = safeMoves.length > 0 ? safeMoves : availableMoves;
                     bestMove = movePool[Math.floor(Math.random() * movePool.length)];
                 }
             }
-            // AI LOGIC END
-
+            
             if (bestMove) {
                 const { r, c, type } = bestMove;
                 let newH = horizontalLines;
@@ -243,9 +254,9 @@ const DotsAndBoxes = () => {
                     const newScores = { ...scores, AI: scores.AI + boxesCompleted };
                     setBoxes(newBoxes);
                     setScores(newScores);
-                    setAiJustScored(true); // Signal that AI should go again
+                    setAiJustScored(true);
                     if (checkGameOver(newScores)) {
-                        setAiJustScored(false); // Game is over, don't take another turn
+                        setAiJustScored(false);
                     }
                 } else {
                     setCurrentPlayer('User');
@@ -255,21 +266,19 @@ const DotsAndBoxes = () => {
                 checkGameOver(scores);
             }
             setIsAiThinking(false);
-        }, 500); // AI "thinking" delay
-    }, [gameState, horizontalLines, verticalLines, boxes, gridSize, checkForCompletedBox, checkGameOver, scores]);
+        }, 500);
+    }, [gameState, horizontalLines, verticalLines, boxes, gridSize, checkForCompletedBox, checkGameOver, scores, difficulty, totalWins]);
     
-    // This effect handles the AI's turn, including "go again" logic.
     useEffect(() => {
         if (gameState === 'playing' && currentPlayer === 'AI' && !isAiThinking) {
             aiTurn();
         }
     }, [gameState, currentPlayer, isAiThinking, aiTurn]);
 
-    // This effect checks if the AI should take another turn after its state has updated.
     useEffect(() => {
         if (aiJustScored && gameState === 'playing') {
-            setAiJustScored(false); // Reset the flag
-            setCurrentPlayer('AI'); // Stay on AI's turn
+            setAiJustScored(false);
+            setCurrentPlayer('AI');
         }
     }, [scores, aiJustScored, gameState]);
 
@@ -344,6 +353,7 @@ const DotsAndBoxes = () => {
                                 <div className="flex items-center space-x-2"><RadioGroupItem value="medium" id="medium" /><Label htmlFor="medium">Medium</Label></div>
                                 <div className="flex items-center space-x-2"><RadioGroupItem value="hard" id="hard" /><Label htmlFor="hard">Hard</Label></div>
                             </RadioGroup>
+                            <p className="text-xs text-muted-foreground">The AI will get harder automatically the more you win.</p>
                         </div>
                         <Button onClick={() => initializeBoard(gridSize)} className="w-full">Start Game</Button>
                     </CardContent>
@@ -403,3 +413,5 @@ const DotsAndBoxes = () => {
     );
 };
 export default DotsAndBoxes;
+
+    

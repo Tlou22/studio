@@ -98,7 +98,7 @@ const FareCalculator = () => {
 
   const handleNextCalculation = () => {
     setIsCalculated(false);
-    setFarePerPerson('');
+    // setFarePerPerson(''); // This line is removed to persist the fare price
     setAmountPaid('');
     setNumPeople(1);
     setTotalFare(null);

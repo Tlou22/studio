@@ -69,12 +69,13 @@ interface Rank {
 
 const formSchema = z.object({
   from: z.string().min(2, 'Please enter an origin.'),
-  notes: z.string().min(2, 'Please enter a rank name.'),
+  notes: z.string().optional(),
   routes: z.array(z.object({
     to: z.string().min(2, 'Please enter a destination.'),
     fare: z.coerce.number().positive('Fare must be a positive number.'),
   })).min(1, 'Please add at least one destination.'),
 });
+
 
 const userAvatarSvg = `
   <svg width="50" height="50" viewBox="0 0 50 50" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -292,7 +293,7 @@ const RankFinder = () => {
         }
 
         const trimmedFrom = values.from.trim();
-        const trimmedNotes = values.notes?.trim() || '';
+        const trimmedNotes = values.notes.trim();
         const newDocIds: string[] = [];
 
         try {
@@ -388,16 +389,15 @@ const RankFinder = () => {
             });
     }, [listSearchTerm, fares, userLocation]);
 
-    const notesValue = form.watch('notes');
+    const fromValue = form.watch('from');
 
     const rankSuggestions = useMemo(() => {
-        if (!notesValue) return [];
+        if (!fromValue) return [];
         const uniqueRankNames = Array.from(new Set(ranks.map(r => r.name)));
-        return uniqueRankNames.filter(name => name.toLowerCase().includes(notesValue.toLowerCase()));
-    }, [notesValue, ranks]);
+        return uniqueRankNames.filter(name => name.toLowerCase().includes(fromValue.toLowerCase()));
+    }, [fromValue, ranks]);
 
     const handleSuggestionClick = (rank: Rank) => {
-        form.setValue('from', rank.name);
         form.setValue('notes', rank.name);
         setPinnedLocation({ lat: rank.lat, lng: rank.lng });
         setShowSuggestions(false);
@@ -488,35 +488,17 @@ const RankFinder = () => {
                                 render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>Origin (Rank Location)</FormLabel>
-                                        <FormControl>
-                                            <Input 
-                                                placeholder="e.g., Rosebank" 
-                                                {...field} 
-                                                autoComplete="off"
-                                            />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-
-                            <FormField
-                                control={form.control}
-                                name="notes"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Rank Name</FormLabel>
                                         <div className="relative">
                                             <FormControl>
                                                 <Input 
-                                                    placeholder="e.g., Bree St Taxi Rank" 
-                                                    {...field}
+                                                    placeholder="e.g., Rosebank" 
+                                                    {...field} 
                                                     onFocus={() => setShowSuggestions(true)}
                                                     onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
                                                     autoComplete="off"
                                                 />
                                             </FormControl>
-                                            {showSuggestions && rankSuggestions.length > 0 && notesValue && (
+                                            {showSuggestions && rankSuggestions.length > 0 && fromValue && (
                                                 <Card className="absolute top-full mt-1 w-full z-10 max-h-60 overflow-y-auto">
                                                     <CardContent className="p-2">
                                                         {rankSuggestions.map(name => {
@@ -536,6 +518,7 @@ const RankFinder = () => {
                                                 </Card>
                                             )}
                                         </div>
+                                        <FormDescription>The specific name of the taxi rank.</FormDescription>
                                         <FormMessage />
                                     </FormItem>
                                 )}
@@ -683,5 +666,3 @@ const RankFinder = () => {
 };
 
 export default RankFinder;
-
-    

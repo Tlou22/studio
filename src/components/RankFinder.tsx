@@ -69,7 +69,7 @@ interface Rank {
 
 const formSchema = z.object({
   from: z.string().min(2, 'Please enter an origin.'),
-  notes: z.string().optional(),
+  notes: z.string().min(2, 'Please enter a rank name.'),
   routes: z.array(z.object({
     to: z.string().min(2, 'Please enter a destination.'),
     fare: z.coerce.number().positive('Fare must be a positive number.'),
@@ -505,7 +505,7 @@ const RankFinder = () => {
                                 name="notes"
                                 render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Rank Name (Optional)</FormLabel>
+                                        <FormLabel>Rank Name</FormLabel>
                                         <div className="relative">
                                             <FormControl>
                                                 <Input 

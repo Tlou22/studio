@@ -159,11 +159,13 @@ const RankFinder = () => {
         setIsLoading(true);
         try {
             const faresSnapshot = await getDocs(query(collection(db, "communityFares")));
-            const faresData: Fare[] = [];
             const rawDocs: any[] = [];
+            const faresData: Fare[] = [];
+            
             faresSnapshot.forEach((doc) => {
                 const data = doc.data();
                 rawDocs.push({ id: doc.id, ...data });
+                // Only populate fares list with actual routes
                 if (data.to && data.to !== 'N/A' && data.fare > 0) {
                      faresData.push({ id: doc.id, ...data } as Fare);
                 }
@@ -171,13 +173,13 @@ const RankFinder = () => {
             setFares(faresData);
 
             const locationGroups = new Map<string, any[]>();
-            for (const fare of rawDocs) {
-                if (!fare.lat || !fare.lng || !fare.from) continue;
-                const rankIdentifier = `${fare.lat.toFixed(4)},${fare.lng.toFixed(4)}`;
+            for (const doc of rawDocs) {
+                if (!doc.lat || !doc.lng || !doc.from) continue;
+                const rankIdentifier = `${doc.lat.toFixed(4)},${doc.lng.toFixed(4)}`;
                 if (!locationGroups.has(rankIdentifier)) {
                     locationGroups.set(rankIdentifier, []);
                 }
-                locationGroups.get(rankIdentifier)!.push(fare);
+                locationGroups.get(rankIdentifier)!.push(doc);
             }
             
             const rankMap = new Map<string, Rank>();

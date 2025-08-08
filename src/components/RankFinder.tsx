@@ -127,6 +127,7 @@ const RankFinder = () => {
     const [isValidationDialogOpen, setIsValidationDialogOpen] = useState(false);
     const [potentialDuplicate, setPotentialDuplicate] = useState<Fare | null>(null);
     const [isDuplicateDialogOpen, setIsDuplicateDialogOpen] = useState(false);
+    const [showSuggestions, setShowSuggestions] = useState(false);
 
     const { toast } = useToast();
     const { currencySymbol } = useSettings();
@@ -385,6 +386,27 @@ const RankFinder = () => {
             });
     }, [listSearchTerm, fares, userLocation]);
 
+    const fromValue = form.watch('from');
+
+    const rankSuggestions = useMemo(() => {
+        if (!fromValue) return [];
+        const uniqueRankNames = Array.from(new Set(ranks.map(r => r.name)));
+        return uniqueRankNames.filter(name => name.toLowerCase().includes(fromValue.toLowerCase()));
+    }, [fromValue, ranks]);
+
+    const handleSuggestionClick = (rank: Rank) => {
+        form.setValue('from', rank.name);
+        form.setValue('notes', rank.name);
+        setPinnedLocation({ lat: rank.lat, lng: rank.lng });
+        setShowSuggestions(false);
+        toast({
+            variant: "success",
+            title: "Rank Selected!",
+            description: `${rank.name} has been selected and its location is pinned.`
+        });
+    };
+
+
     if (loadError || !isMapsEnabled) return <Alert variant="destructive"><UIAlertTitle>Map Feature Disabled</UIAlertTitle><AlertDescription>This feature is unavailable. Please configure your Google Maps API key.</AlertDescription></Alert>;
     if (!isMounted) return <div className="flex justify-center items-center h-[65vh]"><Loader2 className="h-8 w-8 animate-spin" /></div>;
 
@@ -458,7 +480,47 @@ const RankFinder = () => {
                     <Form {...form}>
                         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                         <fieldset className="space-y-4" disabled={isSubmitting}>
-                            <FormField control={form.control} name="from" render={({ field }) => (<FormItem><FormLabel>Origin (Rank Location)</FormLabel><FormControl><Input placeholder="e.g., Rosebank" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                            <FormField
+                                control={form.control}
+                                name="from"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Origin (Rank Location)</FormLabel>
+                                        <div className="relative">
+                                            <FormControl>
+                                                <Input 
+                                                    placeholder="e.g., Rosebank" 
+                                                    {...field} 
+                                                    onFocus={() => setShowSuggestions(true)}
+                                                    onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
+                                                    autoComplete="off"
+                                                />
+                                            </FormControl>
+                                            {showSuggestions && rankSuggestions.length > 0 && fromValue && (
+                                                <Card className="absolute top-full mt-1 w-full z-10 max-h-60 overflow-y-auto">
+                                                    <CardContent className="p-2">
+                                                        {rankSuggestions.map(name => {
+                                                            const rankData = ranks.find(r => r.name === name);
+                                                            if (!rankData) return null;
+                                                            return (
+                                                                <div
+                                                                    key={rankData.id}
+                                                                    className="p-2 hover:bg-accent rounded-md cursor-pointer"
+                                                                    onMouseDown={() => handleSuggestionClick(rankData)}
+                                                                >
+                                                                    {rankData.name}
+                                                                </div>
+                                                            );
+                                                        })}
+                                                    </CardContent>
+                                                </Card>
+                                            )}
+                                        </div>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+
                             <FormField control={form.control} name="notes" render={({ field }) => (<FormItem><FormLabel>Rank Name (Optional)</FormLabel><FormControl><Input placeholder="e.g., Bree St Taxi Rank" {...field} /></FormControl><FormMessage /></FormItem>)} />
                             
                             <div className="space-y-2">

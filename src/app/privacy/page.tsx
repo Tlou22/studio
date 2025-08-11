@@ -24,7 +24,7 @@ export default function PrivacyPolicyPage() {
             <CardContent className="prose prose-sm dark:prose-invert max-w-none space-y-4">
               <h2 className="text-xl font-semibold">Introduction</h2>
               <p>
-                Welcome to TaxiWav. We are committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our application.
+                Welcome to TaxiWav.. We are committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our application.
               </p>
 
               <h2 className="text-xl font-semibold">Information We Collect</h2>

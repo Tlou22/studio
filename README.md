@@ -4,7 +4,7 @@
 TaxiWav
 
 ## Core Mission
-To be a friendly and powerful communication and utility assistant for taxi commuters, combining practical tools with modern AI-driven features and community-sourced data.
+To be a friendly and powerful communication and utility assistant for taxi commuters, combining practical tools with modern AI-driven features and community-sourced data..
 
 ## Core Features
 

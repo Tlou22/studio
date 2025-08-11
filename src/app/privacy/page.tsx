@@ -42,6 +42,9 @@ export default function PrivacyPolicyPage() {
                 <li>
                   <strong>Community Submissions:</strong> Information you provide to the community, such as taxi rank locations, routes, and fare prices. This data is intended to be public to other users of the app.
                 </li>
+                <li>
+                  <strong>Device and Usage Data:</strong> We may automatically collect information about your device and how you use the Application, such as your device type, operating system, browser type, and interactions with our features. This data is used to improve application performance and user experience.
+                </li>
               </ul>
 
               <h2 className="text-xl font-semibold">How We Use Your Information</h2>

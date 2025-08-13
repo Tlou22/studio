@@ -31,19 +31,20 @@ export default function PrivacyPolicyPage() {
               <p>We may collect information about you in a variety of ways. The information we may collect via the Application includes:</p>
               <ul className="list-disc pl-5 space-y-2">
                 <li>
-                  <strong>Personal Data:</strong> Personally identifiable information, such as your email address and name, that you voluntarily give to us when choosing to participate in various activities related to the Application, such as creating an account or submitting fares.
+                  <strong>Personal Data:</strong> This app does not require user accounts. If you contact us via email for support or data deletion requests, we may collect your name and email address to communicate with you.
                 </li>
                 <li>
-                  <strong>Geolocation Information:</strong> We may request access or permission to and track location-based information from your mobile device, either continuously or while you are using the Application, to provide location-based services like the Rank Finder and Route Planner.
+                  <strong>Geolocation Information:</strong> We may request access or permission to and track location-based information from your mobile device, either continuously or while you are using the Application, to provide location-based services like the Rank Finder and Route Planner. You can change our access or permissions in your device’s settings.
                 </li>
                  <li>
-                  <strong>Voice Data:</strong> When you use the custom voice recording feature, we store your audio recordings locally on your device using IndexedDB. These are not transmitted to our servers unless you explicitly use a feature that requires it.
+                  <strong>Voice Data:</strong> When you use the custom voice recording feature, we store your audio recordings locally on your device using IndexedDB. These are not transmitted to our servers or shared with any third parties.
                 </li>
                 <li>
-                  <strong>Community Submissions:</strong> Information you provide to the community, such as taxi rank locations, routes, and fare prices. This data is intended to be public to other users of the app.
+                  <strong>Community Submissions:</strong> Information you provide to the community, such as taxi rank locations, routes, and fare prices, is stored in our database. This data is associated with the location you provide but is not linked to any personal user account. This data is intended to be public to other users of the app.
                 </li>
                 <li>
                   <strong>Device and Usage Data:</strong> We may automatically collect information about your device and how you use the Application, such as your device type, operating system, browser type, and interactions with our features. This data is used to improve application performance and user experience.
+                */
                 </li>
               </ul>
 
@@ -52,11 +53,11 @@ export default function PrivacyPolicyPage() {
                 Having accurate information about you permits us to provide you with a smooth, efficient, and customized experience. Specifically, we may use information collected about you via the Application to:
               </p>
               <ul className="list-disc pl-5 space-y-2">
-                <li>Create and manage your account.</li>
+                <li>Provide and manage location-based features.</li>
                 <li>Provide AI-powered features like the Route Planner and Community Bot.</li>
                 <li>Improve the accuracy of our community-driven map and fare data.</li>
                 <li>Anonymously analyze data and usage to improve the Application.</li>
-                <li>Send you notifications about fare updates for routes you subscribe to.</li>
+                <li>Send you notifications about fare updates for routes you subscribe to, if you opt-in.</li>
               </ul>
 
               <h2 className="text-xl font-semibold">Data Deletion Request</h2>

@@ -34,6 +34,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import * as idb from '@/lib/idb';
+import useSound from 'use-sound';
 
 
 const phrases = [
@@ -46,6 +47,27 @@ const phrases = [
   { id: "market", text: "Market", iconSrc: "/assets/market.png", audioSrc: "/audio/market.mp3", color: "purple" },
   { id: "dankie-driver", text: "Dankie Driver", iconSrc: "/assets/Dankie_driver.png", audioSrc: "/audio/dankie_driver.mp3", color: "green" },
 ];
+
+const SoundPlayer = ({ id, src, onPlay, onEnd, children }: { id: string, src: string, onPlay: () => void, onEnd: () => void, children: React.ReactNode }) => {
+    const [play, { stop }] = useSound(src, {
+        onplay: onPlay,
+        onend: () => {
+            if (navigator.vibrate) navigator.vibrate(150);
+            onEnd();
+        },
+        onerror: (err) => {
+            console.error(`Error playing audio from src: ${src}`, err);
+            onEnd(); // Ensure playing state is cleared on error
+        }
+    });
+
+    useEffect(() => {
+        return () => stop();
+    }, [stop]);
+
+    return <div className="flex-grow flex flex-col items-center justify-center gap-2 cursor-pointer w-full" onClick={() => play()}>{children}</div>;
+}
+
 
 const VoiceSigns = () => {
   const { toast } = useToast();
@@ -94,64 +116,7 @@ const VoiceSigns = () => {
         };
     });
   }, [toast]);
-  
-  const playAudioSrc = (id: string, src: string) => {
-    try {
-      const audio = new Audio(src);
-      audio.onplay = () => setIsPlayingId(id);
-      audio.onended = () => {
-        setIsPlayingId(null);
-        if (navigator.vibrate) {
-            navigator.vibrate(150);
-        }
-      };
-      audio.play().catch(error => {
-        setIsPlayingId(null);
-        console.error(`Error playing audio from src: ${src}`, error);
-        toast({
-          variant: 'destructive',
-          title: 'Audio Playback Error',
-          description: `Could not play the audio file.`
-        });
-      });
-    } catch (error) {
-        console.error("Error creating audio object:", error);
-    }
-  };
 
-  const playBlob = (id: string, blob: Blob) => {
-    try {
-      const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-      audio.onplay = () => setIsPlayingId(id);
-      audio.onended = () => {
-          setIsPlayingId(null);
-          if (navigator.vibrate) {
-            navigator.vibrate(150);
-          }
-          URL.revokeObjectURL(url);
-      };
-      audio.play().catch(e => {
-          setIsPlayingId(null);
-          console.error("Error playing blob:", e)
-      });
-    } catch (error) {
-      console.error("Error creating audio object from blob:", error);
-    }
-  };
-
-  const playPredefinedSound = (id: string, audioSrc: string) => {
-    if (isPlayingId) return;
-
-    const customAudio = customRecordings[id];
-    if (customAudio) {
-      playBlob(id, customAudio);
-      return;
-    }
-
-    playAudioSrc(id, audioSrc);
-  };
-  
   const startRecording = async (id: string, onStopCallback: (blob: Blob, url: string) => void) => {
     setPendingReview(null);
     if (isRecordingId || modalRecordingState === 'recording') return;
@@ -342,6 +307,8 @@ const VoiceSigns = () => {
             const isCurrentlyPlaying = isPlayingId === phrase.id;
             const isPending = pendingReview?.id === phrase.id;
             const hasCustom = !!customRecordings[phrase.id];
+            
+            const audioSrc = hasCustom ? URL.createObjectURL(customRecordings[phrase.id]) : phrase.audioSrc;
 
             return (
                 <Card
@@ -358,10 +325,15 @@ const VoiceSigns = () => {
                 <CardContent className="p-4 flex flex-col items-center justify-center h-32 gap-3 text-center">
                     {!isPending ? (
                         <>
-                            <div className="flex-grow flex flex-col items-center justify-center gap-2 cursor-pointer w-full" onClick={() => playPredefinedSound(phrase.id, phrase.audioSrc)}>
+                            <SoundPlayer
+                                id={phrase.id}
+                                src={audioSrc}
+                                onPlay={() => setIsPlayingId(phrase.id)}
+                                onEnd={() => setIsPlayingId(null)}
+                            >
                                 <Image data-ai-hint="sign language" src={phrase.iconSrc} alt={phrase.text} width={32} height={32} className="h-8 w-8" />
                                 <p className="font-semibold">{phrase.text}</p>
-                            </div>
+                            </SoundPlayer>
                             <div className="absolute bottom-2 right-2 flex items-center gap-1">
                                 {isCurrentlyRecording ? (
                                     <Button variant="destructive" size="icon" className="h-8 w-8" onClick={stopRecording}> <StopCircle className="h-5 w-5" /> </Button>
@@ -383,7 +355,16 @@ const VoiceSigns = () => {
                         <div className="flex flex-col items-center justify-center gap-2">
                             <p className="font-semibold text-primary">Preview Recording</p>
                             <div className="flex items-center gap-2">
-                                <Button variant="outline" size="icon" className="h-9 w-9 text-green-500 border-green-500/50 hover:bg-green-500/10" onClick={() => playBlob(pendingReview!.id, pendingReview!.blob)}><Play className="h-5 w-5" /></Button>
+                                 <SoundPlayer
+                                    id={pendingReview!.id}
+                                    src={pendingReview!.url}
+                                    onPlay={() => setIsPlayingId(pendingReview!.id)}
+                                    onEnd={() => setIsPlayingId(null)}
+                                >
+                                    <Button variant="outline" size="icon" className="h-9 w-9 text-green-500 border-green-500/50 hover:bg-green-500/10">
+                                        <Play className="h-5 w-5" />
+                                    </Button>
+                                </SoundPlayer>
                                 <Button variant="outline" size="icon" className="h-9 w-9" onClick={savePredefinedRecording}><Save className="h-5 w-5" /></Button>
                                 <Button variant="destructive" size="icon" className="h-9 w-9" onClick={discardPredefinedRecording}><X className="h-5 w-5" /></Button>
                             </div>
@@ -406,6 +387,7 @@ const VoiceSigns = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {userPhrases.map((phrase) => {
                 const isCurrentlyPlaying = isPlayingId === phrase.id;
+                const audioUrl = URL.createObjectURL(phrase.blob);
                 return (
                     <Card
                         key={phrase.id}
@@ -416,10 +398,16 @@ const VoiceSigns = () => {
                         )}
                     >
                         <CardContent 
-                            className="p-4 flex-grow flex items-center justify-center text-center cursor-pointer"
-                            onClick={() => playBlob(phrase.id, phrase.blob)}
+                            className="p-4 flex-grow flex items-center justify-center text-center"
                         >
-                            <p className="font-semibold text-lg">{phrase.text}</p>
+                            <SoundPlayer
+                                id={phrase.id}
+                                src={audioUrl}
+                                onPlay={() => setIsPlayingId(phrase.id)}
+                                onEnd={() => setIsPlayingId(null)}
+                            >
+                                <p className="font-semibold text-lg">{phrase.text}</p>
+                            </SoundPlayer>
                         </CardContent>
                         <div className="p-2 border-t border-primary/20 flex justify-end items-center gap-1">
                            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={() => handleOpenModal(phrase)}><Pencil className="h-4 w-4" /></Button>
@@ -463,9 +451,16 @@ const VoiceSigns = () => {
                     <>
                         <Button onClick={startModalRecording} className="bg-primary/80 hover:bg-primary/90"><Mic className="mr-2 h-4 w-4"/>Record</Button>
                         {modalAudio && (
-                            <Button onClick={() => playBlob('modal-preview', modalAudio.blob)} variant="ghost" size="icon">
-                                <Play className="h-4 w-4 text-green-500"/>
-                            </Button>
+                             <SoundPlayer
+                                id="modal-preview"
+                                src={modalAudio.url}
+                                onPlay={() => setIsPlayingId('modal-preview')}
+                                onEnd={() => setIsPlayingId(null)}
+                            >
+                                <Button variant="ghost" size="icon">
+                                    <Play className="h-4 w-4 text-green-500"/>
+                                </Button>
+                            </SoundPlayer>
                         )}
                     </>
                 )}
@@ -489,5 +484,3 @@ const VoiceSigns = () => {
 };
 
 export default VoiceSigns;
-
-    

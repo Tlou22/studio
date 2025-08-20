@@ -33,9 +33,6 @@ const validateApiKeyFlow = ai.defineFlow(
       await ai.generate({
         model: googleAI.model('gemini-1.5-flash-latest'),
         prompt: 'Is the sky blue?',
-        config: {
-            maxOutputTokens: 5,
-        }
       });
       return {valid: true, message: 'API Key is valid.'};
     } catch (error: any) {

@@ -58,36 +58,22 @@ const communityAiBotFlow = ai.defineFlow(
     outputSchema: z.string(),
   },
   async (input) => {
-    console.log("Entering communityAiBotFlow...");
-
     if (!isApiKeyConfigured()) {
-        console.error("DEBUG: API key is NOT configured. `isApiKeyConfigured` returned false.");
         return "The AI features are not configured. Please contact the administrator to set the Gemini API key.";
     }
-
-    console.log("DEBUG: API key seems to be configured. Proceeding with flow.");
-    console.log(`DEBUG: Received input question: "${input.question}"`);
 
     try {
         const response = await communityAiBotPrompt(input);
         const output = response.text;
         
-        console.log("DEBUG: AI response received successfully.");
-
         if (output === null || output === undefined) {
-            console.warn("DEBUG: AI response was null or undefined.");
             return "I'm sorry, I couldn't generate a response. Please try again.";
         }
 
-        console.log("DEBUG: Returning AI output to client.");
         return output;
     } catch (e: any) {
-        // Log the full error object for detailed debugging
-        console.error("!!!!!! ERROR in communityAiBotFlow !!!!!!");
-        console.error("Full error object:", JSON.stringify(e, null, 2));
-        console.error("!!!!!! END OF ERROR !!!!!!");
+        console.error("Error in communityAiBotFlow:", e.message);
         
-        // Provide a more specific error message if available
         const errorMessage = e?.message || "An unexpected error occurred.";
         if (errorMessage.includes('API key not valid')) {
              return "The AI service is currently unavailable due to an API key issue. Please contact the administrator.";

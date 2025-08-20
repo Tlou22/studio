@@ -64,17 +64,27 @@ const communityAiBotFlow = ai.defineFlow(
   },
   async (input) => {
     if (!isApiKeyConfigured()) {
-        throw new Error("The AI features are not configured. Please set the GEMINI_API_KEY in your environment.");
+        return "The AI features are not configured. Please contact the administrator to set the Gemini API key.";
     }
 
-    const response = await communityAiBotPrompt(input);
-    const output = response.text;
+    try {
+        const response = await communityAiBotPrompt(input);
+        const output = response.text;
 
-    if (output === null || output === undefined) {
-        return "I'm sorry, I couldn't generate a response. Please try again.";
+        if (output === null || output === undefined) {
+            return "I'm sorry, I couldn't generate a response. Please try again.";
+        }
+
+        return output;
+    } catch (e: any) {
+        console.error("Error in communityAiBotFlow:", e);
+        // Provide a more specific error message if available
+        const errorMessage = e?.message || "An unexpected error occurred.";
+        if (errorMessage.includes('API key not valid')) {
+             return "The AI service is currently unavailable due to an API key issue. Please contact the administrator.";
+        }
+        return `I'm sorry, an error occurred: ${errorMessage}`;
     }
-
-    return output;
   }
 );
 

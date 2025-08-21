@@ -21,7 +21,7 @@ export default function Home() {
       {
         href: "/fare",
         title: "Fare Calculator",
-        description: "Calculate fares and change for groups.",
+        description: "Calculate fares and change for groups....",
         icon: <Calculator className="w-8 h-8 text-accent-green" />,
         color: 'green'
       },

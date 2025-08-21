@@ -20,6 +20,13 @@ const communityAiBotPrompt = ai.definePrompt({
     model: googleAI.model('gemini-1.5-flash-latest'),
     input: { schema: communityAiBotInputSchema },
     tools: [searchRanksTool],
+    // Explicitly define a valid config to override any faulty defaults from the plugin.
+    config: {
+        temperature: 0.7,
+        maxOutputTokens: 1024,
+        topK: 40,
+        topP: 0.95,
+    },
     system: `You are an expert AI assistant for an app called TaxiWav. Your role is to be a friendly and helpful guide for the community. You are multilingual and must respond in the same language as the user's question. You are an expert in South African languages including isiZulu, isiXhosa, Afrikaans, etc.
 
 Your knowledge base includes:
@@ -72,7 +79,7 @@ const communityAiBotFlow = ai.defineFlow(
 
         return output;
     } catch (e: any) {
-        console.error("Error in communityAiBotFlow:", e.message);
+        console.error("Error in communityAiBotFlow:", e);
         
         const errorMessage = e?.message || "An unexpected error occurred.";
         if (errorMessage.includes('API key not valid')) {

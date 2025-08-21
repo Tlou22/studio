@@ -6,9 +6,8 @@
  * - askCommunityAiBot - A function that handles answering user questions.
  */
 
-import { ai, isApiKeyConfigured } from '@/ai/genkit';
+import { ai, isApiKeyConfigured, geminiFlashModel } from '@/ai/genkit'; // Import geminiFlashModel
 import { z } from 'zod';
-import { googleAI } from '@genkit-ai/googleai';
 import { searchRanksTool } from '../tools/search-ranks-tool';
 
 
@@ -18,10 +17,10 @@ export type CommunityAiBotInput = z.infer<typeof communityAiBotInputSchema>;
 // Define the prompt for the community bot at the top level
 const communityAiBotPrompt = ai.definePrompt({
     name: 'communityAiBotPrompt',
-    model: googleAI.model('gemini-1.5-flash-latest'),
+    model: geminiFlashModel, // Use the explicitly defined model instance
     input: { schema: communityAiBotInputSchema },
     tools: [searchRanksTool],
-    // Explicitly define a valid config to override any faulty defaults from the plugin.
+    // This 'config' block is already clean, as you showed previously.
     config: {
         temperature: 0.7,
         maxOutputTokens: 1024,
@@ -60,35 +59,35 @@ Your knowledge base includes:
 
 // Define the flow that uses the prompt
 const communityAiBotFlow = ai.defineFlow(
-  {
-    name: 'communityAiBotFlow',
-    inputSchema: communityAiBotInputSchema,
-    outputSchema: z.string(),
-  },
-  async (input) => {
-    if (!isApiKeyConfigured()) {
-        return "The AI features are not configured. Please contact the administrator to set the Gemini API key.";
-    }
-
-    try {
-        const response = await communityAiBotPrompt(input);
-        const output = response.text;
-        
-        if (output === null || output === undefined) {
-            return "I'm sorry, I couldn't generate a response. Please try again.";
+    {
+        name: 'communityAiBotFlow',
+        inputSchema: communityAiBotInputSchema,
+        outputSchema: z.string(),
+    },
+    async (input) => {
+        if (!isApiKeyConfigured()) {
+            return "The AI features are not configured. Please contact the administrator to set the Gemini API key.";
         }
 
-        return output;
-    } catch (e: any) {
-        console.error("Error in communityAiBotFlow:", e);
-        
-        const errorMessage = e?.message || "An unexpected error occurred.";
-        if (errorMessage.includes('API key not valid')) {
-             return "The AI service is currently unavailable due to an API key issue. Please contact the administrator.";
+        try {
+            const response = await communityAiBotPrompt(input);
+            const output = response.text;
+            
+            if (output === null || output === undefined) {
+                return "I'm sorry, I couldn't generate a response. Please try again.";
+            }
+
+            return output;
+        } catch (e: any) {
+            console.error("Error in communityAiBotFlow:", e);
+            
+            const errorMessage = e?.message || "An unexpected error occurred.";
+            if (errorMessage.includes('API key not valid')) {
+                 return "The AI service is currently unavailable due to an API key issue. Please contact the administrator.";
+            }
+            return `I'm sorry, an error occurred. Please check the server logs for details.`;
         }
-        return `I'm sorry, an error occurred. Please check the server logs for details.`;
     }
-  }
 );
 
 // Export a wrapper function for the client to call

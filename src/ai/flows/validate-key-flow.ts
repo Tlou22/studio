@@ -53,12 +53,6 @@ const validateApiKeyFlow = ai.defineFlow(
             message: `An unexpected error occurred: ${errorMessage}. The model name might be incorrect.`
         }
       }
-      if (errorMessage.includes('promptLogging')) {
-         return {
-          valid: false,
-          message: `The Genkit plugin is sending an invalid 'promptLogging' parameter. Please update the code to remove it. Error: ${errorMessage}`,
-        };
-      }
       return {
         valid: false,
         message: `An unexpected error occurred: ${errorMessage}`,

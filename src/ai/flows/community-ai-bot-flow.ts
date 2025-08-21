@@ -10,6 +10,10 @@ import { ai, isApiKeyConfigured } from '@/ai/genkit';
 import { z } from 'zod';
 import { googleAI } from '@genkit-ai/googleai';
 import { searchRanksTool } from '../tools/search-ranks-tool';
+import pkg from '@genkit-ai/googleai/package.json';
+
+console.log("DEBUG: Loaded GoogleAI Genkit version:", pkg.version);
+
 
 const communityAiBotInputSchema = z.object({ question: z.string() });
 export type CommunityAiBotInput = z.infer<typeof communityAiBotInputSchema>;

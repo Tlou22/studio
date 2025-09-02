@@ -1,0 +1,14 @@
+[
+    {
+      "relation": [
+        "delegate_permission/common.handle_all_urls"
+      ],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.Myapp.TaxiWav",
+        "sha256_cert_fingerprints": [
+          "C3:D1:08:C1:7E:13:3B:46:4B:16:37:F4:B3:89:77:FC:72:1A:B8:4F:A5:5B:9B:F3:56:FB:88:48:31:F9:F4:1C"
+        ]
+      }
+    }
+  ]
